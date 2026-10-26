@@ -533,6 +533,19 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     }
                 }
                 userContact.StatusCode = DV::Gov.Lclb.Cllb.Interfaces.contact_statuscode.Active;
+                userContact.CopyLoginFields(_httpContextAccessor.HttpContext.Request.Headers);
+
+                // Neither BCeID nor the token supplied a name: fall back to the display name rather than create a nameless contact.
+                var displayFirstName = userSettings.UserDisplayName.GetFirstName().Trim();
+                var displayLastName = userSettings.UserDisplayName.GetLastName().Trim();
+                if (displayFirstName != "" && string.IsNullOrWhiteSpace(userContact.FirstName))
+                {
+                    userContact.FirstName = displayFirstName;
+                }
+                if (displayLastName != "" && string.IsNullOrWhiteSpace(userContact.LastName))
+                {
+                    userContact.LastName = displayLastName;
+                }
             }
 
             // this may be an existing account, as this service is used during the account confirmation process.
@@ -703,16 +716,14 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                 userSettings.ContactId = contactId;
 
                 // we can now authenticate.
-                if (userSettings.AuthenticatedUser == null)
-                {
-                    Models.User user = new Models.User();
-                    user.Active = true;
-                    user.AccountId = Guid.Parse(userSettings.AccountId);
-                    user.ContactId = Guid.Parse(userSettings.ContactId);
-                    user.UserType = userSettings.UserType;
-                    user.SmUserId = userSettings.UserId;
-                    userSettings.AuthenticatedUser = user;
-                }
+                var user = userSettings.AuthenticatedUser ?? new Models.User();
+                user.FromContact(userContact);
+                user.AccountId = Guid.Parse(accountId);
+                user.UserType = userSettings.UserType;
+                user.SmUserId = userSettings.UserId;
+                userSettings.AuthenticatedUser = user;
+                userSettings.UserDisplayName = $"{user.GivenName} {user.Surname}".Trim();
+                _logger.LogInformation(LoggingEvents.Save, "Account registration complete: account {AccountId}, contact {ContactId}, contact created: {ContactCreated}.", accountId, contactId, createContact);
 
                 userSettings.IsNewUserRegistration = false;
 

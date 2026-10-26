@@ -22,11 +22,9 @@ using Microsoft.Extensions.Hosting;
 using static Gov.Lclb.Cllb.Services.FileManager.FileManager;
 using Gov.Lclb.Cllb.Services.FileManager;
 using System.Collections.Generic;
-using Microsoft.Extensions.Primitives;
 using Microsoft.Extensions.Configuration;
 using Gov.Lclb.Cllb.Public.ViewModels;
 using System.Web;
-using Gov.Lclb.Cllb.Public.Utility;
 using System.Collections.Specialized;
 using Serilog;
 
@@ -62,7 +60,6 @@ namespace Gov.Lclb.Cllb.Public.Authentication
 
         private const string ConstMissingSiteMinderUserIdError = "Missing SiteMinder UserId";
         private const string ConstMissingSiteMinderGuidError = "Missing SiteMinder Guid";
-        private const string ConstMissingSiteMinderUserTypeError = "Missing SiteMinder User Type";
         private const string ConstMissingDbUserIdError = "Could not find UserId in the database";
         private const string ConstUnderageError = "You must be 19 years of age or older to access this website.";
 
@@ -303,6 +300,7 @@ namespace Gov.Lclb.Cllb.Public.Authentication
 
             _logger.Debug("Loading user external id = " + siteMinderGuid);
             userSettings.AuthenticatedUser = await LoadUserLegacyAsync(_dataverse, siteMinderGuid, context.Request.Headers);
+            ApplyDynamicsDisplayName(userSettings);
             _logger.Information("After getting authenticated user = " + userSettings.GetJson());
 
             // check that the user is active
@@ -387,6 +385,7 @@ namespace Gov.Lclb.Cllb.Public.Authentication
                         && fallback.GetAttributeValue<Microsoft.Xrm.Sdk.OptionSetValue>("statecode")?.Value == 0)
                     {
                         account = fallback;
+                        _logger.Information("Account {AccountId} matched by business name; no account had the business guid.", account.Id);
                     }
                 }
                 if (account != null)
@@ -403,6 +402,7 @@ namespace Gov.Lclb.Cllb.Public.Authentication
                 }
                 else  // force the new user process if contact exists but account does not.
                 {
+                    _logger.Information("No account found for the business; starting new user registration.");
                     userSettings.AuthenticatedUser = null;
                     userSettings.IsNewUserRegistration = true;
                 }
@@ -416,11 +416,10 @@ namespace Gov.Lclb.Cllb.Public.Authentication
                 userSettings.NewWorker.CopyHeaderValues(context.Request.Headers);
 
                 userSettings.NewContact = new ViewModels.Contact();
-                userSettings.NewContact.CopyHeaderValues(context.Request.Headers);
+                userSettings.NewContact.CopyHeaderValues(context.Request.Headers, useDisplayName: false);
             }
             else if (siteMinderUserType == "VerifiedIndividual")
             {
-                await HandleVerifiedIndividualLogin(userSettings, context);
                 if (HttpUtility.ParseQueryString(context.Request.QueryString.ToString()).Get("path") != "cannabis-associate-screening")
                 {
                     await HandleWorkerLogin(userSettings, context);
@@ -430,6 +429,8 @@ namespace Gov.Lclb.Cllb.Public.Authentication
             // **************************************************
             // Update user settings
             // **************************************************
+            _logger.Information("Bridge login complete: userType={UserType}, newUser={IsNewUser}, contactId={ContactId}, accountId={AccountId}",
+                siteMinderUserType, userSettings.IsNewUserRegistration, userSettings.ContactId, userSettings.AccountId);
             UserSettings.SaveUserSettings(userSettings, context);
 
             return AuthenticateResult.Success(new AuthenticationTicket(userPrincipal, null, Options.Scheme));
@@ -495,8 +496,8 @@ namespace Gov.Lclb.Cllb.Public.Authentication
 
             _logger.Debug("Loading user external id = " + siteMinderGuid);
             userSettings.AuthenticatedUser = await LoadUserLegacyAsync(_dataverse, siteMinderGuid, context.Request.Headers);
+            ApplyDynamicsDisplayName(userSettings);
             _logger.Information("After getting authenticated user = " + userSettings.GetJson());
-
 
             // check that the user is active
             if (userSettings.AuthenticatedUser != null
@@ -561,6 +562,7 @@ namespace Gov.Lclb.Cllb.Public.Authentication
                             && fallback.GetAttributeValue<Microsoft.Xrm.Sdk.OptionSetValue>("statecode")?.Value == 0)
                         {
                             account = fallback;
+                            _logger.Information("Account {AccountId} matched by business name; no account had the business guid.", account.Id);
                         }
                     }
                     if (account != null)
@@ -573,6 +575,7 @@ namespace Gov.Lclb.Cllb.Public.Authentication
                     }
                     else  // force the new user process if contact exists but account does not.
                     {
+                        _logger.Information("No account found for the business; starting new user registration.");
                         userSettings.AuthenticatedUser = null;
                         userSettings.IsNewUserRegistration = true;
                     }
@@ -592,11 +595,10 @@ namespace Gov.Lclb.Cllb.Public.Authentication
                 userSettings.NewWorker.CopyHeaderValues(context.Request.Headers);
 
                 userSettings.NewContact = new ViewModels.Contact();
-                userSettings.NewContact.CopyHeaderValues(context.Request.Headers);
+                userSettings.NewContact.CopyHeaderValues(context.Request.Headers, useDisplayName: false);
             }
             else if (siteMinderUserType == "VerifiedIndividual")
             {
-                await HandleVerifiedIndividualLogin(userSettings, context);
                 if (HttpUtility.ParseQueryString(context.Request.QueryString.ToString()).Get("path") != "cannabis-associate-screening")
                 {
                     await HandleWorkerLogin(userSettings, context);
@@ -606,6 +608,8 @@ namespace Gov.Lclb.Cllb.Public.Authentication
             // **************************************************
             // Update user settings
             // **************************************************
+            _logger.Information("Legacy login complete: userType={UserType}, newUser={IsNewUser}, contactId={ContactId}, accountId={AccountId}",
+                siteMinderUserType, userSettings.IsNewUserRegistration, userSettings.ContactId, userSettings.AccountId);
             UserSettings.SaveUserSettings(userSettings, context);
 
             return AuthenticateResult.Success(new AuthenticationTicket(userPrincipal, null, Options.Scheme));
@@ -621,17 +625,11 @@ namespace Gov.Lclb.Cllb.Public.Authentication
             _logger.Debug("Parsing the HTTP headers for SiteMinder authentication credential");
 
 
-            string userId = null;
-            string devCompanyId = null;
-            string siteMinderGuid = "";
-            string siteMinderBusinessGuid = "";
-            string siteMinderUserType = "";
-
             try
             {
                 ClaimsPrincipal principal;
                 HttpContext context = Request.HttpContext;
-                UserSettings userSettings = new UserSettings();
+                UserSettings userSettings = null;
 
                 IConfiguration _configuration = (IConfiguration)context.RequestServices.GetService(typeof(IConfiguration));
                 DvIDataverseClient _dataverse = (DvIDataverseClient)context.RequestServices.GetService(typeof(DvIDataverseClient));
@@ -653,14 +651,31 @@ namespace Gov.Lclb.Cllb.Public.Authentication
                 // **************************************************
                 // Check if the user session is already created
                 // **************************************************
+                string siteMinderGuid = context.Request.Headers[_options.SiteMinderUserGuidKey];
+                string businessGuid = context.Request.Headers[_options.SiteMinderBusinessGuidKey];
+                string userType = context.Request.Headers[_options.SiteMinderUserTypeKey];
+                bool reuseSession = false;
                 try
                 {
                     _logger.Debug("Checking user session");
                     userSettings = UserSettings.ReadUserSettings(context);
+                    // The user id header is not compared: for BC Services Card it is "." on the login request and a different
+                    // value (e.g. smfed33) on later API requests, so it would wrongly discard a valid session.
+                    // The identity headers below are only sent on the login request, so a different person logging in is still detected.
+                    var userGuidMatches = string.IsNullOrEmpty(siteMinderGuid) || string.Equals(siteMinderGuid, userSettings?.SiteMinderGuid, StringComparison.OrdinalIgnoreCase);
+                    var businessGuidMatches = string.IsNullOrEmpty(businessGuid) || string.Equals(businessGuid, userSettings?.SiteMinderBusinessGuid, StringComparison.OrdinalIgnoreCase);
+                    var userTypeMatches = string.IsNullOrEmpty(userType) || userType == userSettings?.UserType;
+                    reuseSession = userSettings?.UserAuthenticated == true && userGuidMatches && businessGuidMatches && userTypeMatches;
+
+                    if (userSettings?.UserAuthenticated == true && !reuseSession)
+                    {
+                        _logger.Warning("Authenticated session discarded and a new login will run. Identity matches: userGuid={UserGuidMatches}, businessGuid={BusinessGuidMatches}, userType={UserTypeMatches}",
+                            userGuidMatches, businessGuidMatches, userTypeMatches);
+                    }
 
                     // fix for cases where AuthenticatedUser contact is empty.
-                    if (userSettings?.AuthenticatedUser?.ContactId != null &&
-                        userSettings?.AuthenticatedUser?.ContactId == Guid.Empty && !string.IsNullOrEmpty(userSettings?.SiteMinderGuid))
+                    if (reuseSession && userSettings.AuthenticatedUser?.ContactId == Guid.Empty &&
+                        !string.IsNullOrEmpty(userSettings.SiteMinderGuid))
                     {
                         var contact = await _dataverse.GetContactByExternalIdAsync(GuidUtility.SanitizeGuidString(userSettings.SiteMinderGuid));
                         if (contact != null)
@@ -677,15 +692,16 @@ namespace Gov.Lclb.Cllb.Public.Authentication
                     _logger.Debug("No UserSettings found");
                 }
 
-                // is user authenticated - if so we're done
-                if ((userSettings.UserAuthenticated && string.IsNullOrEmpty(userId)) ||
-                    (userSettings.UserAuthenticated && !string.IsNullOrEmpty(userId) &&
-                     !string.IsNullOrEmpty(userSettings.UserId) && userSettings.UserId == userId))
+                if (reuseSession)
                 {
                     _logger.Debug("User already authenticated with active session: " + userSettings.UserId);
                     principal = userSettings.AuthenticatedUser.ToClaimsPrincipal(_options.Scheme, userSettings.UserType);
                     return AuthenticateResult.Success(new AuthenticationTicket(principal, null, Options.Scheme));
                 }
+
+                // Discard the previous identity even if the new login fails or has no contact yet.
+                context.Session.Remove("UserSettings");
+                userSettings = new UserSettings();
 
                 // **************************************************
                 // Check if we have a Dev Environment Cookie
@@ -811,36 +827,50 @@ namespace Gov.Lclb.Cllb.Public.Authentication
             }
         }
 
-        private async Task HandleVerifiedIndividualLogin(UserSettings userSettings, HttpContext context)
+        private async Task<Models.User> SyncLoginContactAsync(DvIDataverseClient dataverse, DvContact savedContact, IHeaderDictionary headers,
+            string bceidFirstName = null, string bceidLastName = null, string bceidEmail = null, string bceidPhone = null)
         {
-            IConfiguration _configuration = (IConfiguration)context.RequestServices.GetService(typeof(IConfiguration));
-            DvIDataverseClient _dataverse = (DvIDataverseClient)context.RequestServices.GetService(typeof(DvIDataverseClient));
+            var patchContact = new DvContact();
+            patchContact.CopyLoginFields(headers);
 
-            BCeIDBusinessQuery _bceid = (BCeIDBusinessQuery)context.RequestServices.GetService(typeof(BCeIDBusinessQuery));
-
-            ViewModels.Contact contact = new ViewModels.Contact();
-            contact.CopyHeaderValues(context.Request.Headers);
-            //LCSD-6488 - Change to Alway get First & Lastname from BCEID Web Query
-            //These fields (FIRSTNAME & LASTNAME) are READONLY on our form and managed in BCEID.
-            Gov.Lclb.Cllb.Interfaces.BCeIDBusiness bceidBusiness = await _bceid.ProcessBusinessQuery(userSettings.SiteMinderGuid);
-            if (bceidBusiness != null)
+            // Name priority: a name in the token, then the BCeID web service (replaces the saved name when it differs),
+            // then, only if the name is blank in Dynamics too, a guess from the display name.
+            if (!string.IsNullOrWhiteSpace(bceidFirstName) && string.IsNullOrWhiteSpace(patchContact.FirstName) && bceidFirstName != savedContact.FirstName)
             {
-                contact.firstname = bceidBusiness.individualFirstname;
-                contact.lastname = bceidBusiness.individualSurname;
+                patchContact.FirstName = bceidFirstName;
             }
-            else
+            if (!string.IsNullOrWhiteSpace(bceidLastName) && string.IsNullOrWhiteSpace(patchContact.LastName) && bceidLastName != savedContact.LastName)
             {
-                BCeIDBasic bceidBasic = await _bceid.ProcessBasicQuery(userSettings.SiteMinderGuid);
-                if (bceidBasic != null)
-                {
-                    contact.firstname = bceidBasic.individualFirstname;
-                    contact.lastname = bceidBasic.individualSurname;
-                }
+                patchContact.LastName = bceidLastName;
             }
 
-            var savedContact = await _dataverse.GetContactByIdAsync(userSettings.ContactId);
-            if (savedContact != null && savedContact.Address1_Line1 != null && savedContact.Address1_Line1 != contact.address1_line1)
+            // Email and phone follow the same priority: the token, then BCeID (replaces the saved value when it differs).
+            if (!string.IsNullOrWhiteSpace(bceidEmail) && string.IsNullOrWhiteSpace(patchContact.EMailAddress1) && bceidEmail != savedContact.EMailAddress1)
             {
+                patchContact.EMailAddress1 = bceidEmail;
+            }
+            if (!string.IsNullOrWhiteSpace(bceidPhone) && string.IsNullOrWhiteSpace(patchContact.Telephone1) && bceidPhone != savedContact.Telephone1)
+            {
+                patchContact.Telephone1 = bceidPhone;
+            }
+
+            string displayName = headers[_options.SiteMinderUserDisplayNameKey];
+            var displayFirstName = displayName.GetFirstName().Trim();
+            var displayLastName = displayName.GetLastName().Trim();
+            if (displayFirstName != "" && string.IsNullOrWhiteSpace(patchContact.FirstName) && string.IsNullOrWhiteSpace(savedContact.FirstName))
+            {
+                patchContact.FirstName = displayFirstName;
+            }
+            if (displayLastName != "" && string.IsNullOrWhiteSpace(patchContact.LastName) && string.IsNullOrWhiteSpace(savedContact.LastName))
+            {
+                patchContact.LastName = displayLastName;
+            }
+
+            if (headers[_options.SiteMinderUserTypeKey] == "VerifiedIndividual" &&
+                !string.IsNullOrWhiteSpace(patchContact.Address1_Line1) && savedContact.Address1_Line1 != null &&
+                savedContact.Address1_Line1 != patchContact.Address1_Line1)
+            {
+                _logger.Information("Address changed for contact {ContactId}; creating a previous address record.", savedContact.Id);
                 var prevAddress = new DvPreviousAddress
                 {
                     adoxio_StreetAddress = savedContact.Address1_Line1,
@@ -850,12 +880,20 @@ namespace Gov.Lclb.Cllb.Public.Authentication
                     adoxio_PostalCode = savedContact.Address1_PostalCode,
                     adoxio_ContactId = new Microsoft.Xrm.Sdk.EntityReference(DvContact.EntityLogicalName, savedContact.Id)
                 };
-                await _dataverse.CreatePreviousAddressAsync(prevAddress);
+                await dataverse.CreatePreviousAddressAsync(prevAddress);
             }
 
-            var patchContact = new DvContact { Id = Guid.Parse(userSettings.ContactId) };
-            patchContact.CopyValues(contact);
-            await _dataverse.UpdateContactAsync(patchContact);
+            if (patchContact.Attributes.Count > 0)
+            {
+                _logger.Information("Login is updating Dynamics contact {ContactId}; fields: {Fields}", savedContact.Id, string.Join(", ", patchContact.Attributes.Keys));
+                patchContact.Id = savedContact.Id;
+                await dataverse.UpdateContactAsync(patchContact);
+                savedContact = await dataverse.GetContactByIdAsync(savedContact.Id.ToString())
+                    ?? throw new InvalidOperationException($"Dynamics contact {patchContact.Id} was not found after its login update.");
+            }
+            var user = new Models.User();
+            user.FromContact(savedContact);
+            return user;
         }
 
         private async Task HandleWorkerLogin(UserSettings userSettings, HttpContext context)
@@ -1062,24 +1100,37 @@ namespace Gov.Lclb.Cllb.Public.Authentication
                     contactVM.CopyHeaderValues(headers);
                     var temp = await _dataverse.GetContactByDetailsAsync(contactVM.firstname, contactVM.middlename, contactVM.lastname, contactVM.emailaddress1);
                     if (temp != null && string.IsNullOrEmpty(temp.adoxio_ExternalID))
+                    {
                         contact = temp;
+                        _logger.Warning("BCeID login matched contact {ContactId} by name and email; no contact had the external id.", contact.Id);
+                    }
+                    else if (temp != null)
+                    {
+                        _logger.Warning("BCeID login: contact {ContactId} matched by name and email was ignored because it is already bound to another login.", temp.Id);
+                    }
                 }
                 if (contact != null)
                 {
                     _ms_logger.LogDebug(">>>> LoadUserLegacyAsync for BCEID: contact found.");
-                    user = new Models.User();
-                    user.FromContact(contact);
 
-                    var contactVM = new ViewModels.Contact();
-                    contactVM.CopyHeaderValues(headers);
-                    // Preserve existing email/phone if Siteminder headers didn't supply them —
-                    // BCeID Business headers often don't carry these, and CopyValues overwrites
-                    // unconditionally, silently wiping out contact info the user already saved.
-                    if (string.IsNullOrEmpty(contactVM.emailaddress1)) contactVM.emailaddress1 = contact.EMailAddress1;
-                    if (string.IsNullOrEmpty(contactVM.telephone1)) contactVM.telephone1 = contact.Telephone1;
-                    var patchContact = new DvContact { Id = contact.Id };
-                    patchContact.CopyValues(contactVM);
-                    await _dataverse.UpdateContactAsync(patchContact);
+                    // The BCeID web service is the source of truth for the user's name (it is read-only in the portal),
+                    // and also supplies the account's email and phone. A failed lookup returns null, which leaves Dynamics alone.
+                    string bceidFirstName = null;
+                    string bceidLastName = null;
+                    string bceidEmail = null;
+                    string bceidPhone = null;
+                    var bceid = (BCeIDBusinessQuery)Context.RequestServices.GetService(typeof(BCeIDBusinessQuery));
+                    if (bceid != null)
+                    {
+                        var bceidBusiness = await bceid.ProcessBusinessQuery(smGuid);
+                        var bceidBasic = bceidBusiness == null ? await bceid.ProcessBasicQuery(smGuid) : null;
+                        bceidFirstName = bceidBusiness?.individualFirstname ?? bceidBasic?.individualFirstname;
+                        bceidLastName = bceidBusiness?.individualSurname ?? bceidBasic?.individualSurname;
+                        bceidEmail = bceidBusiness?.contactEmail ?? bceidBasic?.contactEmail;
+                        bceidPhone = bceidBusiness?.contactPhone ?? bceidBasic?.contactPhone;
+                    }
+
+                    user = await SyncLoginContactAsync(_dataverse, contact, headers, bceidFirstName, bceidLastName, bceidEmail, bceidPhone);
                 }
             }
             else
@@ -1094,18 +1145,15 @@ namespace Gov.Lclb.Cllb.Public.Authentication
                     string lastName = headers["smgov_surname"];
                     string birthDate = headers["smgov_birthdate"];
                     contact = await _dataverse.GetContactByNameAndBirthdateAsync(firstInitial, lastName, birthDate);
+                    if (contact != null)
+                    {
+                        _logger.Warning("BCSC login matched contact {ContactId} by name and birthdate; no contact had the external id.", contact.Id);
+                    }
                 }
                 if (contact != null)
                 {
                     _ms_logger.LogDebug(">>>> LoadUserLegacyAsync for BC Services Card: contact found.");
-                    user = new Models.User();
-                    user.FromContact(contact);
-
-                    var contactVM = new ViewModels.Contact();
-                    contactVM.CopyHeaderValues(headers);
-                    var patchContact = new DvContact { Id = contact.Id };
-                    patchContact.CopyValuesNoEmailPhone(contactVM);
-                    await _dataverse.UpdateContactAsync(patchContact);
+                    user = await SyncLoginContactAsync(_dataverse, contact, headers);
 
                     var workerVm = new ViewModels.Worker();
                     workerVm.CopyHeaderValues(headers);
@@ -1120,6 +1168,16 @@ namespace Gov.Lclb.Cllb.Public.Authentication
             }
 
             return user;
+        }
+
+        private void ApplyDynamicsDisplayName(UserSettings userSettings)
+        {
+            var user = userSettings.AuthenticatedUser;
+            var name = $"{user?.GivenName} {user?.Surname}".Trim();
+            if (!string.IsNullOrEmpty(name))
+            {
+                userSettings.UserDisplayName = name;
+            }
         }
 
         private static string ParseServiceCardId(string raw)

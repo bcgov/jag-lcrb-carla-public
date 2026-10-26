@@ -327,7 +327,8 @@ namespace Gov.Lclb.Cllb.Public
             string bceidUserid = _configuration["BCEID_SERVICE_USER"];
             string bceidPasswd = _configuration["BCEID_SERVICE_PASSWD"];
 
-            services.AddTransient(_ => new BCeIDBusinessQuery(bceidSvcId, bceidUserid, bceidPasswd, bceidUrl));
+            services.AddTransient(sp => new BCeIDBusinessQuery(bceidSvcId, bceidUserid, bceidPasswd, bceidUrl,
+                sp.GetRequiredService<ILoggerFactory>().CreateLogger<BCeIDBusinessQuery>()));
 
             // add BC Express Pay (Bambora) service
             services.AddHttpClient<IBCEPService, BCEPService>();
@@ -575,6 +576,11 @@ namespace Gov.Lclb.Cllb.Public
                     .Enrich.WithExceptionDetails()
                     .WriteTo.Console(outputTemplate: ConsoleOutputTemplate)
                     .CreateLogger();
+            }
+
+            if (string.IsNullOrEmpty(_configuration["BCEID_SERVICE_URL"]))
+            {
+                Log.Logger.Warning("BCEID_SERVICE_URL is not configured; BCeID web service lookups (name, email, phone) are disabled.");
             }
 
             if (env.IsDevelopment())
