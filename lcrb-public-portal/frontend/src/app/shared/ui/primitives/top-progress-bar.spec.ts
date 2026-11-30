@@ -34,7 +34,9 @@ describe('TopProgressBar', () => {
       fixture.detectChanges();
       expect(bar()).toBeTruthy();
 
-      await TestBed.inject(Router).navigateByUrl(url).catch(() => {});
+      await TestBed.inject(Router)
+        .navigateByUrl(url)
+        .catch(() => {});
       await Promise.resolve();
       vi.advanceTimersByTime(300);
       fixture.detectChanges();

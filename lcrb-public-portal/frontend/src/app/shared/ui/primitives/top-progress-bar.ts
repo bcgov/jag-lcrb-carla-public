@@ -8,7 +8,11 @@ import { doneProgress, startProgress, subscribeProgress } from '@core/progress/p
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: contents' },
   template: `@if (visible()) {
-    <div class="pointer-events-none fixed inset-x-0 top-0 z-[200] h-0.5" role="progressbar" aria-hidden="true">
+    <div
+      class="pointer-events-none fixed inset-x-0 top-0 z-[200] h-0.5"
+      role="progressbar"
+      aria-hidden="true"
+    >
       <div
         class="h-full bg-[#FCBA19] shadow-[0_0_8px_rgba(252,186,25,0.7)] transition-[width] duration-200 ease-out"
         [style.width.%]="round(progress() * 100)"
@@ -44,7 +48,9 @@ export class TopProgressBar {
       // Trickle upward but never reach 100% until "done".
       this.trickle = setInterval(() => {
         this.progress.update((p) => {
-          if (p >= 0.9) return p;
+          if (p >= 0.9) {
+            return p;
+          }
           // Ease-out: smaller steps as it approaches the ceiling.
           const remaining = 0.9 - p;
           return p + Math.max(0.005, remaining * 0.12);
@@ -52,7 +58,9 @@ export class TopProgressBar {
       }, 180);
     };
     const finish = () => {
-      if (!this.active) return;
+      if (!this.active) {
+        return;
+      }
       this.active = false;
       clearTimers();
       this.progress.set(1);
@@ -64,23 +72,43 @@ export class TopProgressBar {
 
     // ---- Imperative bus (application steps, etc.) ----
     const unsubscribe = subscribeProgress((event) => {
-      if (event === 'start') begin();
-      else finish();
+      if (event === 'start') {
+        begin();
+      } else {
+        finish();
+      }
     });
 
     // ---- Automatic route-change detection ----
     const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (
+        e.defaultPrevented ||
+        e.button !== 0 ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey
+      ) {
+        return;
+      }
       const anchor = (e.target as HTMLElement | null)?.closest('a');
-      if (!anchor) return;
+      if (!anchor) {
+        return;
+      }
       const href = anchor.getAttribute('href');
       const target = anchor.getAttribute('target');
-      if (!href || href.startsWith('#') || target === '_blank' || anchor.hasAttribute('download')) return;
+      if (!href || href.startsWith('#') || target === '_blank' || anchor.hasAttribute('download')) {
+        return;
+      }
       // Only same-origin, actually-navigating links.
       try {
         const url = new URL(href, window.location.href);
-        if (url.origin !== window.location.origin) return;
-        if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+        if (url.origin !== window.location.origin) {
+          return;
+        }
+        if (url.pathname === window.location.pathname && url.search === window.location.search) {
+          return;
+        }
       } catch {
         return;
       }
@@ -104,7 +132,13 @@ export class TopProgressBar {
 
     // Complete the bar when routing ends, including cancelled or failed navigations.
     const sub = inject(Router).events.subscribe((e) => {
-      if (e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError) doneProgress();
+      if (
+        e instanceof NavigationEnd ||
+        e instanceof NavigationCancel ||
+        e instanceof NavigationError
+      ) {
+        doneProgress();
+      }
     });
 
     inject(DestroyRef).onDestroy(() => {

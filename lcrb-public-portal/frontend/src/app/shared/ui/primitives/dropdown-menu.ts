@@ -1,7 +1,18 @@
 // Dropdown menu on CDK Menu: trigger, content, item, label and separator.
 import { FocusMonitor, InputModalityDetector } from '@angular/cdk/a11y';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { booleanAttribute, computed, Directive, effect, ElementRef, forwardRef, inject, input, numberAttribute, signal } from '@angular/core';
+import {
+  booleanAttribute,
+  computed,
+  Directive,
+  effect,
+  ElementRef,
+  forwardRef,
+  inject,
+  input,
+  numberAttribute,
+  signal,
+} from '@angular/core';
 import {
   createMenuPosition,
   deriveMenuSideFromTransformOrigin,
@@ -37,16 +48,21 @@ export class DropdownMenuTrigger {
   private readonly position = computed(() => createMenuPosition(this.align(), this.side()));
 
   constructor() {
-    (this.cdkTrigger as { transformOriginSelector?: string }).transformOriginSelector = '[data-slot="dropdown-menu-content"]';
+    (this.cdkTrigger as { transformOriginSelector?: string }).transformOriginSelector =
+      '[data-slot="dropdown-menu-content"]';
     effect(() => updateMenuPosition(this.cdkTrigger, this.position()));
   }
 
   // Pointer opens focus the menu content instead of the first item; keyboard opens keep CDK's first-item focus.
   protected focusContentOnPointerOpen(): void {
     const menu = (this.cdkTrigger as unknown as { childMenu?: CdkMenu }).childMenu;
-    if (!this.cdkTrigger.isOpen() || !menu) return;
+    if (!this.cdkTrigger.isOpen() || !menu) {
+      return;
+    }
     // So ArrowDown then moves to the first item, as from Radix's focused content.
-    (menu as unknown as { keyManager?: { updateActiveItem(index: number): void } }).keyManager?.updateActiveItem(-1);
+    (
+      menu as unknown as { keyManager?: { updateActiveItem(index: number): void } }
+    ).keyManager?.updateActiveItem(-1);
     this.focusMonitor.focusVia(menu.nativeElement, 'mouse');
   }
 }
@@ -72,7 +88,9 @@ export class DropdownMenuContent extends ClassMerge {
   constructor() {
     super();
     this.menu.closed.subscribe(() => this.state.set('closed'));
-    setTimeout(() => this.side.set(deriveMenuSideFromTransformOrigin(this.el.style.transformOrigin, this.side())));
+    setTimeout(() =>
+      this.side.set(deriveMenuSideFromTransformOrigin(this.el.style.transformOrigin, this.side())),
+    );
   }
 
   protected baseClass() {
@@ -82,7 +100,13 @@ export class DropdownMenuContent extends ClassMerge {
 
 @Directive({
   selector: '[uiDropdownMenuItem]',
-  hostDirectives: [{ directive: CdkMenuItem, inputs: ['cdkMenuItemDisabled: disabled'], outputs: ['cdkMenuItemTriggered: triggered'] }],
+  hostDirectives: [
+    {
+      directive: CdkMenuItem,
+      inputs: ['cdkMenuItemDisabled: disabled'],
+      outputs: ['cdkMenuItemTriggered: triggered'],
+    },
+  ],
   host: {
     'data-slot': 'dropdown-menu-item',
     '[attr.data-variant]': 'variant()',
@@ -101,7 +125,9 @@ export class DropdownMenuItem extends ClassMerge {
 
   /** Radix highlights the hovered item by focusing it (the classes use focus:). */
   protected focusOnHover(): void {
-    if (this.modality.mostRecentModality === 'touch' || this.cdkItem.disabled) return;
+    if (this.modality.mostRecentModality === 'touch' || this.cdkItem.disabled) {
+      return;
+    }
     this.parentMenu?.setActiveMenuItem(this.cdkItem);
   }
 
@@ -121,7 +147,10 @@ export class DropdownMenuLabel extends ClassMerge {
   }
 }
 
-@Directive({ selector: '[uiDropdownMenuSeparator]', host: { 'data-slot': 'dropdown-menu-separator', role: 'separator' } })
+@Directive({
+  selector: '[uiDropdownMenuSeparator]',
+  host: { 'data-slot': 'dropdown-menu-separator', role: 'separator' },
+})
 export class DropdownMenuSeparator extends ClassMerge {
   protected baseClass() {
     return 'bg-border -mx-1 my-1 h-px';

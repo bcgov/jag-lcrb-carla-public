@@ -18,7 +18,9 @@ export class RouteErrorHandler implements ErrorHandler {
   private readonly state = inject(RouteErrorState);
 
   handleError(error: unknown): void {
-    const err = (error instanceof Error ? error : new Error(String(error))) as Error & { digest?: string };
+    const err = (error instanceof Error ? error : new Error(String(error))) as Error & {
+      digest?: string;
+    };
     // Surface for debugging / server logs without breaking the UI.
     console.log('[v0] Route error boundary caught:', err?.message, err?.digest ?? '');
     console.error(error);

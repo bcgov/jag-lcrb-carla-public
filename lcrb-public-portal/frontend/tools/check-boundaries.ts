@@ -26,16 +26,31 @@ const ALIASES: [string, string][] = [
   ['@/', 'src/'],
 ];
 
-const ROOT_WIRING = new Set(['src/app/app.routes.ts', 'src/app/route-registry.ts', 'src/app/app.config.ts', 'src/app/app.ts']);
+const ROOT_WIRING = new Set([
+  'src/app/app.routes.ts',
+  'src/app/route-registry.ts',
+  'src/app/app.config.ts',
+  'src/app/app.ts',
+]);
 
 export function layerOf(file: string): Layer {
-  if (ROOT_WIRING.has(file)) return 'app';
+  if (ROOT_WIRING.has(file)) {
+    return 'app';
+  }
   const m = file.match(/^src\/app\/(domain|data-access|core|shared|features)\/([^/]*)/);
-  if (!m) return file.startsWith('src/app/') ? 'app' : 'other';
+  if (!m) {
+    return file.startsWith('src/app/') ? 'app' : 'other';
+  }
   const [, top, sub] = m;
-  if (top === 'features') return `feature:${sub}`;
-  if (top === 'data-access') return /\/mock\//.test(file) ? 'seed' : 'data-access';
-  if (top === 'shared') return sub === 'ui' ? 'shared:ui' : sub === 'forms' ? 'shared:forms' : 'shared:util';
+  if (top === 'features') {
+    return `feature:${sub}`;
+  }
+  if (top === 'data-access') {
+    return /\/mock\//.test(file) ? 'seed' : 'data-access';
+  }
+  if (top === 'shared') {
+    return sub === 'ui' ? 'shared:ui' : sub === 'forms' ? 'shared:forms' : 'shared:util';
+  }
   return top as Layer;
 }
 
@@ -43,11 +58,24 @@ export function layerOf(file: string): Layer {
 export function ruleFor(from: string, to: string): string | null {
   const a = layerOf(from);
   const b = layerOf(to);
-  if (a === 'domain' && b !== 'domain') return 'R1';
-  if ((a === 'data-access' || a === 'seed') && !['domain', 'data-access', 'seed', 'shared:util'].includes(b)) return 'R2';
-  if (b.startsWith('feature:') && !a.startsWith('feature:') && a !== 'app') return 'R3';
-  if (b.startsWith('feature:') && a.startsWith('feature:') && a !== b) return 'R4';
-  if (b === 'seed' && a !== 'data-access' && a !== 'seed' && a !== 'app') return 'R5';
+  if (a === 'domain' && b !== 'domain') {
+    return 'R1';
+  }
+  if (
+    (a === 'data-access' || a === 'seed') &&
+    !['domain', 'data-access', 'seed', 'shared:util'].includes(b)
+  ) {
+    return 'R2';
+  }
+  if (b.startsWith('feature:') && !a.startsWith('feature:') && a !== 'app') {
+    return 'R3';
+  }
+  if (b.startsWith('feature:') && a.startsWith('feature:') && a !== b) {
+    return 'R4';
+  }
+  if (b === 'seed' && a !== 'data-access' && a !== 'seed' && a !== 'app') {
+    return 'R5';
+  }
   return null;
 }
 
@@ -60,22 +88,31 @@ function listSources(root: string): string[] {
 
 function resolve(root: string, from: string, spec: string): string | null {
   let base: string | null = null;
-  if (spec.startsWith('.')) base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
-  else {
+  if (spec.startsWith('.')) {
+    base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
+  } else {
     const alias = ALIASES.find(([prefix]) => spec.startsWith(prefix));
-    if (alias) base = alias[1] + spec.slice(alias[0].length);
+    if (alias) {
+      base = alias[1] + spec.slice(alias[0].length);
+    }
   }
-  if (!base) return null;
+  if (!base) {
+    return null;
+  }
   for (const candidate of [`${base}.ts`, `${base}/index.ts`, base]) {
     const full = path.join(root, candidate);
-    if (existsSync(full) && statSync(full).isFile()) return candidate;
+    if (existsSync(full) && statSync(full).isFile()) {
+      return candidate;
+    }
   }
   return null;
 }
 
 export function importsOf(source: string): string[] {
   const specs = new Set<string>();
-  for (const m of source.matchAll(/(?:\bfrom|\bimport\s*\(|^\s*import)\s*['"]([^'"]+)['"]/gm)) specs.add(m[1]);
+  for (const m of source.matchAll(/(?:\bfrom|\bimport\s*\(|^\s*import)\s*['"]([^'"]+)['"]/gm)) {
+    specs.add(m[1]);
+  }
   return [...specs];
 }
 
@@ -94,22 +131,42 @@ export function typeOnlyImportsOf(source: string): Set<string> {
   const typeOnly = new Set<string>();
   const value = new Set<string>();
   for (const st of sf.statements) {
-    if ((ts.isImportDeclaration(st) || ts.isExportDeclaration(st)) && st.moduleSpecifier && ts.isStringLiteral(st.moduleSpecifier)) {
+    if (
+      (ts.isImportDeclaration(st) || ts.isExportDeclaration(st)) &&
+      st.moduleSpecifier &&
+      ts.isStringLiteral(st.moduleSpecifier)
+    ) {
       const spec = st.moduleSpecifier.text;
       let onlyTypes = false;
       if (ts.isImportDeclaration(st)) {
         const clause = st.importClause;
         const nb = clause?.namedBindings;
-        onlyTypes = !!clause && (clause.isTypeOnly || (!clause.name && !!nb && ts.isNamedImports(nb) && nb.elements.length > 0 && nb.elements.every((e) => e.isTypeOnly)));
+        onlyTypes =
+          !!clause &&
+          (clause.isTypeOnly ||
+            (!clause.name &&
+              !!nb &&
+              ts.isNamedImports(nb) &&
+              nb.elements.length > 0 &&
+              nb.elements.every((e) => e.isTypeOnly)));
       } else {
         const ec = st.exportClause;
-        onlyTypes = st.isTypeOnly || (!!ec && ts.isNamedExports(ec) && ec.elements.length > 0 && ec.elements.every((e) => e.isTypeOnly));
+        onlyTypes =
+          st.isTypeOnly ||
+          (!!ec &&
+            ts.isNamedExports(ec) &&
+            ec.elements.length > 0 &&
+            ec.elements.every((e) => e.isTypeOnly));
       }
       (onlyTypes ? typeOnly : value).add(spec);
     }
   }
-  for (const m of source.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]/g)) value.add(m[1]);
-  for (const spec of value) typeOnly.delete(spec);
+  for (const m of source.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]/g)) {
+    value.add(m[1]);
+  }
+  for (const spec of value) {
+    typeOnly.delete(spec);
+  }
   return typeOnly;
 }
 
@@ -130,7 +187,9 @@ function cycles(graph: Map<string, string[]>): string[][] {
       if (!idx.has(w)) {
         visit(w);
         low.set(v, Math.min(low.get(v)!, low.get(w)!));
-      } else if (onStack.has(w)) low.set(v, Math.min(low.get(v)!, idx.get(w)!));
+      } else if (onStack.has(w)) {
+        low.set(v, Math.min(low.get(v)!, idx.get(w)!));
+      }
     }
     if (low.get(v) === idx.get(v)) {
       const scc: string[] = [];
@@ -140,10 +199,16 @@ function cycles(graph: Map<string, string[]>): string[][] {
         onStack.delete(w);
         scc.push(w);
       } while (w !== v);
-      if (scc.length > 1) out.push(scc.sort());
+      if (scc.length > 1) {
+        out.push(scc.sort());
+      }
     }
   };
-  for (const v of graph.keys()) if (!idx.has(v)) visit(v);
+  for (const v of graph.keys()) {
+    if (!idx.has(v)) {
+      visit(v);
+    }
+  }
   return out;
 }
 
@@ -152,14 +217,26 @@ const short = (p: string) => p.replace(/^src\/app\//, '');
 /** Rule 6 for one import: `to` is a non-seed data-access file that is not a repository. */
 export function breaksEntryRule(from: string, to: string, valueImport: boolean): boolean {
   const a = layerOf(from);
-  if (!valueImport || a === 'data-access' || a === 'seed' || a === 'app' || a === 'other') return false;
+  if (!valueImport || a === 'data-access' || a === 'seed' || a === 'app' || a === 'other') {
+    return false;
+  }
   return layerOf(to) === 'data-access' && !to.endsWith('.repository.ts');
 }
 
 /** Registry paths as regexes; `:param` matches one segment. The home path ('') is left out. */
 const ROUTE_PATTERNS = Object.values(ROUTES)
   .filter((p) => p !== '')
-  .map((p) => new RegExp(`^/${p.split('/').map((seg) => (seg.startsWith(':') ? '[^/]+' : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`));
+  .map(
+    (p) =>
+      new RegExp(
+        `^/${p
+          .split('/')
+          .map((seg) =>
+            seg.startsWith(':') ? '[^/]+' : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+          )
+          .join('/')}$`,
+      ),
+  );
 
 const isRoutePath = (candidate: string) => {
   const bare = candidate.split(/[?#]/)[0];
@@ -173,15 +250,20 @@ export function literalRoutePaths(source: string): string[] {
   const sf = ts.createSourceFile('x.ts', source, ts.ScriptTarget.Latest, true);
   const out = new Set<string>();
   const check = (text: string) => {
-    if (text.startsWith('/') && isRoutePath(text)) out.add(text);
+    if (text.startsWith('/') && isRoutePath(text)) {
+      out.add(text);
+    }
     for (const m of text.matchAll(/(?:routerLink|href)\s*=\s*"(\/[^"]*)"|'(\/[^']*)'/g)) {
       const value = m[1] ?? m[2];
-      if (isRoutePath(value)) out.add(value);
+      if (isRoutePath(value)) {
+        out.add(value);
+      }
     }
   };
   const visit = (node: ts.Node) => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) check(node.text);
-    else if (ts.isTemplateExpression(node)) {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      check(node.text);
+    } else if (ts.isTemplateExpression(node)) {
       check(node.head.text + node.templateSpans.map((sp) => `\${x}${sp.literal.text}`).join(''));
       node.templateSpans.forEach((sp) => visit(sp.expression));
       return;
@@ -200,25 +282,46 @@ export function checkBoundaries(root: string): string[] {
     const source = readFileSync(path.join(root, file), 'utf8');
     const from = file;
     const edges: string[] = [];
-    if (layerOf(from) === 'domain' && /from\s+['"]@angular\//.test(source)) found.add(`R1|${short(from)}|@angular`);
-    if (layerOf(from) === 'domain' && usesBrowserApi(source)) found.add(`R1|${short(from)}|browser-api`);
+    if (layerOf(from) === 'domain' && /from\s+['"]@angular\//.test(source)) {
+      found.add(`R1|${short(from)}|@angular`);
+    }
+    if (layerOf(from) === 'domain' && usesBrowserApi(source)) {
+      found.add(`R1|${short(from)}|browser-api`);
+    }
     if (!['data-access', 'seed'].includes(layerOf(from)) && /fetch\(\s*[`'"]\/api/.test(source)) {
       found.add(`R5|${short(from)}|fetch:/api`);
     }
     const typeOnly = typeOnlyImportsOf(source);
     for (const spec of importsOf(source)) {
       const target = resolve(root, file, spec);
-      if (!target || !target.endsWith('.ts')) continue;
-      if (!typeOnly.has(spec)) edges.push(target);
+      if (!target || !target.endsWith('.ts')) {
+        continue;
+      }
+      if (!typeOnly.has(spec)) {
+        edges.push(target);
+      }
       const rule = ruleFor(from, target);
-      if (rule) found.add(`${rule}|${short(from)}|${short(target)}`);
-      if (breaksEntryRule(from, target, !typeOnly.has(spec))) found.add(`R6|${short(from)}|${short(target)}`);
+      if (rule) {
+        found.add(`${rule}|${short(from)}|${short(target)}`);
+      }
+      if (breaksEntryRule(from, target, !typeOnly.has(spec))) {
+        found.add(`R6|${short(from)}|${short(target)}`);
+      }
     }
     if (/^(feature:|core$|shared:)/.test(layerOf(from))) {
-      for (const literal of literalRoutePaths(source)) found.add(`R7|${short(from)}|${literal}`);
+      for (const literal of literalRoutePaths(source)) {
+        found.add(`R7|${short(from)}|${literal}`);
+      }
     }
     graph.set(file, edges);
   }
-  for (const scc of cycles(graph)) found.add(`CYCLE|${scc.map((f) => short(f)).sort().join(',')}|`);
+  for (const scc of cycles(graph)) {
+    found.add(
+      `CYCLE|${scc
+        .map((f) => short(f))
+        .sort()
+        .join(',')}|`,
+    );
+  }
   return [...found].sort();
 }

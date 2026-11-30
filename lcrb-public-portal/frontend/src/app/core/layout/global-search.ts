@@ -1,5 +1,12 @@
 // Header search palette. Placeholder: no search source is wired yet, so it shows no results.
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { COMMAND } from '@shared/ui/primitives/command';
 import { DIALOG } from '@shared/ui/primitives/dialog';
@@ -22,7 +29,10 @@ const GROUP_ORDER: SearchKind[] = ['licence', 'application', 'sep', 'lg-referral
     >
       <svg lucide="Search" class="h-4 w-4" aria-hidden="true"></svg>
       <span class="hidden lg:inline">Search…</span>
-      <kbd class="hidden lg:inline rounded bg-[#f2f2f2] px-1.5 py-0.5 text-xs font-medium text-[#606060]">⌘K</kbd>
+      <kbd
+        class="hidden lg:inline rounded bg-[#f2f2f2] px-1.5 py-0.5 text-xs font-medium text-[#606060]"
+        >⌘K</kbd
+      >
     </button>
 
     <ui-dialog [state]="open() ? 'open' : 'closed'" (stateChanged)="open.set($event === 'open')">
@@ -32,13 +42,20 @@ const GROUP_ORDER: SearchKind[] = ['licence', 'application', 'sep', 'lg-referral
           <p uiDialogDescription>Search licences, applications, permits, and referrals.</p>
         </div>
         <div uiCommand>
-          <ui-command-input placeholder="Search licences, applications, permits, referrals…" [(value)]="query" />
+          <ui-command-input
+            placeholder="Search licences, applications, permits, referrals…"
+            [(value)]="query"
+          />
           <div uiCommandList>
             <div uiCommandEmpty>No results found.</div>
             @for (group of grouped(); track group.kind) {
               <div uiCommandGroup [heading]="kindLabel(group.kind)">
                 @for (r of group.items; track r.id) {
-                  <div uiCommandItem (selected)="go(r.href)" class="flex cursor-pointer flex-col items-start gap-0.5">
+                  <div
+                    uiCommandItem
+                    (selected)="go(r.href)"
+                    class="flex cursor-pointer flex-col items-start gap-0.5"
+                  >
                     <span class="text-sm font-medium text-foreground">{{ r.title }}</span>
                     <span class="text-xs text-muted-foreground">{{ r.subtitle }}</span>
                   </div>

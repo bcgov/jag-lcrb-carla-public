@@ -16,20 +16,36 @@ interface Draft {
 
 function relativeDate(iso: string): string {
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
+  if (Number.isNaN(d.getTime())) {
+    return '';
+  }
   const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
-  if (days === 0) return 'Saved today';
-  if (days === 1) return 'Saved yesterday';
-  if (days < 7) return `Saved ${days} days ago`;
+  if (days === 0) {
+    return 'Saved today';
+  }
+  if (days === 1) {
+    return 'Saved yesterday';
+  }
+  if (days < 7) {
+    return `Saved ${days} days ago`;
+  }
   return `Saved ${d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`;
 }
 
 /** Best-effort human label for a draft, from whatever the form captured so far. */
 function draftSubtitle(formData: Record<string, unknown>): string | null {
-  const candidates = ['eventName', 'establishmentName', 'businessName', 'organizationName', 'applicantName'];
+  const candidates = [
+    'eventName',
+    'establishmentName',
+    'businessName',
+    'organizationName',
+    'applicantName',
+  ];
   for (const key of candidates) {
     const v = formData[key];
-    if (typeof v === 'string' && v.trim()) return v.trim();
+    if (typeof v === 'string' && v.trim()) {
+      return v.trim();
+    }
   }
   return null;
 }
@@ -58,11 +74,20 @@ const VISIBLE_LIMIT = 3;
             <li class="flex flex-col gap-3 rounded-lg border bg-card p-4">
               <div class="min-w-0">
                 <p class="truncate font-medium">{{ row.draft.title }}</p>
-                <p class="truncate text-sm text-muted-foreground">{{ row.subtitle ?? row.saved }}</p>
+                <p class="truncate text-sm text-muted-foreground">
+                  {{ row.subtitle ?? row.saved }}
+                </p>
               </div>
               <div class="flex items-center gap-3">
-                <div uiProgress [value]="row.draft.progress" class="h-1.5 flex-1" aria-label="Draft progress"></div>
-                <span class="text-xs tabular-nums text-muted-foreground">{{ round(row.draft.progress) }}%</span>
+                <div
+                  uiProgress
+                  [value]="row.draft.progress"
+                  class="h-1.5 flex-1"
+                  aria-label="Draft progress"
+                ></div>
+                <span class="text-xs tabular-nums text-muted-foreground"
+                  >{{ round(row.draft.progress) }}%</span
+                >
               </div>
               <div class="flex items-center justify-between gap-2">
                 @if (row.subtitle) {

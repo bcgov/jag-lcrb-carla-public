@@ -21,9 +21,21 @@ interface Nudge {
 }
 
 const PRIORITY_STYLES: Record<Nudge['priority'], { wrap: string; chip: string; icon: IconName }> = {
-  high: { wrap: 'border-red-300 bg-red-50', chip: 'bg-red-100 text-red-800', icon: 'AlertTriangle' },
-  medium: { wrap: 'border-orange-300 bg-orange-50', chip: 'bg-orange-100 text-orange-800', icon: 'CalendarClock' },
-  low: { wrap: 'border-border bg-card', chip: 'bg-muted text-muted-foreground', icon: 'CheckCircle2' },
+  high: {
+    wrap: 'border-red-300 bg-red-50',
+    chip: 'bg-red-100 text-red-800',
+    icon: 'AlertTriangle',
+  },
+  medium: {
+    wrap: 'border-orange-300 bg-orange-50',
+    chip: 'bg-orange-100 text-orange-800',
+    icon: 'CalendarClock',
+  },
+  low: {
+    wrap: 'border-border bg-card',
+    chip: 'bg-muted text-muted-foreground',
+    icon: 'CheckCircle2',
+  },
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -35,7 +47,9 @@ function buildDeterministicNudges(items: ReminderContextItem[], today: string): 
   for (const item of items) {
     if (item.kind === 'licence') {
       const match = item.detail.match(/(\d{4}-\d{2}-\d{2})/);
-      if (!match) continue;
+      if (!match) {
+        continue;
+      }
       const diffDays = Math.floor((new Date(match[1]).getTime() - now) / DAY_MS);
       if (diffDays < 0) {
         nudges.push({
@@ -95,7 +109,9 @@ function buildDeterministicNudges(items: ReminderContextItem[], today: string): 
   host: { style: 'display: contents' },
   template: `
     @if (shown().length === 0) {
-      <div class="flex items-center gap-4 rounded-lg border border-green-300 bg-green-50 p-5 text-left">
+      <div
+        class="flex items-center gap-4 rounded-lg border border-green-300 bg-green-50 p-5 text-left"
+      >
         <div
           class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700"
         >
@@ -141,13 +157,19 @@ function buildDeterministicNudges(items: ReminderContextItem[], today: string): 
           @let styles = priorityStyles[n.priority] ?? priorityStyles.low;
           <div class="flex items-start gap-4 rounded-lg border p-4 {{ styles.wrap }}">
             <div class="mt-0.5 shrink-0">
-              <svg [lucide]="styles.icon" class="h-5 w-5 text-foreground/70" aria-hidden="true"></svg>
+              <svg
+                [lucide]="styles.icon"
+                class="h-5 w-5 text-foreground/70"
+                aria-hidden="true"
+              ></svg>
             </div>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">
                 <span class="font-semibold text-foreground">{{ n.title }}</span>
                 <span
-                  class="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide {{ styles.chip }}"
+                  class="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide {{
+                    styles.chip
+                  }}"
                 >
                   {{ n.priority }}
                 </span>

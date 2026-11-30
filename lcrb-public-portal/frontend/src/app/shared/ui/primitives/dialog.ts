@@ -1,5 +1,14 @@
 // Dialog on spartan brain's CDK dialog, with overlay, content and an optional close button.
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, Directive, forwardRef, inject, input } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  Directive,
+  forwardRef,
+  inject,
+  input,
+} from '@angular/core';
 import {
   BrnDialog,
   BrnDialogClose,
@@ -83,7 +92,11 @@ export class DialogContent {
   );
 }
 
-@Directive({ selector: 'button[uiDialogClose]', hostDirectives: [BrnDialogClose], host: { 'data-slot': 'dialog-close' } })
+@Directive({
+  selector: 'button[uiDialogClose]',
+  hostDirectives: [BrnDialogClose],
+  host: { 'data-slot': 'dialog-close' },
+})
 export class DialogClose {}
 
 @Directive({ selector: '[uiDialogHeader]', host: { 'data-slot': 'dialog-header' } })
@@ -101,7 +114,11 @@ export class DialogFooter extends ClassMerge {
 }
 
 /** Radix renders the title as an h2 and the description as a p; use those tags. */
-@Directive({ selector: '[uiDialogTitle]', hostDirectives: [BrnDialogTitle], host: { 'data-slot': 'dialog-title' } })
+@Directive({
+  selector: '[uiDialogTitle]',
+  hostDirectives: [BrnDialogTitle],
+  host: { 'data-slot': 'dialog-title' },
+})
 export class DialogTitle extends ClassMerge {
   protected baseClass() {
     return 'text-lg leading-none font-semibold';

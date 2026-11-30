@@ -3,7 +3,11 @@ import type { Route, UrlMatcher, UrlSegment } from '@angular/router';
 import { ROUTES, type RouteKey } from '@/app/route-registry';
 
 /** A ported page, lazy loaded. */
-export function page(path: string, loadComponent: Route['loadComponent'], extra: Partial<Route> = {}): Route {
+export function page(
+  path: string,
+  loadComponent: Route['loadComponent'],
+  extra: Partial<Route> = {},
+): Route {
   return { path, loadComponent, ...extra };
 }
 
@@ -14,7 +18,9 @@ export function featureMatcher(prefix: string, exclude: RouteKey[] = []): UrlMat
     .map((key) => ROUTES[key].split('/'));
   return (segments: UrlSegment[]) => {
     const hit = patterns.some(
-      (p) => p.length === segments.length && p.every((part, i) => part.startsWith(':') || part === segments[i].path),
+      (p) =>
+        p.length === segments.length &&
+        p.every((part, i) => part.startsWith(':') || part === segments[i].path),
     );
     return hit ? { consumed: [] } : null;
   };

@@ -66,7 +66,9 @@ export function routePath(key: RouteKey): string {
 export function path(key: RouteKey, params: Record<string, string> = {}): string {
   const url = ROUTES[key].replace(/:([A-Za-z]+)/g, (_m, name: string) => {
     const value = params[name];
-    if (value === undefined) throw new Error(`route ${key} needs :${name}`);
+    if (value === undefined) {
+      throw new Error(`route ${key} needs :${name}`);
+    }
     return value;
   });
   return `/${url}`;

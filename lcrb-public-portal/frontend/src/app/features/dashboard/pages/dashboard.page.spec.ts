@@ -9,7 +9,8 @@ import { StartHere } from '../components/start-here';
 import { SessionProvider } from '@core/session/session-provider';
 import { NOTICES } from '@data-access/repositories/notifications/mock/notices';
 import { markAllNoticesRead } from '@data-access/repositories/notifications/notices-store';
-import { DashboardPage, RenewalsBox } from './dashboard.page';
+import { DashboardPage } from './dashboard.page';
+import { RenewalsBox } from '../components/renewals-box';
 
 @Component({ template: '' })
 class Blank {}
@@ -26,7 +27,9 @@ async function mount<T>(type: Type<T>): Promise<{ fixture: ComponentFixture<T>; 
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-  TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', component: Blank }])] });
+  TestBed.configureTestingModule({
+    providers: [provideRouter([{ path: '**', component: Blank }])],
+  });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -36,12 +39,24 @@ afterEach(() => {
 describe('DashboardPage', () => {
   it('renders the hero, quick actions, stats and recent activity with their links', async () => {
     vi.stubGlobal('fetch', vi.fn());
-    TestBed.inject(SessionProvider).login({ role: 'licensee', firstName: 'Matt', lastName: 'Harding', organization: 'X' } as never);
+    TestBed.inject(SessionProvider).login({
+      role: 'licensee',
+      firstName: 'Matt',
+      lastName: 'Harding',
+      organization: 'X',
+    } as never);
     const { el } = await mount(DashboardPage);
     expect(el.querySelector('h1')?.textContent).toContain('Welcome to the LCRB Portal');
     expect(el.textContent).toContain('What would you like to do today?');
-    const quick = [...el.querySelectorAll('quick-action-card a')].map((a) => a.getAttribute('href'));
-    expect(quick).toEqual(['/applications/new', '/establishment-planner', '/licence-finder', '/applications']);
+    const quick = [...el.querySelectorAll('quick-action-card a')].map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(quick).toEqual([
+      '/applications/new',
+      '/establishment-planner',
+      '/licence-finder',
+      '/applications',
+    ]);
 
     const stats = [...el.querySelectorAll('dashboard-stat-card a')];
     expect(stats.map((a) => a.getAttribute('href'))).toEqual([
@@ -55,10 +70,15 @@ describe('DashboardPage', () => {
     expect(stats[1].getAttribute('class')).toBe(
       'block p-6 rounded-lg border transition-colors hover:border-[#013366] bg-[#FEF1D8] border-[#F5A623]',
     );
-    expect(stats[0].getAttribute('class')).toBe('block p-6 rounded-lg border transition-colors hover:border-[#013366] bg-white');
+    expect(stats[0].getAttribute('class')).toBe(
+      'block p-6 rounded-lg border transition-colors hover:border-[#013366] bg-white',
+    );
 
     const activity = [...el.querySelectorAll('a[dashboardActivityItem]')];
-    expect(activity.map((a) => a.getAttribute('href'))).toEqual(['/applications/submitted/LP-125998', '/licences/326739']);
+    expect(activity.map((a) => a.getAttribute('href'))).toEqual([
+      '/applications/submitted/LP-125998',
+      '/licences/326739',
+    ]);
     expect(activity[0].querySelector('span')?.getAttribute('class')).toBe(
       'text-xs font-medium px-2.5 py-1 rounded-full bg-blue-100 text-blue-800',
     );
@@ -67,7 +87,12 @@ describe('DashboardPage', () => {
     expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
   });
   it('updates the unread count and reminder after all notices are marked read', async () => {
-    TestBed.inject(SessionProvider).login({ role: 'licensee', firstName: 'Matt', lastName: 'Harding', organization: 'X' } as never);
+    TestBed.inject(SessionProvider).login({
+      role: 'licensee',
+      firstName: 'Matt',
+      lastName: 'Harding',
+      organization: 'X',
+    } as never);
     const { fixture, el } = await mount(DashboardPage);
     const unreadCard = () => el.querySelectorAll('dashboard-stat-card a')[3];
     expect(unreadCard().textContent).toContain(String(NOTICES.filter((n) => !n.read).length));
@@ -107,9 +132,10 @@ describe('RenewalsBox', () => {
   });
 
   it('shows due soon and all-clear states', async () => {
-    expect((await renewals('2026-11-02', [{ expiryDate: '2026-11-20' }, { expiryDate: '2026-11-25' }])).textContent).toContain(
-      '2 licences up for renewal',
-    );
+    expect(
+      (await renewals('2026-11-02', [{ expiryDate: '2026-11-20' }, { expiryDate: '2026-11-25' }]))
+        .textContent,
+    ).toContain('2 licences up for renewal');
     const ok = await renewals('2026-11-02', [{ expiryDate: '2027-11-20' }]);
     expect(ok.textContent).toContain('No renewals needed');
     expect(ok.querySelectorAll('div.text-3xl')).toHaveLength(0);
@@ -119,8 +145,13 @@ describe('RenewalsBox', () => {
 describe('StartHere', () => {
   it('shows after the first render, links the three steps and dismisses once', async () => {
     const { fixture, el } = await mount(StartHere);
-    expect(el.querySelector('aside')?.getAttribute('aria-label')).toBe('New here? Start with the Planner');
-    const links = [...el.querySelectorAll('ol a')].map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
+    expect(el.querySelector('aside')?.getAttribute('aria-label')).toBe(
+      'New here? Start with the Planner',
+    );
+    const links = [...el.querySelectorAll('ol a')].map((a) => [
+      a.textContent?.trim(),
+      a.getAttribute('href'),
+    ]);
     expect(links).toEqual([
       ['Plan your establishment', '/establishment-planner'],
       ['Find the right licence type', '/licence-finder'],
@@ -129,7 +160,11 @@ describe('StartHere', () => {
     const action = el.querySelector('a[data-slot="button"]') as HTMLAnchorElement;
     expect(action.getAttribute('href')).toBe('/establishment-planner');
     expect(action.className).toContain('bg-[#013366] text-white hover:bg-[#013366]/90');
-    (el.querySelector('button[aria-label="Dismiss: New here? Start with the Planner"]') as HTMLButtonElement).click();
+    (
+      el.querySelector(
+        'button[aria-label="Dismiss: New here? Start with the Planner"]',
+      ) as HTMLButtonElement
+    ).click();
     fixture.detectChanges();
     expect(el.querySelector('aside')).toBeNull();
     expect(localStorage.length).toBe(1);
@@ -141,7 +176,6 @@ describe('DraftsPanel', () => {
     const { el } = await mount(DraftsPanel);
     expect(el.querySelector('section')).toBeNull();
   });
-
 });
 
 describe('AIAssistant (inline)', () => {
@@ -153,7 +187,10 @@ describe('AIAssistant (inline)', () => {
     const input = el.querySelector('input') as HTMLInputElement;
     expect(input.placeholder).toBe('Enter a prompt here');
     expect(input.className).toContain('h-14 pl-4 pr-24 text-base rounded-lg border-2 border-muted');
-    expect([...el.querySelectorAll('.sr-only')].map((s) => s.textContent)).toEqual(['AI suggestions', 'Voice input']);
+    expect([...el.querySelectorAll('.sr-only')].map((s) => s.textContent)).toEqual([
+      'AI suggestions',
+      'Voice input',
+    ]);
     input.value = 'renew';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
@@ -171,15 +208,27 @@ describe('SmartReminders', () => {
     vi.stubGlobal('fetch', vi.fn());
     const fixture = TestBed.createComponent(SmartReminders);
     fixture.componentRef.setInput('items', [
-      { kind: 'application', label: 'Food Primary', detail: 'Awaiting documents from you', href: '/applications/new/food-primary' },
-      { kind: 'notices', label: 'Unread notices', detail: '2 unread notices in your inbox', href: '/notices' },
+      {
+        kind: 'application',
+        label: 'Food Primary',
+        detail: 'Awaiting documents from you',
+        href: '/applications/new/food-primary',
+      },
+      {
+        kind: 'notices',
+        label: 'Unread notices',
+        detail: '2 unread notices in your inbox',
+        href: '/notices',
+      },
     ]);
     fixture.detectChanges();
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Action needed: Food Primary');
     expect(el.textContent).toContain('You have 2 unread notices');
-    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Rewrite with AI'))!.click();
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Rewrite with AI'))!
+      .click();
     fixture.detectChanges();
     expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
   });

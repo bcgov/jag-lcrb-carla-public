@@ -21,7 +21,12 @@ let cmdkId = 0;
 
 @Directive({
   selector: 'div[uiCommand]',
-  host: { 'cmdk-root': '', 'data-slot': 'command', tabindex: '-1', '(keydown)': 'onKeydown($event)' },
+  host: {
+    'cmdk-root': '',
+    'data-slot': 'command',
+    tabindex: '-1',
+    '(keydown)': 'onKeydown($event)',
+  },
 })
 export class Command extends ClassMerge {
   readonly id = `cmdk-${++cmdkId}`;
@@ -31,11 +36,15 @@ export class Command extends ClassMerge {
 
   register(item: CommandItem): void {
     this.items.update((list) => [...list, item]);
-    if (!this.selectedItem()) this.selectedItem.set(this.sorted()[0] ?? null);
+    if (!this.selectedItem()) {
+      this.selectedItem.set(this.sorted()[0] ?? null);
+    }
   }
   unregister(item: CommandItem): void {
     this.items.update((list) => list.filter((i) => i !== item));
-    if (this.selectedItem() === item) this.selectedItem.set(this.sorted()[0] ?? null);
+    if (this.selectedItem() === item) {
+      this.selectedItem.set(this.sorted()[0] ?? null);
+    }
   }
   /** Items in DOM order. */
   private sorted(): CommandItem[] {
@@ -50,11 +59,16 @@ export class Command extends ClassMerge {
 
   protected onKeydown(event: KeyboardEvent): void {
     const list = this.sorted().filter((i) => !i.disabled());
-    if (!list.length) return;
+    if (!list.length) {
+      return;
+    }
     const current = list.indexOf(this.selectedItem()!);
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const next = event.key === 'ArrowDown' ? Math.min(list.length - 1, current + 1) : Math.max(0, current - 1);
+      const next =
+        event.key === 'ArrowDown'
+          ? Math.min(list.length - 1, current + 1)
+          : Math.max(0, current - 1);
       this.selectedItem.set(list[next]);
       list[next].el.scrollIntoView?.({ block: 'nearest' });
     } else if (event.key === 'Enter' && current >= 0) {
@@ -73,7 +87,10 @@ export class Command extends ClassMerge {
   imports: [LucideIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: contents' },
-  template: `<div data-slot="command-input-wrapper" class="flex h-9 items-center gap-2 border-b px-3">
+  template: `<div
+    data-slot="command-input-wrapper"
+    class="flex h-9 items-center gap-2 border-b px-3"
+  >
     <svg lucide="SearchIcon" class="size-4 shrink-0 opacity-50"></svg>
     <input
       cmdk-input=""
@@ -112,7 +129,13 @@ export class CommandInput {
 
 @Directive({
   selector: 'div[uiCommandList]',
-  host: { 'cmdk-list': '', 'data-slot': 'command-list', role: 'listbox', 'aria-label': 'Suggestions', '[attr.id]': 'command.id + "-list"' },
+  host: {
+    'cmdk-list': '',
+    'data-slot': 'command-list',
+    role: 'listbox',
+    'aria-label': 'Suggestions',
+    '[attr.id]': 'command.id + "-list"',
+  },
 })
 export class CommandList extends ClassMerge {
   protected readonly command = inject(Command);
@@ -125,8 +148,16 @@ export class CommandList extends ClassMerge {
 @Component({
   selector: 'div[uiCommandEmpty]',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { 'cmdk-empty': '', 'data-slot': 'command-empty', role: 'presentation', class: 'py-6 text-center text-sm', '[hidden]': 'command.itemCount() > 0' },
-  template: `@if (command.itemCount() === 0) { <ng-content /> }`,
+  host: {
+    'cmdk-empty': '',
+    'data-slot': 'command-empty',
+    role: 'presentation',
+    class: 'py-6 text-center text-sm',
+    '[hidden]': 'command.itemCount() > 0',
+  },
+  template: `@if (command.itemCount() === 0) {
+    <ng-content />
+  }`,
 })
 export class CommandEmpty {
   protected readonly command = inject(Command);
@@ -135,11 +166,19 @@ export class CommandEmpty {
 @Component({
   selector: 'div[uiCommandGroup]',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { 'cmdk-group': '', 'data-slot': 'command-group', role: 'presentation', '[attr.data-value]': 'heading()', '[class]': 'hostClass()' },
+  host: {
+    'cmdk-group': '',
+    'data-slot': 'command-group',
+    role: 'presentation',
+    '[attr.data-value]': 'heading()',
+    '[class]': 'hostClass()',
+  },
   template: `@if (heading()) {
       <div cmdk-group-heading="" aria-hidden="true" [attr.id]="headingId">{{ heading() }}</div>
     }
-    <div cmdk-group-items="" role="group" [attr.aria-labelledby]="heading() ? headingId : null"><ng-content /></div>`,
+    <div cmdk-group-items="" role="group" [attr.aria-labelledby]="heading() ? headingId : null">
+      <ng-content />
+    </div>`,
 })
 export class CommandGroup {
   readonly heading = input<string | undefined>(undefined);
@@ -182,14 +221,25 @@ export class CommandItem extends ClassMerge implements OnDestroy {
     this.command.unregister(this);
   }
   protected select(): void {
-    if (!this.disabled()) this.command.selectedItem.set(this);
+    if (!this.disabled()) {
+      this.command.selectedItem.set(this);
+    }
   }
   protected onClick(): void {
-    if (!this.disabled()) this.selected.emit();
+    if (!this.disabled()) {
+      this.selected.emit();
+    }
   }
   protected baseClass() {
     return "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
   }
 }
 
-export const COMMAND = [Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem] as const;
+export const COMMAND = [
+  Command,
+  CommandInput,
+  CommandList,
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+] as const;

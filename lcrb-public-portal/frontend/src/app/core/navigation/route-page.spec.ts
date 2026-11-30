@@ -2,9 +2,14 @@ import { UrlSegment } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import { featureMatcher, page } from './route-page';
 
-const url = (p: string) => p.split('/').filter(Boolean).map((s) => new UrlSegment(s, {}));
+const url = (p: string) =>
+  p
+    .split('/')
+    .filter(Boolean)
+    .map((s) => new UrlSegment(s, {}));
 // The matcher only reads the segments.
-const run = (m: ReturnType<typeof featureMatcher>, p: string) => m(url(p), null as never, null as never);
+const run = (m: ReturnType<typeof featureMatcher>, p: string) =>
+  m(url(p), null as never, null as never);
 
 describe('route helpers', () => {
   it('page() builds a lazy route', () => {

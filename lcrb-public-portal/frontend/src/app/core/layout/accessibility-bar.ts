@@ -13,7 +13,9 @@ import { LucideIcon } from '@shared/ui/primitives/lucide-icon';
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-end gap-1 h-9">
           <span class="sr-only" id="a11y-label">Accessibility options</span>
-          <span class="hidden sm:inline text-[#606060] mr-1 text-xs uppercase tracking-wide">Text size</span>
+          <span class="hidden sm:inline text-[#606060] mr-1 text-xs uppercase tracking-wide"
+            >Text size</span
+          >
           <button
             type="button"
             (click)="a11y.decreaseText()"
@@ -51,7 +53,9 @@ import { LucideIcon } from '@shared/ui/primitives/lucide-icon';
             class="inline-flex items-center gap-1.5 px-2 py-1 rounded hover:bg-[#dbdcdc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#255A90]"
           >
             <svg lucide="Contrast" class="h-4 w-4" aria-hidden="true"></svg>
-            <span class="text-xs">{{ a11y.highContrast() ? 'Standard contrast' : 'High contrast' }}</span>
+            <span class="text-xs">{{
+              a11y.highContrast() ? 'Standard contrast' : 'High contrast'
+            }}</span>
           </button>
         </div>
       </div>

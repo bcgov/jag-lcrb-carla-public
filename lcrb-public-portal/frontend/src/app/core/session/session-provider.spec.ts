@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SessionProvider, type Session } from './session-provider';
 
 const KEY = 'lcrb.mock.session';
-const alice: Session = { role: 'licensee', firstName: 'Alice', lastName: 'Ng', organization: 'Alice Ltd' };
+const alice: Session = {
+  role: 'licensee',
+  firstName: 'Alice',
+  lastName: 'Ng',
+  organization: 'Alice Ltd',
+};
 
 function create() {
   const provider = TestBed.inject(SessionProvider);

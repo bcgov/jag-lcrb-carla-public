@@ -18,7 +18,9 @@ export function injectExternalStore<T>(
   const value = signal(getServerSnapshot ? getServerSnapshot() : getSnapshot());
   const unsubscribe = subscribe(() => value.set(getSnapshot()));
   inject(DestroyRef).onDestroy(unsubscribe);
-  if (getServerSnapshot) afterNextRender(() => value.set(getSnapshot()));
+  if (getServerSnapshot) {
+    afterNextRender(() => value.set(getSnapshot()));
+  }
   return value.asReadonly();
 }
 

@@ -1,4 +1,4 @@
-# Local run of the public portal frontend and the Playwright runner (profile "test").
+# Local run of the public portal frontend, a live-reload dev server (profile "dev") and the Playwright runner (profile "test").
 name: lcrb-public-portal-frontend
 
 services:
@@ -7,6 +7,29 @@ services:
     image: lcrb-public-portal-frontend-web
     ports:
       - "${PUBLIC_FE_PORT:-8100}:8080"
+
+  dev:
+    image: node:24-slim
+    profiles: ["dev"]
+    working_dir: /app
+    volumes:
+      - .:/app
+      - dev-node-modules:/app/node_modules
+      - dev-angular-cache:/app/.angular
+      - dev-pnpm-store:/pnpm/store
+    ports:
+      - "${PUBLIC_FE_DEV_PORT:-4220}:4220"
+    environment:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      npm_config_store_dir: /pnpm/store
+    # Polling, because file events do not always cross the bind mount.
+    command: sh -c "corepack enable && pnpm install --frozen-lockfile && pnpm dev --poll 1000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4220').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 180s
 
   playwright:
     image: mcr.microsoft.com/playwright:v1.65.0-noble
@@ -22,3 +45,8 @@ services:
       web:
         condition: service_healthy
     entrypoint: ["node_modules/.bin/playwright", "test"]
+
+volumes:
+  dev-node-modules:
+  dev-angular-cache:
+  dev-pnpm-store:

@@ -20,7 +20,10 @@ export interface NotificationsRepository {
   readonly deliveryLog: typeof listDeliveryLog;
 }
 
-export const NOTIFICATIONS_REPOSITORY = new InjectionToken<NotificationsRepository>('NotificationsRepository', {
-  providedIn: 'root',
-  factory: () => new MockNotificationsRepository(),
-});
+export const NOTIFICATIONS_REPOSITORY = new InjectionToken<NotificationsRepository>(
+  'NotificationsRepository',
+  {
+    providedIn: 'root',
+    factory: () => new MockNotificationsRepository(),
+  },
+);

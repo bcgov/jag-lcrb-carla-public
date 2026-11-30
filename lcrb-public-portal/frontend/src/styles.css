@@ -7,63 +7,63 @@
 :root {
   /* Primary BC Gov Colors */
   --bc-blue: #013366;
-  --bc-gold: #FCBA19;
-  --bc-blue-light: #38598A;
+  --bc-gold: #fcba19;
+  --bc-blue-light: #38598a;
   --bc-blue-dark: #002244;
-  
+
   /* Typography Colors */
-  --bc-text-primary: #2D2D2D;
+  --bc-text-primary: #2d2d2d;
   --bc-text-secondary: #474543;
-  --bc-text-link: #255A90;
-  
+  --bc-text-link: #255a90;
+
   /* Support Colors */
-  --bc-info: #F7F9FC;
-  --bc-info-border: #255A90;
-  --bc-danger: #CE3E39;
-  --bc-danger-bg: #F4E1E2;
-  --bc-success: #2E8540;
-  --bc-success-bg: #F6FFF8;
-  --bc-warning: #F5A623;
-  --bc-warning-bg: #FEF1D8;
-  
+  --bc-info: #f7f9fc;
+  --bc-info-border: #255a90;
+  --bc-danger: #ce3e39;
+  --bc-danger-bg: #f4e1e2;
+  --bc-success: #2e8540;
+  --bc-success-bg: #f6fff8;
+  --bc-warning: #f5a623;
+  --bc-warning-bg: #fef1d8;
+
   /* Surface Colors */
-  --background: #FFFFFF;
-  --foreground: #2D2D2D;
-  --card: #FFFFFF;
-  --card-foreground: #2D2D2D;
-  --popover: #FFFFFF;
-  --popover-foreground: #2D2D2D;
+  --background: #ffffff;
+  --foreground: #2d2d2d;
+  --card: #ffffff;
+  --card-foreground: #2d2d2d;
+  --popover: #ffffff;
+  --popover-foreground: #2d2d2d;
   --primary: #013366;
-  --primary-foreground: #FFFFFF;
-  --secondary: #F2F2F2;
-  --secondary-foreground: #2D2D2D;
-  --muted: #F7F7F7;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f2f2;
+  --secondary-foreground: #2d2d2d;
+  --muted: #f7f7f7;
   --muted-foreground: #474543;
-  --accent: #FCBA19;
-  --accent-foreground: #2D2D2D;
-  --destructive: #CE3E39;
-  --destructive-foreground: #FFFFFF;
-  --border: #D9D9D9;
-  --input: #D9D9D9;
-  --ring: #255A90;
+  --accent: #fcba19;
+  --accent-foreground: #2d2d2d;
+  --destructive: #ce3e39;
+  --destructive-foreground: #ffffff;
+  --border: #d9d9d9;
+  --input: #d9d9d9;
+  --ring: #255a90;
   --radius: 4px;
-  
+
   /* Chart Colors */
   --chart-1: #013366;
-  --chart-2: #38598A;
-  --chart-3: #FCBA19;
-  --chart-4: #2E8540;
-  --chart-5: #CE3E39;
-  
+  --chart-2: #38598a;
+  --chart-3: #fcba19;
+  --chart-4: #2e8540;
+  --chart-5: #ce3e39;
+
   /* Sidebar */
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #2D2D2D;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #2d2d2d;
   --sidebar-primary: #013366;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F2F2F2;
-  --sidebar-accent-foreground: #2D2D2D;
-  --sidebar-border: #D9D9D9;
-  --sidebar-ring: #255A90;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f2f2f2;
+  --sidebar-accent-foreground: #2d2d2d;
+  --sidebar-border: #d9d9d9;
+  --sidebar-ring: #255a90;
 }
 
 @theme inline {
@@ -105,7 +105,7 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  
+
   /* BC Gov specific color tokens */
   --color-bc-blue: var(--bc-blue);
   --color-bc-gold: var(--bc-gold);
@@ -142,7 +142,7 @@
   border-color: var(--border);
 }
 
-.high-contrast a:not([class*="bg-"]) {
+.high-contrast a:not([class*='bg-']) {
   text-decoration: underline;
 }
 
@@ -174,7 +174,8 @@ body[data-guided-mode] .guided-options [role='option'] {
 /* BC Sans font-face */
 @font-face {
   font-family: 'BC Sans';
-  src: url('https://www2.gov.bc.ca/StaticWebResources/static/gov3/fonts/BCSans/BCsans-regular.woff2') format('woff2');
+  src: url('https://www2.gov.bc.ca/StaticWebResources/static/gov3/fonts/BCSans/BCsans-regular.woff2')
+    format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -182,7 +183,8 @@ body[data-guided-mode] .guided-options [role='option'] {
 
 @font-face {
   font-family: 'BC Sans';
-  src: url('https://www2.gov.bc.ca/StaticWebResources/static/gov3/fonts/BCSans/BCSans-Bold.woff2') format('woff2');
+  src: url('https://www2.gov.bc.ca/StaticWebResources/static/gov3/fonts/BCSans/BCSans-Bold.woff2')
+    format('woff2');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -190,7 +192,8 @@ body[data-guided-mode] .guided-options [role='option'] {
 
 @font-face {
   font-family: 'BC Sans';
-  src: url('https://www2.gov.bc.ca/StaticWebResources/static/gov3/fonts/BCSans/BCSans-Italic.woff2') format('woff2');
+  src: url('https://www2.gov.bc.ca/StaticWebResources/static/gov3/fonts/BCSans/BCSans-Italic.woff2')
+    format('woff2');
   font-weight: 400;
   font-style: italic;
   font-display: swap;

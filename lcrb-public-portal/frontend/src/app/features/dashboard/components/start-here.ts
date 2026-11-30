@@ -30,15 +30,26 @@ const STEPS = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: contents' },
   template: `
-    <ui-dismissible-notice noticeId="start-here-v1" title="New here? Start with the Planner" class="mb-8">
+    <ui-dismissible-notice
+      noticeId="start-here-v1"
+      title="New here? Start with the Planner"
+      class="mb-8"
+    >
       <svg icon #icon lucide="Compass" class="h-5 w-5" aria-hidden="true"></svg>
-      <a actions #actions uiButton size="sm" [routerLink]="path('public.establishment-planner')" class="bg-[#013366] text-white hover:bg-[#013366]/90">
+      <a
+        actions
+        #actions
+        uiButton
+        size="sm"
+        [routerLink]="path('public.establishment-planner')"
+        class="bg-[#013366] text-white hover:bg-[#013366]/90"
+      >
         Open the Establishment Planner
         <svg lucide="ArrowRight" class="ml-1.5 h-4 w-4" aria-hidden="true"></svg>
       </a>
       <p>
-        If you're opening a new business, the fastest route through licensing is in this order. You can skip
-        ahead at any point if you already know what you need.
+        If you're opening a new business, the fastest route through licensing is in this order. You
+        can skip ahead at any point if you already know what you need.
       </p>
       <ol class="mt-3 grid gap-3 sm:grid-cols-3">
         @for (step of steps; track step.href; let i = $index) {
@@ -49,9 +60,11 @@ const STEPS = [
               >{{ i + 1 }}</span
             >
             <div class="min-w-0">
-              <a [routerLink]="step.href" class="font-medium text-[#013366] underline-offset-2 hover:underline">{{
-                step.title
-              }}</a>
+              <a
+                [routerLink]="step.href"
+                class="font-medium text-[#013366] underline-offset-2 hover:underline"
+                >{{ step.title }}</a
+              >
               <p class="text-muted-foreground">{{ step.body }}</p>
             </div>
           </li>

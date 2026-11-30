@@ -1,7 +1,12 @@
 // Popover on spartan brain's popover; defaults align "center" and sideOffset 4.
 import { ChangeDetectionStrategy, Component, computed, Directive, inject } from '@angular/core';
 import { BrnOverlayRef } from '@spartan-ng/brain/overlay';
-import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger, provideBrnPopoverConfig } from '@spartan-ng/brain/popover';
+import {
+  BrnPopover,
+  BrnPopoverContent,
+  BrnPopoverTrigger,
+  provideBrnPopoverConfig,
+} from '@spartan-ng/brain/popover';
 import { ClassMerge } from '@shared/util/class-merge';
 
 @Component({
@@ -11,7 +16,14 @@ import { ClassMerge } from '@shared/util/class-merge';
   hostDirectives: [
     {
       directive: BrnPopover,
-      inputs: ['align', 'sideOffset', 'state', 'closeOnOutsidePointerEvents', 'offsetX', 'attachTo'],
+      inputs: [
+        'align',
+        'sideOffset',
+        'state',
+        'closeOnOutsidePointerEvents',
+        'offsetX',
+        'attachTo',
+      ],
       outputs: ['stateChanged', 'closed'],
     },
   ],

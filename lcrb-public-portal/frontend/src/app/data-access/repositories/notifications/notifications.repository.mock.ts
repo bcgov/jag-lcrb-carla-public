@@ -1,6 +1,10 @@
 import { Injectable } from '@angular/core';
 import { computed, signal } from '@angular/core';
-import { ANNOUNCEMENTS, latestAnnouncementId, injectUnreadAnnouncements } from './mock/announcements';
+import {
+  ANNOUNCEMENTS,
+  latestAnnouncementId,
+  injectUnreadAnnouncements,
+} from './mock/announcements';
 import { injectInboxFeed } from './inbox';
 import { injectNoticesFeed, markNoticeRead } from './notices-store';
 import { listDeliveryLog } from './notification-service';

@@ -24,11 +24,16 @@ export class A11yProvider {
     // Load persisted prefs
     afterNextRender(() => {
       try {
-        const raw = this.storedPrefs !== undefined ? this.storedPrefs : localStorage.getItem(STORAGE_KEY);
+        const raw =
+          this.storedPrefs !== undefined ? this.storedPrefs : localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as { textScale?: TextScale; highContrast?: boolean };
-          if (parsed.textScale) this.scaleState.set(parsed.textScale);
-          if (parsed.highContrast) this.contrastState.set(parsed.highContrast);
+          if (parsed.textScale) {
+            this.scaleState.set(parsed.textScale);
+          }
+          if (parsed.highContrast) {
+            this.contrastState.set(parsed.highContrast);
+          }
         }
       } catch {
         // ignore
@@ -57,8 +62,11 @@ export class A11yProvider {
   }
 
   readonly increaseText = (): void =>
-    this.scaleState.update((cur) => SCALE_ORDER[Math.min(SCALE_ORDER.indexOf(cur) + 1, SCALE_ORDER.length - 1)]);
-  readonly decreaseText = (): void => this.scaleState.update((cur) => SCALE_ORDER[Math.max(SCALE_ORDER.indexOf(cur) - 1, 0)]);
+    this.scaleState.update(
+      (cur) => SCALE_ORDER[Math.min(SCALE_ORDER.indexOf(cur) + 1, SCALE_ORDER.length - 1)],
+    );
+  readonly decreaseText = (): void =>
+    this.scaleState.update((cur) => SCALE_ORDER[Math.max(SCALE_ORDER.indexOf(cur) - 1, 0)]);
   readonly resetText = (): void => this.scaleState.set('normal');
   readonly toggleContrast = (): void => this.contrastState.update((v) => !v);
 }

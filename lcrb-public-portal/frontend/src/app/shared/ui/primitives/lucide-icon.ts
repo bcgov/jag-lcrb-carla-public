@@ -1,12 +1,22 @@
 // Renders a registered lucide icon on the <svg> element itself, aria-hidden unless labelled.
-import { Directive, effect, ElementRef, inject, input, numberAttribute, Renderer2 } from '@angular/core';
+import {
+  Directive,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  numberAttribute,
+  Renderer2,
+} from '@angular/core';
 import { ICONS, type IconName } from './icons';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** lucide-react's toKebabCase(toPascalCase(name)), used for its first icon class. */
 function lucideReactClassName(kebab: string): string {
-  const pascal = kebab.replace(/^([A-Z])|[\s-_]+(\w)/g, (_m, a: string, b: string) => (b ? b.toUpperCase() : a.toLowerCase()));
+  const pascal = kebab.replace(/^([A-Z])|[\s-_]+(\w)/g, (_m, a: string, b: string) =>
+    b ? b.toUpperCase() : a.toLowerCase(),
+  );
   const pascalCased = pascal.charAt(0).toUpperCase() + pascal.slice(1);
   return pascalCased.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 }
@@ -46,14 +56,29 @@ export class LucideIcon {
         'stroke-width': String(this.strokeWidth()),
         'stroke-linecap': 'round',
         'stroke-linejoin': 'round',
-        class: mergeClasses('lucide', mergeClasses(`lucide-${lucideReactClassName(kebab)}`, `lucide-${kebab}`, this.userClass())),
+        class: mergeClasses(
+          'lucide',
+          mergeClasses(
+            `lucide-${lucideReactClassName(kebab)}`,
+            `lucide-${kebab}`,
+            this.userClass(),
+          ),
+        ),
       };
-      if (!hasA11y) attrs['aria-hidden'] = 'true';
-      for (const [k, v] of Object.entries(attrs)) this.renderer.setAttribute(svg, k, v);
-      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      if (!hasA11y) {
+        attrs['aria-hidden'] = 'true';
+      }
+      for (const [k, v] of Object.entries(attrs)) {
+        this.renderer.setAttribute(svg, k, v);
+      }
+      while (svg.firstChild) {
+        svg.removeChild(svg.firstChild);
+      }
       for (const [tag, childAttrs] of node) {
         const child = document.createElementNS(SVG_NS, tag);
-        for (const [k, v] of Object.entries(childAttrs)) child.setAttribute(k, String(v));
+        for (const [k, v] of Object.entries(childAttrs)) {
+          child.setAttribute(k, String(v));
+        }
         svg.appendChild(child);
       }
     });
@@ -62,5 +87,7 @@ export class LucideIcon {
 
 /** Exposed for tests: the class lucide-react would put on an icon. */
 export const lucideClassFor = (kebab: string, className?: string) =>
-  mergeClasses('lucide', mergeClasses(`lucide-${lucideReactClassName(kebab)}`, `lucide-${kebab}`, className));
-
+  mergeClasses(
+    'lucide',
+    mergeClasses(`lucide-${lucideReactClassName(kebab)}`, `lucide-${kebab}`, className),
+  );

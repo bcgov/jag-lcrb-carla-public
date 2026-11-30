@@ -12,7 +12,11 @@ import { BrnSonnerImports, type ToasterProps } from '@spartan-ng/brain/sonner';
     class="toaster group"
     [position]="position()"
     [richColors]="richColors()"
-    [style]="{ '--normal-bg': 'var(--popover)', '--normal-text': 'var(--popover-foreground)', '--normal-border': 'var(--border)' }"
+    [style]="{
+      '--normal-bg': 'var(--popover)',
+      '--normal-text': 'var(--popover-foreground)',
+      '--normal-border': 'var(--border)',
+    }"
   />`,
 })
 export class Toaster {

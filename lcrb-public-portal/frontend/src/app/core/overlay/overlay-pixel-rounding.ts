@@ -16,11 +16,18 @@ function roundByDpr(value: number): number {
 
 /** Idempotent: wraps the CDK methods once. */
 export function roundOverlayPositions(): void {
-  const proto = FlexibleConnectedPositionStrategy.prototype as unknown as Record<string | symbol, unknown>;
-  if (proto[PATCHED]) return;
+  const proto = FlexibleConnectedPositionStrategy.prototype as unknown as Record<
+    string | symbol,
+    unknown
+  >;
+  if (proto[PATCHED]) {
+    return;
+  }
   for (const name of ROUNDED_METHODS) {
     const original = proto[name] as PointMethod | undefined;
-    if (typeof original !== 'function') throw new Error(`CDK FlexibleConnectedPositionStrategy.${name} not found`);
+    if (typeof original !== 'function') {
+      throw new Error(`CDK FlexibleConnectedPositionStrategy.${name} not found`);
+    }
     proto[name] = function (this: unknown, ...args: unknown[]): Point {
       const point = original.apply(this, args);
       return { x: roundByDpr(point.x), y: roundByDpr(point.y) };

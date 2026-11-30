@@ -1,5 +1,12 @@
 // Blue page header band with optional breadcrumb, title, description, and heroBadge and heroActions slots.
-import { ChangeDetectionStrategy, Component, computed, contentChild, Directive, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  contentChild,
+  Directive,
+  input,
+} from '@angular/core';
 import { cn } from '@shared/util/utils';
 import { HeroBreadcrumb, type HeroCrumb } from './hero-breadcrumb';
 
@@ -27,18 +34,24 @@ export class HeroTitle {}
       <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-3">
-            <h1 class="text-2xl font-bold text-balance md:text-3xl">{{ title() }}<ng-content select="[heroTitle]" /></h1>
+            <h1 class="text-2xl font-bold text-balance md:text-3xl">
+              {{ title() }}<ng-content select="[heroTitle]" />
+            </h1>
             <ng-content select="[heroBadge]" />
           </div>
           @if (description() || descriptionSlot()) {
-            <p class="mt-2 max-w-2xl text-white/80">{{ description() }}<ng-content select="[heroDescription]" /></p>
+            <p class="mt-2 max-w-2xl text-white/80">
+              {{ description() }}<ng-content select="[heroDescription]" />
+            </p>
           }
           @if (metaSlot()) {
             <div class="mt-2 text-sm text-white/80"><ng-content select="[heroMeta]" /></div>
           }
         </div>
         @if (actionsSlot()) {
-          <div class="flex shrink-0 flex-wrap items-center gap-3"><ng-content select="[heroActions]" /></div>
+          <div class="flex shrink-0 flex-wrap items-center gap-3">
+            <ng-content select="[heroActions]" />
+          </div>
         }
       </div>
     </div>
@@ -65,4 +78,11 @@ export class PageHero {
   );
 }
 
-export const PAGE_HERO = [PageHero, HeroBadge, HeroMeta, HeroActions, HeroDescription, HeroTitle] as const;
+export const PAGE_HERO = [
+  PageHero,
+  HeroBadge,
+  HeroMeta,
+  HeroActions,
+  HeroDescription,
+  HeroTitle,
+] as const;

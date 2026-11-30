@@ -20,9 +20,17 @@ export interface HeroCrumb {
       @for (item of items(); track item.label + '-' + $index; let isLast = $last) {
         <li class="inline-flex items-center gap-1.5">
           @if (item.href && !isLast) {
-            <a [routerLink]="item.href" class="text-white/70 transition-colors hover:text-white hover:underline">{{ item.label }}</a>
+            <a
+              [routerLink]="item.href"
+              class="text-white/70 transition-colors hover:text-white hover:underline"
+              >{{ item.label }}</a
+            >
           } @else {
-            <span [class]="isLast ? 'font-medium text-white' : 'text-white/70'" [attr.aria-current]="isLast ? 'page' : null">{{ item.label }}</span>
+            <span
+              [class]="isLast ? 'font-medium text-white' : 'text-white/70'"
+              [attr.aria-current]="isLast ? 'page' : null"
+              >{{ item.label }}</span
+            >
           }
           @if (!isLast) {
             <svg lucide="ChevronRight" class="h-3.5 w-3.5 text-white/50" aria-hidden="true"></svg>

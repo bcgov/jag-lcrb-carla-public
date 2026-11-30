@@ -16,7 +16,8 @@ async function render() {
   return { fixture, el, settle };
 }
 
-const cards = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLButtonElement>('main .grid > button'));
+const cards = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll<HTMLButtonElement>('main .grid > button'));
 
 describe('LoginPage', () => {
   beforeEach(() => {
@@ -26,13 +27,17 @@ describe('LoginPage', () => {
 
   it('renders the role chooser with a card per role', async () => {
     const { el } = await render();
-    expect(el.querySelector('h1')!.textContent).toContain('Sign in to Liquor and Cannabis Licensing');
+    expect(el.querySelector('h1')!.textContent).toContain(
+      'Sign in to Liquor and Cannabis Licensing',
+    );
     expect(cards(el).length).toBe(ROLE_LIST.length);
     expect(cards(el)[0].className).toBe(
       'group text-left bg-white rounded-lg border border-[#D9D9D9] p-6 transition-all hover:border-[#013366] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#255A90]',
     );
     expect(cards(el)[0].textContent).toContain('Sign in as Licensee');
-    expect(el.querySelector('footer')!.className).toBe('bg-white text-[#474543] text-sm border-t-2 border-[#fcba19]');
+    expect(el.querySelector('footer')!.className).toBe(
+      'bg-white text-[#474543] text-sm border-t-2 border-[#fcba19]',
+    );
     expect(el.querySelector('referral-banner [role="status"]')).toBeNull();
   });
 
@@ -41,7 +46,9 @@ describe('LoginPage', () => {
     cards(el)[1].click();
     await settle();
     expect(el.querySelector('h1')!.textContent).toBe('Special Event Permit Applicant');
-    expect(el.querySelector('label[for="username"]')!.textContent).toBe('BCeID or BC Services Card');
+    expect(el.querySelector('label[for="username"]')!.textContent).toBe(
+      'BCeID or BC Services Card',
+    );
     expect((el.querySelector('#username') as HTMLInputElement).value).toBe('demo.user');
     expect((el.querySelector('#password') as HTMLInputElement).value).toBe('demo');
     expect(el.textContent).toContain('Secured by BCeID or BC Services Card');

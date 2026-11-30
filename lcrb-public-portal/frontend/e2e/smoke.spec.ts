@@ -7,9 +7,13 @@ test.beforeEach(async ({ page }) => {
 
 test('login shows the role picker for all five roles', async ({ page }) => {
   await page.goto('/login');
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Liquor and Cannabis Licensing' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sign in to Liquor and Cannabis Licensing' }),
+  ).toBeVisible();
   for (const role of ['Licensee', 'SEP Applicant', 'Police', 'Local Government', 'LCRB Staff']) {
-    await expect(page.getByRole('button', { name: new RegExp(`Sign in as ${role}`) })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: new RegExp(`Sign in as ${role}`) }),
+    ).toBeVisible();
   }
 });
 
@@ -41,7 +45,10 @@ test('the notification list scrolls within its height', async ({ page }) => {
   await page.getByRole('button', { name: /^Notifications/ }).click();
   const viewport = page.locator('[data-slot=scroll-area-viewport]');
   await expect(viewport).toBeVisible();
-  const box = await viewport.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }));
+  const box = await viewport.evaluate((el) => ({
+    client: el.clientHeight,
+    scroll: el.scrollHeight,
+  }));
   expect(box.client).toBeLessThanOrEqual(384);
   expect(box.scroll).toBeGreaterThan(box.client);
 });

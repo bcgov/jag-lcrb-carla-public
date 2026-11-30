@@ -1,5 +1,14 @@
 // One-time card; once dismissed `lcrb.notice.<id>` is stored and it never renders again in that browser.
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, contentChild, ElementRef, input, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  contentChild,
+  ElementRef,
+  input,
+  signal,
+} from '@angular/core';
 import { cn } from '@shared/util/utils';
 import { Button } from './button';
 import { LucideIcon } from './lucide-icon';
@@ -7,7 +16,9 @@ import { LucideIcon } from './lucide-icon';
 const PREFIX = 'lcrb.notice.';
 
 function isDismissed(id: string): boolean {
-  if (typeof window === 'undefined') return true;
+  if (typeof window === 'undefined') {
+    return true;
+  }
   try {
     return window.localStorage.getItem(PREFIX + id) === '1';
   } catch {
@@ -41,7 +52,9 @@ function isDismissed(id: string): boolean {
           <p class="font-semibold text-[#013366]">{{ title() }}</p>
           <div class="text-foreground/90"><ng-content /></div>
           @if (actionsSlot()) {
-            <div class="mt-1 flex flex-wrap items-center gap-2"><ng-content select="[actions]" /></div>
+            <div class="mt-1 flex flex-wrap items-center gap-2">
+              <ng-content select="[actions]" />
+            </div>
           }
         </div>
       </div>
@@ -57,7 +70,10 @@ export class DismissibleNotice {
   protected readonly actionsSlot = contentChild('actions', { read: ElementRef });
   protected readonly visible = signal(false);
   protected readonly asideClass = computed(() =>
-    cn('relative rounded-xl border border-[#013366]/20 bg-[#F1F8FE] p-5 text-sm leading-relaxed', this.userClass()),
+    cn(
+      'relative rounded-xl border border-[#013366]/20 bg-[#F1F8FE] p-5 text-sm leading-relaxed',
+      this.userClass(),
+    ),
   );
 
   constructor() {

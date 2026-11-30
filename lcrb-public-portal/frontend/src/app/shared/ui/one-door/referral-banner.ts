@@ -21,7 +21,8 @@ import { LucideIcon } from '../primitives/lucide-icon';
         <div>
           <p class="font-semibold text-[#013366]">Transferred from the BC Government assistant</p>
           <p class="text-[#474543]">
-            You've been connected to the Liquor and Cannabis Regulation Branch. Sign in to continue — your request will be waiting for you.
+            You've been connected to the Liquor and Cannabis Regulation Branch. Sign in to continue
+            — your request will be waiting for you.
           </p>
         </div>
       </div>
@@ -30,6 +31,8 @@ import { LucideIcon } from '../primitives/lucide-icon';
 })
 export class ReferralBanner {
   private readonly route = inject(ActivatedRoute);
-  private readonly params = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  private readonly params = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
   protected readonly from = computed(() => this.params().get('from'));
 }

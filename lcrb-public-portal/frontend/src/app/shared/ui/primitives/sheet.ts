@@ -1,5 +1,13 @@
 // Sheet on spartan brain's dialog, with `side` on the content.
-import { ChangeDetectionStrategy, Component, computed, Directive, forwardRef, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  Directive,
+  forwardRef,
+  inject,
+  input,
+} from '@angular/core';
 import {
   BrnDialog,
   BrnDialogClose,
@@ -89,7 +97,11 @@ export class SheetContent {
   });
 }
 
-@Directive({ selector: 'button[uiSheetClose]', hostDirectives: [BrnDialogClose], host: { 'data-slot': 'sheet-close' } })
+@Directive({
+  selector: 'button[uiSheetClose]',
+  hostDirectives: [BrnDialogClose],
+  host: { 'data-slot': 'sheet-close' },
+})
 export class SheetClose {}
 
 @Directive({ selector: '[uiSheetHeader]', host: { 'data-slot': 'sheet-header' } })
@@ -106,14 +118,22 @@ export class SheetFooter extends ClassMerge {
   }
 }
 
-@Directive({ selector: '[uiSheetTitle]', hostDirectives: [BrnDialogTitle], host: { 'data-slot': 'sheet-title' } })
+@Directive({
+  selector: '[uiSheetTitle]',
+  hostDirectives: [BrnDialogTitle],
+  host: { 'data-slot': 'sheet-title' },
+})
 export class SheetTitle extends ClassMerge {
   protected baseClass() {
     return 'text-foreground font-semibold';
   }
 }
 
-@Directive({ selector: '[uiSheetDescription]', hostDirectives: [BrnDialogDescription], host: { 'data-slot': 'sheet-description' } })
+@Directive({
+  selector: '[uiSheetDescription]',
+  hostDirectives: [BrnDialogDescription],
+  host: { 'data-slot': 'sheet-description' },
+})
 export class SheetDescription extends ClassMerge {
   protected baseClass() {
     return 'text-muted-foreground text-sm';

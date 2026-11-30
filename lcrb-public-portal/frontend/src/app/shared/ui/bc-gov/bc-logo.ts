@@ -1,5 +1,11 @@
 /** BC Gov logo as a plain eager-loaded <img>. */
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from '@angular/core';
 import { cn } from '@shared/util/utils';
 
 @Component({

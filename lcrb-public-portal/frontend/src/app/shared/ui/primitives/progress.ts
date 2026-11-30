@@ -1,5 +1,11 @@
 // Progress bar with role "progressbar" and an indicator translated by (100 - value)%.
-import { ChangeDetectionStrategy, Component, computed, input, numberAttribute } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  numberAttribute,
+} from '@angular/core';
 import { cn } from '@shared/util/utils';
 
 @Component({
@@ -30,5 +36,7 @@ export class Progress {
   readonly max = input(100, { transform: numberAttribute });
   readonly userClass = input<string | undefined>(undefined, { alias: 'class' });
   protected readonly state = computed(() => (this.value() >= this.max() ? 'complete' : 'loading'));
-  protected readonly hostClass = computed(() => cn('bg-primary/20 relative h-2 w-full overflow-hidden rounded-full', this.userClass()));
+  protected readonly hostClass = computed(() =>
+    cn('bg-primary/20 relative h-2 w-full overflow-hidden rounded-full', this.userClass()),
+  );
 }

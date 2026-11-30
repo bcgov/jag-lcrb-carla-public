@@ -1,5 +1,13 @@
 // Dashboard prompt box (inline) and an unused floating variant; responses are simulated.
-import { ChangeDetectionStrategy, Component, type ElementRef, input, type OnInit, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  input,
+  type OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Button } from '@shared/ui/primitives/button';
 import { Input } from '@shared/ui/primitives/input';
 import { LucideIcon } from '@shared/ui/primitives/lucide-icon';
@@ -39,7 +47,9 @@ const defaultSuggestions = [
         <div
           class="fixed bottom-6 right-6 w-96 max-w-[calc(100vw-3rem)] bg-white rounded-lg shadow-2xl border z-50 flex flex-col max-h-[600px]"
         >
-          <div class="flex items-center justify-between p-4 border-b bg-[#013366] text-white rounded-t-lg">
+          <div
+            class="flex items-center justify-between p-4 border-b bg-[#013366] text-white rounded-t-lg"
+          >
             <div class="flex items-center gap-2">
               <svg lucide="Sparkles" class="h-5 w-5"></svg>
               <span class="font-semibold">AI Assistant (Beta)</span>
@@ -60,7 +70,8 @@ const defaultSuggestions = [
               <div class="text-center text-muted-foreground py-8">
                 <svg lucide="Sparkles" class="h-8 w-8 mx-auto mb-2 text-[#013366]"></svg>
                 <p class="text-sm">
-                  I am an AI assistant that can help you find information, navigate the portal, and complete applications.
+                  I am an AI assistant that can help you find information, navigate the portal, and
+                  complete applications.
                 </p>
                 <p class="text-xs mt-2 text-muted-foreground">
                   This information is AI generated and may be incomplete or contain errors.
@@ -75,8 +86,12 @@ const defaultSuggestions = [
               <div class="bg-muted p-3 rounded-lg mr-8">
                 <div class="flex gap-1">
                   <span class="w-2 h-2 bg-[#013366] rounded-full animate-bounce"></span>
-                  <span class="w-2 h-2 bg-[#013366] rounded-full animate-bounce [animation-delay:0.1s]"></span>
-                  <span class="w-2 h-2 bg-[#013366] rounded-full animate-bounce [animation-delay:0.2s]"></span>
+                  <span
+                    class="w-2 h-2 bg-[#013366] rounded-full animate-bounce [animation-delay:0.1s]"
+                  ></span>
+                  <span
+                    class="w-2 h-2 bg-[#013366] rounded-full animate-bounce [animation-delay:0.2s]"
+                  ></span>
                 </div>
               </div>
             }
@@ -131,11 +146,23 @@ const defaultSuggestions = [
             class="h-14 pl-4 pr-24 text-base rounded-lg border-2 border-muted focus:border-[#013366] transition-colors"
           />
           <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-            <button uiButton type="button" variant="ghost" size="icon" class="h-10 w-10 text-muted-foreground hover:text-[#013366]">
+            <button
+              uiButton
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="h-10 w-10 text-muted-foreground hover:text-[#013366]"
+            >
               <svg lucide="Sparkles" class="h-5 w-5"></svg>
               <span class="sr-only">AI suggestions</span>
             </button>
-            <button uiButton type="button" variant="ghost" size="icon" class="h-10 w-10 text-muted-foreground hover:text-[#013366]">
+            <button
+              uiButton
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="h-10 w-10 text-muted-foreground hover:text-[#013366]"
+            >
               <svg lucide="Mic" class="h-5 w-5"></svg>
               <span class="sr-only">Voice input</span>
             </button>
@@ -162,13 +189,18 @@ export class AIAssistant implements OnInit {
   }
 
   protected messageClass(message: Message): string {
-    return cn('p-3 rounded-lg text-sm', message.role === 'user' ? 'bg-[#013366] text-white ml-8' : 'bg-muted mr-8');
+    return cn(
+      'p-3 rounded-lg text-sm',
+      message.role === 'user' ? 'bg-[#013366] text-white ml-8' : 'bg-muted mr-8',
+    );
   }
 
   protected handleSubmit(e: Event): void {
     e.preventDefault();
     const input = this.input();
-    if (!input.trim()) return;
+    if (!input.trim()) {
+      return;
+    }
 
     const userMessage: Message = { id: Date.now().toString(), role: 'user', content: input };
     this.messages.update((prev) => [...prev, userMessage]);

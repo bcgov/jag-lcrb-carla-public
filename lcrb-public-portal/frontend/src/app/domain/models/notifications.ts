@@ -1,64 +1,64 @@
-export type AnnouncementCategory = "policy" | "regulatory" | "release" | "service"
+export type AnnouncementCategory = 'policy' | 'regulatory' | 'release' | 'service';
 
 export interface ChangelogEntry {
-  type: "added" | "improved" | "fixed" | "changed"
-  text: string
+  type: 'added' | 'improved' | 'fixed' | 'changed';
+  text: string;
 }
 
 export interface Announcement {
-  id: string
+  id: string;
   /** ISO date the announcement was published. */
-  date: string
-  category: AnnouncementCategory
-  title: string
+  date: string;
+  category: AnnouncementCategory;
+  title: string;
   /** Short summary shown in the list. */
-  summary: string
+  summary: string;
   /** Full body paragraphs. */
-  body: string[]
+  body: string[];
   /** Optional semantic version for Portal release notes. */
-  version?: string
+  version?: string;
   /** Optional changelog for Portal release notes. */
-  changelog?: ChangelogEntry[]
+  changelog?: ChangelogEntry[];
 }
 
 // Notices a licensee receives from the LCRB: a card summary plus the full structured letter.
 
-export type NoticeType = "action_required" | "info" | "success"
+export type NoticeType = 'action_required' | 'info' | 'success';
 
 /** A formal LCRB letter, structured so it renders identically on screen and in PDF. */
 export interface NoticeDocument {
   /** Official correspondence/reference number printed on the letter. */
-  documentNumber: string
+  documentNumber: string;
   /** The "RE:" subject line. */
-  subject: string
-  recipientName: string
-  recipientBusiness: string
-  recipientAddress: string[]
+  subject: string;
+  recipientName: string;
+  recipientBusiness: string;
+  recipientAddress: string[];
   /** e.g. "Dear Ms. Harding:" */
-  salutation: string
+  salutation: string;
   /** Ordered body paragraphs of the letter. */
-  body: string[]
+  body: string[];
   /** Closing valediction, e.g. "Sincerely,". */
-  closing: string
-  signatoryName: string
-  signatoryTitle: string
-  signatoryBranch: string
+  closing: string;
+  signatoryName: string;
+  signatoryTitle: string;
+  signatoryBranch: string;
   /** Optional documents enclosed with / referenced by the letter. */
-  enclosures?: string[]
+  enclosures?: string[];
   /** Optional regulatory citations shown in the letter footer. */
-  references?: string[]
+  references?: string[];
 }
 
 export interface Notice {
-  id: number
-  type: NoticeType
-  title: string
+  id: number;
+  type: NoticeType;
+  title: string;
   /** Short summary shown on the notice card. */
-  message: string
+  message: string;
   /** ISO date string. */
-  date: string
-  read: boolean
+  date: string;
+  read: boolean;
   /** Licence or application number this notice relates to. */
-  reference: string
-  document: NoticeDocument
+  reference: string;
+  document: NoticeDocument;
 }

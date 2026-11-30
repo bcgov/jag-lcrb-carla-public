@@ -32,12 +32,19 @@ const layers = {
         policies: [
           {
             from: { element: { type: 'domain' } },
-            disallow: [{ to: { element: { types: { noneOf: ['domain'] } } } }, { to: { module: { source: '@angular/**' } } }],
+            disallow: [
+              { to: { element: { types: { noneOf: ['domain'] } } } },
+              { to: { module: { source: '@angular/**' } } },
+            ],
             message: 'domain imports only domain and never Angular',
           },
           {
             from: { element: { types: { anyOf: ['data-access', 'seed'] } } },
-            disallow: { to: { element: { types: { noneOf: ['domain', 'data-access', 'seed', 'shared-util'] } } } },
+            disallow: {
+              to: {
+                element: { types: { noneOf: ['domain', 'data-access', 'seed', 'shared-util'] } },
+              },
+            },
             message: 'data-access imports only domain, data-access and shared/util',
           },
           {
@@ -47,7 +54,14 @@ const layers = {
           },
           {
             from: { element: { type: 'feature' } },
-            disallow: { to: { element: { type: 'feature', captured: { feature: '!{{ from.element.captured.feature }}' } } } },
+            disallow: {
+              to: {
+                element: {
+                  type: 'feature',
+                  captured: { feature: '!{{ from.element.captured.feature }}' },
+                },
+              },
+            },
             message: 'a feature never imports another feature',
           },
           {
@@ -86,4 +100,6 @@ export default tseslint.config(
     extends: [...angular.configs.templateRecommended, ...angular.configs.templateAccessibility],
   },
   prettier,
+  // After prettier, which turns curly off.
+  { files: ['**/*.ts'], rules: { curly: ['error', 'all'] } },
 );

@@ -12,7 +12,7 @@
     "test:tools": "vitest run --config vitest.tools.config.ts",
     "lint": "eslint .",
     "boundaries": "vitest run --config vitest.tools.config.ts tests/boundaries.test.ts",
-    "format": "prettier --write \"src/**/*.{ts,html,css}\"",
+    "format": "prettier --write \"{src,tools,tests,e2e}/**/*.{ts,cjs,js,html,css,json}\" \"*.{ts,js}\"",
     "e2e": "playwright test"
   },
   "dependencies": {

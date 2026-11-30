@@ -1,5 +1,10 @@
 import { ApplicationConfig, ErrorHandler, provideEnvironmentInitializer } from '@angular/core';
-import { provideRouter, TitleStrategy, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
+import {
+  provideRouter,
+  TitleStrategy,
+  withComponentInputBinding,
+  withInMemoryScrolling,
+} from '@angular/router';
 import { routes } from './app.routes';
 import { roundOverlayPositions } from '@core/overlay/overlay-pixel-rounding';
 import { RouteErrorHandler } from '@core/errors/route-error';
