@@ -41,7 +41,6 @@ export class EventComponent extends FormBase implements OnInit {
   validationMessages: string[];
   previewCities: AutoCompleteItem[] = [];
   autocompleteCities: AutoCompleteItem[] = [];
-  isPacificTimeZone: boolean;
   isOpen: boolean[][] = [];
   get minDate() {
     return new Date();
@@ -97,7 +96,6 @@ export class EventComponent extends FormBase implements OnInit {
   }
 
   ngOnInit(): void {
-    this.isPacificTimeZone = true;
     // create a form for the basic details
     this.form = this.fb.group({
       sepCity: ['', [Validators.required, Validators.minLength(2)]],
@@ -136,9 +134,7 @@ export class EventComponent extends FormBase implements OnInit {
         }
       });
   }
-  checkTimeZone() {
-    this.isPacificTimeZone = !this.isPacificTimeZone;
-  }
+
   setFormValue(app: SepApplication) {
     // if there's an app
     if (app) {
