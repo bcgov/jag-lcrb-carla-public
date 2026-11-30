@@ -343,6 +343,7 @@ export const routes: Routes = [
 - sets the page layout
 - gives data to components through inputs
 - handles events from components
+- has one `<main id="main-content" tabindex="-1">`, which is the target of the "Skip to main content" link
 
 **A page does not:** hold large templates for parts of the page. Put each part in `components/`.
 

@@ -15,7 +15,11 @@ import { RouteErrorState } from './route-error';
         </div>
       </div>
 
-      <main class="flex-1 flex items-center justify-center px-4 py-16">
+      <main
+        id="main-content"
+        tabindex="-1"
+        class="flex-1 flex items-center justify-center px-4 py-16 focus:outline-none"
+      >
         <div class="max-w-lg w-full text-center">
           <div
             class="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-[#F4E1E2]"

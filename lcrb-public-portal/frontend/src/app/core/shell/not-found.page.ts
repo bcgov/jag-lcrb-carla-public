@@ -16,7 +16,11 @@ import { RouterLink } from '@angular/router';
           >
         </div>
       </div>
-      <main class="flex-1 flex items-center justify-center px-4 py-16">
+      <main
+        id="main-content"
+        tabindex="-1"
+        class="flex-1 flex items-center justify-center px-4 py-16 focus:outline-none"
+      >
         <div class="max-w-lg w-full text-center">
           <p class="text-5xl font-bold text-[#013366]">404</p>
           <h1 class="mt-4 text-2xl font-semibold text-foreground text-balance">

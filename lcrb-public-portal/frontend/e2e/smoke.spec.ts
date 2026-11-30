@@ -52,3 +52,24 @@ test('the notification list scrolls within its height', async ({ page }) => {
   expect(box.client).toBeLessThanOrEqual(384);
   expect(box.scroll).toBeGreaterThan(box.client);
 });
+
+test('the skip link moves focus to the main content on every page', async ({ page }) => {
+  const skipToMain = async () => {
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('main#main-content')).toBeFocused();
+  };
+
+  await page.goto('/no-such-page');
+  await skipToMain();
+
+  await page.goto('/login');
+  await skipToMain();
+
+  await page.getByRole('button', { name: /Sign in as Licensee/ }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/dashboard');
+  await skipToMain();
+});

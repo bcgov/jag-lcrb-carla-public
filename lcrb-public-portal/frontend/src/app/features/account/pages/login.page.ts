@@ -78,7 +78,7 @@ const DEMO_IDENTITY: Record<string, Omit<Session, 'role'>> = {
       </div>
       <div class="bg-[#FCBA19] h-1"></div>
 
-      <main id="main-content" class="flex-1">
+      <main id="main-content" tabindex="-1" class="flex-1 focus:outline-none">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
           <referral-banner />
           @if (selectedRole(); as role) {
