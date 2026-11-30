@@ -15,7 +15,13 @@ public class TypeDependencyTests
         "System.Text.Json",
     ];
 
-    private static readonly string[] Layers = ["Endpoints", "Application", "Domain", "Infrastructure"];
+    private static readonly string[] Layers =
+    [
+        "Endpoints",
+        "Application",
+        "Domain",
+        "Infrastructure",
+    ];
 
     public static TheoryData<string> Modules => [.. Backend.Modules];
 
@@ -25,11 +31,18 @@ public class TypeDependencyTests
     [MemberData(nameof(Modules))]
     public void Module_does_not_depend_on_other_modules_integrations_or_host(string module)
     {
-        var forbidden = Backend.Modules.Where(other => other != module)
+        var forbidden = Backend
+            .Modules.Where(other => other != module)
             .Concat(["Portal.Integrations", Backend.Host])
             .ToArray();
 
-        AssertSuccess(Types.InAssembly(Backend.Load(module)).ShouldNot().HaveDependencyOnAny(forbidden).GetResult());
+        AssertSuccess(
+            Types
+                .InAssembly(Backend.Load(module))
+                .ShouldNot()
+                .HaveDependencyOnAny(forbidden)
+                .GetResult()
+        );
     }
 
     [Theory]
@@ -38,7 +51,13 @@ public class TypeDependencyTests
     {
         var forbidden = Backend.Modules.Append(Backend.Host).ToArray();
 
-        AssertSuccess(Types.InAssembly(Backend.Load(integration)).ShouldNot().HaveDependencyOnAny(forbidden).GetResult());
+        AssertSuccess(
+            Types
+                .InAssembly(Backend.Load(integration))
+                .ShouldNot()
+                .HaveDependencyOnAny(forbidden)
+                .GetResult()
+        );
     }
 
     [Fact]
@@ -46,18 +65,35 @@ public class TypeDependencyTests
     {
         var forbidden = Backend.Modules.Concat(["Portal.Integrations", Backend.Host]).ToArray();
 
-        AssertSuccess(Types.InAssembly(Backend.Load(Backend.SharedKernel)).ShouldNot().HaveDependencyOnAny([.. forbidden, Backend.Platform]).GetResult());
-        AssertSuccess(Types.InAssembly(Backend.Load(Backend.Platform)).ShouldNot().HaveDependencyOnAny(forbidden).GetResult());
+        AssertSuccess(
+            Types
+                .InAssembly(Backend.Load(Backend.SharedKernel))
+                .ShouldNot()
+                .HaveDependencyOnAny([.. forbidden, Backend.Platform])
+                .GetResult()
+        );
+        AssertSuccess(
+            Types
+                .InAssembly(Backend.Load(Backend.Platform))
+                .ShouldNot()
+                .HaveDependencyOnAny(forbidden)
+                .GetResult()
+        );
     }
 
     [Theory]
     [MemberData(nameof(Modules))]
     public void Domain_does_not_depend_on_framework_transport_or_data_platform(string module)
     {
-        AssertSuccess(Types.InAssembly(Backend.Load(module))
-            .That().ResideInNamespace($"{module}.Domain")
-            .ShouldNot().HaveDependencyOnAny(FrameworkNamespaces)
-            .GetResult());
+        AssertSuccess(
+            Types
+                .InAssembly(Backend.Load(module))
+                .That()
+                .ResideInNamespace($"{module}.Domain")
+                .ShouldNot()
+                .HaveDependencyOnAny(FrameworkNamespaces)
+                .GetResult()
+        );
     }
 
     [Theory]
@@ -66,23 +102,35 @@ public class TypeDependencyTests
     {
         var moduleClass = $"{Backend.ShortName(module)}Module";
 
-        AssertSuccess(Types.InAssembly(Backend.Load(module))
-            .That().ArePublic().And().DoNotHaveName(moduleClass)
-            .Should().NotBePublic()
-            .GetResult());
+        AssertSuccess(
+            Types
+                .InAssembly(Backend.Load(module))
+                .That()
+                .ArePublic()
+                .And()
+                .DoNotHaveName(moduleClass)
+                .Should()
+                .NotBePublic()
+                .GetResult()
+        );
     }
 
     [Theory]
     [MemberData(nameof(Modules))]
     public void Module_types_live_in_the_module_namespace_or_a_layer(string module)
     {
-        var misplaced = Types.InAssembly(Backend.Load(module)).GetTypes()
+        var misplaced = Types
+            .InAssembly(Backend.Load(module))
+            .GetTypes()
             .Where(type => !type.Name.StartsWith('<'))
             .Where(type => !IsInModuleOrLayer(module, type.Namespace))
             .Select(type => type.FullName)
             .ToList();
 
-        Assert.True(misplaced.Count == 0, $"{module} types outside its layers: {string.Join(", ", misplaced)}");
+        Assert.True(
+            misplaced.Count == 0,
+            $"{module} types outside its layers: {string.Join(", ", misplaced)}"
+        );
     }
 
     [Theory]
@@ -97,8 +145,14 @@ public class TypeDependencyTests
         Assert.Equal(expected, IsInModuleOrLayer("Portal.Accounts", ns));
 
     private static bool IsInModuleOrLayer(string module, string? ns) =>
-        ns == module || Layers.Any(layer => ns == $"{module}.{layer}" || ns?.StartsWith($"{module}.{layer}.") == true);
+        ns == module
+        || Layers.Any(layer =>
+            ns == $"{module}.{layer}" || ns?.StartsWith($"{module}.{layer}.") == true
+        );
 
     private static void AssertSuccess(NetArchTest.Rules.TestResult result) =>
-        Assert.True(result.IsSuccessful, $"Failing types: {string.Join(", ", result.FailingTypeNames ?? [])}");
+        Assert.True(
+            result.IsSuccessful,
+            $"Failing types: {string.Join(", ", result.FailingTypeNames ?? [])}"
+        );
 }

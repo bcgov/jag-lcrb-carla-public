@@ -4,5 +4,6 @@ namespace Portal.Integrations.Dataverse;
 
 public static class DataverseModule
 {
-    public static IServiceCollection AddDataverseIntegration(this IServiceCollection services) => services;
+    public static IServiceCollection AddDataverseIntegration(this IServiceCollection services) =>
+        services;
 }

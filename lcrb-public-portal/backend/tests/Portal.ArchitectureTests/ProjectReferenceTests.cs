@@ -3,7 +3,13 @@ namespace Portal.ArchitectureTests;
 public class ProjectReferenceTests
 {
     public static TheoryData<string> SourceProjects =>
-        [.. Backend.Projects.Where(project => project.Kind is not ProjectKind.Test and not ProjectKind.Host).Select(project => project.Name)];
+        [
+            .. Backend
+                .Projects.Where(project =>
+                    project.Kind is not ProjectKind.Test and not ProjectKind.Host
+                )
+                .Select(project => project.Name),
+        ];
 
     [Theory]
     [MemberData(nameof(SourceProjects))]
@@ -14,22 +20,33 @@ public class ProjectReferenceTests
         {
             ProjectKind.SharedKernel => [],
             ProjectKind.Platform => [Backend.SharedKernel],
-            ProjectKind.Module or ProjectKind.Integration => [Backend.SharedKernel, Backend.Platform],
+            ProjectKind.Module or ProjectKind.Integration =>
+            [
+                Backend.SharedKernel,
+                Backend.Platform,
+            ],
             _ => throw new InvalidOperationException($"No reference rule for {project.Kind}"),
         };
 
         var disallowed = project.ProjectReferences.Except(allowed).ToList();
 
-        Assert.True(disallowed.Count == 0, $"{name} must not reference: {string.Join(", ", disallowed)}");
+        Assert.True(
+            disallowed.Count == 0,
+            $"{name} must not reference: {string.Join(", ", disallowed)}"
+        );
     }
 
     [Fact]
     public void Host_references_every_module_and_integration()
     {
-        var missing = Backend.Modules.Concat(Backend.Integrations)
+        var missing = Backend
+            .Modules.Concat(Backend.Integrations)
             .Except(Backend.Find(Backend.Host).ProjectReferences)
             .ToList();
 
-        Assert.True(missing.Count == 0, $"Portal.Host does not compose: {string.Join(", ", missing)}");
+        Assert.True(
+            missing.Count == 0,
+            $"Portal.Host does not compose: {string.Join(", ", missing)}"
+        );
     }
 }

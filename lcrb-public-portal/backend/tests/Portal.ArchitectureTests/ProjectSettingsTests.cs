@@ -4,7 +4,8 @@ namespace Portal.ArchitectureTests;
 
 public class ProjectSettingsTests
 {
-    public static TheoryData<string> AllProjects => [.. Backend.Projects.Select(project => project.Name)];
+    public static TheoryData<string> AllProjects =>
+        [.. Backend.Projects.Select(project => project.Name)];
 
     [Theory]
     [MemberData(nameof(AllProjects))]
@@ -12,19 +13,29 @@ public class ProjectSettingsTests
     {
         var document = XDocument.Load(Backend.Find(name).Path);
 
-        Assert.DoesNotContain(document.Descendants(), element => element.Name.LocalName is "TargetFramework" or "TargetFrameworks");
+        Assert.DoesNotContain(document.Descendants(), element =>
+            element.Name.LocalName is "TargetFramework" or "TargetFrameworks"
+        );
     }
 
     [Theory]
     [MemberData(nameof(AllProjects))]
     public void Package_versions_are_central(string name)
     {
-        var versioned = XDocument.Load(Backend.Find(name).Path).Descendants("PackageReference")
-            .Where(reference => reference.Attribute("Version") is not null || reference.Element("Version") is not null)
+        var versioned = XDocument
+            .Load(Backend.Find(name).Path)
+            .Descendants("PackageReference")
+            .Where(reference =>
+                reference.Attribute("Version") is not null
+                || reference.Element("Version") is not null
+            )
             .Select(reference => reference.Attribute("Include")?.Value)
             .ToList();
 
-        Assert.True(versioned.Count == 0, $"{name} sets its own version for: {string.Join(", ", versioned)}");
+        Assert.True(
+            versioned.Count == 0,
+            $"{name} sets its own version for: {string.Join(", ", versioned)}"
+        );
     }
 
     [Theory]

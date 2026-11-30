@@ -1,4 +1,8 @@
+using Portal.Accounts;
+using Portal.Applications;
+using Portal.Assistant;
 using Portal.Host.HealthChecks;
+using Portal.Identity;
 using Portal.Integrations.Dataverse;
 using Portal.Integrations.Documents;
 using Portal.Integrations.Geocoding;
@@ -8,10 +12,6 @@ using Portal.Integrations.OneStop;
 using Portal.Integrations.Payments;
 using Portal.Integrations.Pdf;
 using Portal.Integrations.Registries;
-using Portal.Accounts;
-using Portal.Applications;
-using Portal.Assistant;
-using Portal.Identity;
 using Portal.LegalEntity;
 using Portal.Licences;
 using Portal.Partners;
@@ -21,8 +21,8 @@ using Portal.Staff;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services
-    .AddAccountsModule()
+builder
+    .Services.AddAccountsModule()
     .AddApplicationsModule()
     .AddAssistantModule()
     .AddIdentityModule()

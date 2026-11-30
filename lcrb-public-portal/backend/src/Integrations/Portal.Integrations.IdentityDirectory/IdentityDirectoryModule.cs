@@ -4,5 +4,7 @@ namespace Portal.Integrations.IdentityDirectory;
 
 public static class IdentityDirectoryModule
 {
-    public static IServiceCollection AddIdentityDirectoryIntegration(this IServiceCollection services) => services;
+    public static IServiceCollection AddIdentityDirectoryIntegration(
+        this IServiceCollection services
+    ) => services;
 }

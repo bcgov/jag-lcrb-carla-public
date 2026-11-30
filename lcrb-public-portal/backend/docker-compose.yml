@@ -1,4 +1,4 @@
-# Local run of the public portal backend.
+# Local run of the public portal backend and a live-reload dev server (profile "dev").
 name: lcrb-public-portal-backend
 
 services:
@@ -7,9 +7,41 @@ services:
     image: lcrb-public-portal-backend-api
     ports:
       - "${PUBLIC_BE_PORT:-8200}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "${PUBLIC_BE_ENVIRONMENT:-Development}"
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /healthz/live HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
       interval: 10s
       timeout: 3s
       retries: 5
       start_period: 5s
+
+  dev:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    profiles: ["dev"]
+    working_dir: /src
+    volumes:
+      - .:/src
+      - dev-artifacts:/artifacts
+      - dev-nuget:/root/.nuget/packages
+    ports:
+      - "${PUBLIC_BE_DEV_PORT:-8210}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "${PUBLIC_BE_ENVIRONMENT:-Development}"
+      ASPNETCORE_HTTP_PORTS: "8080"
+      # Build output goes to a volume, so the container writes no bin or obj folders into the host tree.
+      ArtifactsPath: /artifacts
+      # Polling, because file events do not always cross the bind mount.
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    command: ["dotnet", "watch", "--project", "src/Portal.Host", "run", "--non-interactive", "--no-launch-profile"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /healthz/live HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 180s
+
+volumes:
+  dev-artifacts:
+  dev-nuget:

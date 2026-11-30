@@ -19,7 +19,8 @@ internal static class HealthResponseWriter
                     description = entry.Value.Description,
                     data = entry.Value.Data,
                     tags = entry.Value.Tags,
-                }),
+                }
+            ),
         };
         return context.Response.WriteAsJsonAsync(body);
     }

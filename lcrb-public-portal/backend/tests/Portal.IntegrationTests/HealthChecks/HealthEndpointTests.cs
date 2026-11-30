@@ -6,7 +6,8 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Portal.IntegrationTests.HealthChecks;
 
-public class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class HealthEndpointTests(WebApplicationFactory<Program> factory)
+    : IClassFixture<WebApplicationFactory<Program>>
 {
     [Theory]
     [InlineData("/healthz", true)]
@@ -30,8 +31,14 @@ public class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClas
     [Fact]
     public async Task Failing_ready_check_returns_503_while_live_stays_200()
     {
-        var client = factory.WithWebHostBuilder(host => host.ConfigureServices(services =>
-            services.AddHealthChecks().AddCheck("failing", () => HealthCheckResult.Unhealthy("down"), ["ready"])))
+        var client = factory
+            .WithWebHostBuilder(host =>
+                host.ConfigureServices(services =>
+                    services
+                        .AddHealthChecks()
+                        .AddCheck("failing", () => HealthCheckResult.Unhealthy("down"), ["ready"])
+                )
+            )
             .CreateClient();
 
         var (readyStatus, ready) = await Get(client, "/healthz/ready");
@@ -40,12 +47,22 @@ public class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClas
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, readyStatus);
         Assert.Equal("Unhealthy", ready.GetProperty("status").GetString());
-        Assert.Equal("down", ready.GetProperty("entries").GetProperty("failing").GetProperty("description").GetString());
+        Assert.Equal(
+            "down",
+            ready
+                .GetProperty("entries")
+                .GetProperty("failing")
+                .GetProperty("description")
+                .GetString()
+        );
         Assert.Equal(HttpStatusCode.ServiceUnavailable, allStatus);
         Assert.Equal(HttpStatusCode.OK, liveStatus);
     }
 
-    private static async Task<(HttpStatusCode Status, JsonElement Body)> Get(HttpClient client, string path)
+    private static async Task<(HttpStatusCode Status, JsonElement Body)> Get(
+        HttpClient client,
+        string path
+    )
     {
         var token = TestContext.Current.CancellationToken;
         var response = await client.GetAsync(path, token);

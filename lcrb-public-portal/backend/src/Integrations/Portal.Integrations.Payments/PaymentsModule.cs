@@ -4,5 +4,6 @@ namespace Portal.Integrations.Payments;
 
 public static class PaymentsModule
 {
-    public static IServiceCollection AddPaymentsIntegration(this IServiceCollection services) => services;
+    public static IServiceCollection AddPaymentsIntegration(this IServiceCollection services) =>
+        services;
 }

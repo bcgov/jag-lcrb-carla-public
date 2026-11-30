@@ -17,13 +17,13 @@ internal static class HealthEndpoints
     {
         endpoints.MapHealthChecks("/healthz", Options(_ => true));
         endpoints.MapHealthChecks("/healthz/live", Options(_ => false));
-        endpoints.MapHealthChecks("/healthz/ready", Options(check => check.Tags.Contains(ReadyTag)));
+        endpoints.MapHealthChecks(
+            "/healthz/ready",
+            Options(check => check.Tags.Contains(ReadyTag))
+        );
         return endpoints;
     }
 
-    private static HealthCheckOptions Options(Func<HealthCheckRegistration, bool> predicate) => new()
-    {
-        Predicate = predicate,
-        ResponseWriter = HealthResponseWriter.WriteAsync,
-    };
+    private static HealthCheckOptions Options(Func<HealthCheckRegistration, bool> predicate) =>
+        new() { Predicate = predicate, ResponseWriter = HealthResponseWriter.WriteAsync };
 }
