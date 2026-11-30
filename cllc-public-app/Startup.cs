@@ -48,6 +48,7 @@ using System.Net.Mime;
 using StackExchange.Redis;
 using static Gov.Lclb.Cllb.Services.FileManager.FileManager;
 using Gov.Lclb.Cllb.Public.Repositories;
+using Gov.Lclb.Cllb.Public.Services;
 
 namespace Gov.Lclb.Cllb.Public
 {
@@ -84,6 +85,15 @@ namespace Gov.Lclb.Cllb.Public
 
             // Add repository classes, from /Repositories/*
             services.AddScoped<TiedHouseConnectionsRepository>();
+
+            services.AddOptions<FileCompressionOptions>()
+                .Bind(_configuration.GetSection("FileCompression"))
+                .Validate(options => options.MaxImageDpi > 0, "FileCompression:MaxImageDpi must be positive.")
+                .Validate(options => options.JpegQuality >= 1 && options.JpegQuality <= 100,
+                    "FileCompression:JpegQuality must be between 1 and 100.")
+                .Validate(options => Enum.IsDefined(options.Compression), "FileCompression:Compression must be a defined effort.")
+                .ValidateOnStart();
+            services.AddScoped<IFileCompressionService, FileCompressionService>();
 
             // determine if we wire up Dynamics.
             if (!string.IsNullOrEmpty(_configuration["DYNAMICS_ODATA_URI"]))
