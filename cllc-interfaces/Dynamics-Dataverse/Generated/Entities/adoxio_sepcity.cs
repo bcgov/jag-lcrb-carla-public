@@ -228,6 +228,40 @@ namespace Gov.Lclb.Cllb.Interfaces
 		}
 		
 		/// <summary>
+        /// Human-readable label, in the format "Timezone Name (ABBR)"
+        /// eg for Victoria: Pacific Time (PCT)
+        /// </summary>
+		[Microsoft.Xrm.Sdk.AttributeLogicalNameAttribute("adoxio_timezonelabel")]
+		public string adoxio_TimeZoneLabel
+		{
+			get
+			{
+				return this.GetAttributeValue<string>("adoxio_timezonelabel");
+			}
+			set
+			{
+				this.OnPropertyChanging("adoxio_TimeZoneLabel");
+				this.SetAttributeValue("adoxio_timezonelabel", value);
+				this.OnPropertyChanged("adoxio_TimeZoneLabel");
+			}
+		}
+		
+		[Microsoft.Xrm.Sdk.AttributeLogicalNameAttribute("adoxio_timezoneoffset")]
+		public decimal? adoxio_TimeZoneOffset
+		{
+			get
+			{
+				return this.GetAttributeValue<decimal?>("adoxio_timezoneoffset");
+			}
+			set
+			{
+				this.OnPropertyChanging("adoxio_TimeZoneOffset");
+				this.SetAttributeValue("adoxio_timezoneoffset", value);
+				this.OnPropertyChanged("adoxio_TimeZoneOffset");
+			}
+		}
+		
+		/// <summary>
 		/// Unique identifier of the user who created the record.
 		/// </summary>
 		[Microsoft.Xrm.Sdk.AttributeLogicalNameAttribute("createdby")]
