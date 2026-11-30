@@ -10,6 +10,7 @@ namespace Gov.Lclb.Cllb.Public.Services
 {
     public class FileCompressionService : IFileCompressionService
     {
+        private const long MaxDecodedImageBytes = 64L * 1024 * 1024;
         private readonly FileCompressionOptions _options;
         private readonly ILogger<FileCompressionService> _logger;
 
@@ -50,6 +51,14 @@ namespace Gov.Lclb.Cllb.Public.Services
             }
 
             var info = codec.Info.WithAlphaType(SKAlphaType.Unpremul);
+            if (info.Width <= 0 || info.Height <= 0 || info.BytesPerPixel <= 0 ||
+                info.Width > MaxDecodedImageBytes / info.BytesPerPixel / info.Height)
+            {
+                _logger.LogWarning("Image compression skipped because dimensions {Width}x{Height} exceed the decoded image budget or are invalid; retaining original bytes.",
+                    info.Width, info.Height);
+                return data;
+            }
+
             using var bitmap = new SKBitmap(info);
             var decodeResult = codec.GetPixels(info, bitmap.GetPixels());
             cancellationToken.ThrowIfCancellationRequested();
