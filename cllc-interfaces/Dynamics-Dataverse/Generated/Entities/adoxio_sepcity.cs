@@ -228,9 +228,8 @@ namespace Gov.Lclb.Cllb.Interfaces
 		}
 		
 		/// <summary>
-        /// Human-readable label, in the format "Timezone Name (ABBR)"
-        /// eg for Victoria: Pacific Time (PCT)
-        /// </summary>
+		/// Name of the time zone
+		/// </summary>
 		[Microsoft.Xrm.Sdk.AttributeLogicalNameAttribute("adoxio_timezonelabel")]
 		public string adoxio_TimeZoneLabel
 		{
@@ -246,12 +245,15 @@ namespace Gov.Lclb.Cllb.Interfaces
 			}
 		}
 		
+		/// <summary>
+		/// UTC offset for the time zone used
+		/// </summary>
 		[Microsoft.Xrm.Sdk.AttributeLogicalNameAttribute("adoxio_timezoneoffset")]
-		public decimal? adoxio_TimeZoneOffset
+		public System.Nullable<decimal> adoxio_TimeZoneOffset
 		{
 			get
 			{
-				return this.GetAttributeValue<decimal?>("adoxio_timezoneoffset");
+				return this.GetAttributeValue<System.Nullable<decimal>>("adoxio_timezoneoffset");
 			}
 			set
 			{
