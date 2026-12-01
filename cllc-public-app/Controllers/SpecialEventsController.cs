@@ -372,6 +372,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                 }
 
                 locationDetails += "<h3 class='info'>Event Date(s):</h3>";
+                locationDetails += $"<p>All times are listed in the local time of the event: {HttpUtility.HtmlEncode(city.adoxio_TimeZoneLabel)} (UTC{HttpUtility.HtmlEncode(city.adoxio_TimeZoneOffset?.ToString("0.#"))})</p>";
                 foreach (var sched in schedules)
                 {
                     var startDateParam = "";
@@ -698,6 +699,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                 locationDetails += "</table>";
 
                 locationDetails += "<h3 class='info'>Event Date(s):</h3>";
+                locationDetails += $"<p>All times are listed in the local time of the event: {HttpUtility.HtmlEncode(city.adoxio_TimeZoneLabel)} (UTC{HttpUtility.HtmlEncode(city.adoxio_TimeZoneOffset?.ToString("0.#"))})</p>";
 
                 foreach (var sched in schedules)
                 {
