@@ -48,6 +48,7 @@ export class ApplicationLicenseSummary {
   suspended: boolean;
   operated: boolean;
   checklistConclusivelyDeem: boolean;
+  transferApplicationConclusivelyDeemed: boolean;
   tpoRequested: boolean; // indicates a Third Party Application in Progress
   missingFirstYearLicenceFee: boolean;
 
