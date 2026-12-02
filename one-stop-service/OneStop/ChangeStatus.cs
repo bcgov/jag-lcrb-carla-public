@@ -76,7 +76,7 @@ namespace Gov.Jag.Lcrb.OneStopService.OneStop
             body.partnerInfo1 = licence.LicenceNumber;
             if (licence.ExpiryDate != null)
                 body.partnerInfo2 = licence.ExpiryDate.Value.DateTime;
-            body.statusData.timeStamp = Utils.GetTimeStamp();
+            body.statusData.timeStamp = Utils.GetUtcTimeStamp();
             return body;
         }
 
