@@ -282,7 +282,7 @@ export class EventComponent extends FormBase implements OnInit {
     );
 
     eventDate = Object.assign(new SepSchedule(null), eventDate);
-    const val = eventDate.toEventFormValue();
+    const val = eventDate.toEventFormValue(this.form.get('sepCity')?.value?.timeZoneOffset);
 
     // Set default to event start date
     if (!val.eventDate) {
@@ -458,7 +458,7 @@ export class EventComponent extends FormBase implements OnInit {
     formData?.eventLocations.forEach((location) => {
       const dateValues = [];
       location?.eventDates.forEach((sched) => {
-        dateValues.push(new SepSchedule(sched));
+        dateValues.push(new SepSchedule(sched, formData.sepCity.timeZoneOffset));
       });
       location.eventDates = dateValues;
     });

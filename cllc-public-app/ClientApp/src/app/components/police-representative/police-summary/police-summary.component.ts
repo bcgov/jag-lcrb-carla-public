@@ -231,7 +231,7 @@ export class PoliceSummaryComponent extends FormBase implements OnInit {
           const formatterdDates = [];
           loc.eventDates.forEach((ed) => {
             ed = Object.assign(new SepSchedule(null), ed);
-            formatterdDates.push({ ed, ...ed.toEventFormValue() });
+            formatterdDates.push({ ed, ...ed.toEventFormValue(this.sepApplication.sepCity?.timeZoneOffset) });
           });
           loc.eventDates = formatterdDates;
         }

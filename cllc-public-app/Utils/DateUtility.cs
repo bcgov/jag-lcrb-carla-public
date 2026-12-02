@@ -7,6 +7,16 @@ namespace Gov.Lclb.Cllb.Public.Utils
 {
     public class DateUtility
     {
+        public static DateTime FormatDateAtOffset(DateTime inputDate, decimal? offsetHours)
+        {
+            if (!offsetHours.HasValue || offsetHours < -14 || offsetHours > 14 ||
+                decimal.Truncate(offsetHours.Value * 60) != offsetHours.Value * 60)
+                throw new ArgumentException("The event city must have a valid UTC offset.", nameof(offsetHours));
+
+            var utc = new DateTimeOffset(DateTime.SpecifyKind(inputDate, DateTimeKind.Utc));
+            return utc.ToOffset(TimeSpan.FromMinutes((double)(offsetHours.Value * 60))).DateTime;
+        }
+
         public static DateTime? FormatDatePacific(DateTimeOffset? inputDate)
         {
             TimeZoneInfo hwZone;

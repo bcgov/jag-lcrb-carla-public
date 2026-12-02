@@ -1,4 +1,4 @@
-import { addDays, format, subDays } from 'date-fns';
+import { format, subDays } from 'date-fns';
 
 export class SepSchedule {
   id: string; // server side primary key
@@ -11,37 +11,37 @@ export class SepSchedule {
   liquorServiceHoursExtensionReason: string;
   disturbancePreventionMeasuresDetails: string;
 
-  constructor(sched: IEventFormValue) {
+  constructor(sched: IEventFormValue, timeZoneOffset?: number) {
     if (sched) {
       this.id = sched.id;
-      this.eventStart = this.formatDate(sched.eventDate, sched.eventStartValue);
-      this.eventEnd = this.formatDate(sched.eventDate, sched.eventEndValue);
-      this.serviceStart = this.formatDate(sched.eventDate, sched.serviceStartValue);
-      this.serviceEnd = this.formatDate(sched.eventDate, sched.serviceEndValue);
+      this.eventStart = this.formatDate(sched.eventDate, sched.eventStartValue, timeZoneOffset);
+      this.eventEnd = this.formatDate(sched.eventDate, sched.eventEndValue, timeZoneOffset);
+      this.serviceStart = this.formatDate(sched.eventDate, sched.serviceStartValue, timeZoneOffset);
+      this.serviceEnd = this.formatDate(sched.eventDate, sched.serviceEndValue, timeZoneOffset);
       this.liquorServiceHoursExtensionReason = sched.liquorServiceHoursExtensionReason;
       this.disturbancePreventionMeasuresDetails = sched.disturbancePreventionMeasuresDetails;
     }
   }
 
-  toEventFormValue(): IEventFormValue {
+  toEventFormValue(timeZoneOffset: number): IEventFormValue {
     const result = { id: this.id } as IEventFormValue;
-    result.eventDate = this.eventStart;
 
     if (this.eventStart) {
-      result.eventStartValue = format(new Date(this.eventStart), 'h:mm aa');
-      // formatDate saved after-midnight starts on the next day, so step back to the event date.
+      const start = this.cityTime(this.eventStart, timeZoneOffset);
+      result.eventDate = new Date(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate());
+      result.eventStartValue = this.formatTime(start);
       if (this.isNextDay(result.eventStartValue)) {
-        result.eventDate = subDays(new Date(result.eventDate), 1);
+        result.eventDate = subDays(result.eventDate, 1);
       }
     }
     if (this.eventEnd) {
-      result.eventEndValue = format(new Date(this.eventEnd), 'h:mm aa');
+      result.eventEndValue = this.formatTime(this.cityTime(this.eventEnd, timeZoneOffset));
     }
     if (this.serviceStart) {
-      result.serviceStartValue = format(new Date(this.serviceStart), 'h:mm aa');
+      result.serviceStartValue = this.formatTime(this.cityTime(this.serviceStart, timeZoneOffset));
     }
     if (this.serviceEnd) {
-      result.serviceEndValue = format(new Date(this.serviceEnd), 'h:mm aa');
+      result.serviceEndValue = this.formatTime(this.cityTime(this.serviceEnd, timeZoneOffset));
     }
     result.liquorServiceHoursExtensionReason = this.liquorServiceHoursExtensionReason;
     result.disturbancePreventionMeasuresDetails = this.disturbancePreventionMeasuresDetails;
@@ -49,34 +49,37 @@ export class SepSchedule {
     return result;
   }
 
-  getServiceHours(): number {
-    const serviceHours =
-      parseInt(format(new Date(this.serviceEnd), 'H')) - parseInt(format(new Date(this.serviceStart), 'H'));
-    return serviceHours;
+  static isValidOffset(offset: number): boolean {
+    return typeof offset === 'number' && Number.isFinite(offset) &&
+      offset >= -14 && offset <= 14 && Number.isInteger(offset * 60);
   }
 
-  /**
-   *
-   * @param eventDate
-   * @param time, assumed format "HH:MM [AM,PM]" e.g. '6:30 PM'
-   */
-  private formatDate(eventDate: Date, time: string): Date {
-    let tempDate = new Date(eventDate);
-
-    // let day = parseInt(format(new Date(eventDate), "dd"), 10);
-
-    // console.log("formatting date: ", eventDate, time)
-    if (this.isNextDay(time)) {
-      // console.log("is next day")
-      tempDate = addDays(tempDate, 1);
-      // day += 1;
+  private offsetMinutes(offset: number): number {
+    if (!SepSchedule.isValidOffset(offset)) {
+      throw new Error('The event city must have a valid UTC offset.');
     }
-    // const dateString = `${day} ${format(tempDate, "d MMM yyyy")} ${time}`;
-    const dateString = `${format(tempDate, 'd MMM yyyy')} ${time}`;
-    // console.log("dateString:",dateString);
-    const result = new Date(dateString);
-    // console.log("result is: ", result);
-    return result;
+    return offset * 60;
+  }
+
+  private formatDate(eventDate: Date, time: string, offset: number): Date {
+    const date = new Date(eventDate);
+    const match = /^(\d{1,2}):(\d{2}) (AM|PM)$/.exec(time);
+    if (isNaN(date.getTime()) || !match || !TIME_SLOTS.some((slot) => slot.value === time)) {
+      throw new Error('The event schedule has an invalid date or time.');
+    }
+    const hour = Number(match[1]) % 12 + (match[3] === 'PM' ? 12 : 0);
+    const utc = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate() + (this.isNextDay(time) ? 1 : 0),
+      hour, Number(match[2]) - this.offsetMinutes(offset));
+    return new Date(utc);
+  }
+
+  private cityTime(date: Date, offset: number): Date {
+    return new Date(new Date(date).getTime() + this.offsetMinutes(offset) * 60000);
+  }
+
+  private formatTime(date: Date): string {
+    const hour = date.getUTCHours();
+    return `${hour % 12 || 12}:${String(date.getUTCMinutes()).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
   }
 
   private isNextDay(time: string): boolean {
