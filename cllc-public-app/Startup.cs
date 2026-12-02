@@ -88,10 +88,10 @@ namespace Gov.Lclb.Cllb.Public
 
             services.AddOptions<FileCompressionOptions>()
                 .Bind(_configuration.GetSection("FileCompression"))
-                .Validate(options => options.MaxImageDpi > 0, "FileCompression:MaxImageDpi must be positive.")
-                .Validate(options => options.JpegQuality >= 1 && options.JpegQuality <= 100,
+                .Validate(options => options.PdfMaxImageDpi > 0, "FileCompression:MaxImageDpi must be positive.")
+                .Validate(options => options.PdfJpegQuality >= 1 && options.PdfJpegQuality <= 100,
                     "FileCompression:JpegQuality must be between 1 and 100.")
-                .Validate(options => Enum.IsDefined(options.Compression), "FileCompression:Compression must be a defined effort.")
+                .Validate(options => Enum.IsDefined(options.PdfCompressionEffort), "FileCompression:Compression must be a defined effort.")
                 .ValidateOnStart();
             services.AddScoped<IFileCompressionService, FileCompressionService>();
 

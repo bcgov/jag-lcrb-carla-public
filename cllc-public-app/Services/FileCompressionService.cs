@@ -18,6 +18,9 @@ namespace Gov.Lclb.Cllb.Public.Services
         {
             _options = options.Value;
             _logger = logger;
+            _logger.LogDebug(
+                "File compression options: FileCompressionEnabled={FileCompressionEnabled}, PdfMaxImageDpi={PdfMaxImageDpi}, PdfJpegQuality={PdfJpegQuality}, PdfCompressionEffort={PdfCompressionEffort}",
+                _options.FileCompressionEnabled, _options.PdfMaxImageDpi, _options.PdfJpegQuality, _options.PdfCompressionEffort);
         }
 
         public bool FileCompressionEnabled() => _options.FileCompressionEnabled;
@@ -70,7 +73,7 @@ namespace Gov.Lclb.Cllb.Public.Services
 
             using var pixels = bitmap.PeekPixels();
             using var encoded = format == SKEncodedImageFormat.Jpeg
-                ? pixels.Encode(new SKJpegEncoderOptions(_options.JpegQuality))
+                ? pixels.Encode(new SKJpegEncoderOptions(_options.PdfJpegQuality))
                 : pixels.Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.AllFilters, 9));
             cancellationToken.ThrowIfCancellationRequested();
             if (encoded == null || encoded.Size == 0)
@@ -89,9 +92,9 @@ namespace Gov.Lclb.Cllb.Public.Services
 
             var options = new PdfOptimizerOptions
             {
-                MaxImageDpi = _options.MaxImageDpi,
-                JpegQuality = _options.JpegQuality,
-                Compression = _options.Compression,
+                MaxImageDpi = _options.PdfMaxImageDpi,
+                JpegQuality = _options.PdfJpegQuality,
+                Compression = _options.PdfCompressionEffort,
                 Streaming = false
             };
 
