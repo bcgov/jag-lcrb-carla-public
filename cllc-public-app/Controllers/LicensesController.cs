@@ -687,11 +687,26 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             var dvLicences = dvLicencesTask.Result;
             var allApps = allAppsTask.Result;
 
-            var adoxioLicences = new List<ApplicationLicenseSummary>(await Task.WhenAll(dvLicences.Select(lic =>
+            var outgoingTransferApps = dvLicences
+                .Where(lic => lic.adoxio_ProposedOwner != null && lic.adoxio_Licencee != null &&
+                              lic.adoxio_ProposedOwner.Id != lic.adoxio_Licencee.Id)
+                .Select(lic => lic.adoxio_ProposedOwner.Id)
+                .Distinct()
+                .ToDictionary(id => id, id => FetchConclusiveDeemedTransferAppsAsync(id.ToString(), useCache: false));
+
+            var adoxioLicences = new List<ApplicationLicenseSummary>(await Task.WhenAll(dvLicences.Select(async lic =>
             {
                 var licId = lic.adoxio_licencesId?.ToString();
                 var licApps = allApps.Where(app => app.adoxio_AssignedLicence?.Id.ToString() == licId).ToList();
-                return lic.ToLicenseSummaryViewModelAsync(licApps, _dataverse, _cache);
+                var summary = await lic.ToLicenseSummaryViewModelAsync(licApps, _dataverse, _cache);
+                if (lic.adoxio_ProposedOwner != null &&
+                    outgoingTransferApps.TryGetValue(lic.adoxio_ProposedOwner.Id, out var transferAppsTask) &&
+                    lic.adoxio_Licencee != null && lic.adoxio_ProposedOwner.Id != lic.adoxio_Licencee.Id)
+                {
+                    summary.TransferApplicationConclusivelyDeemed =
+                        IsLicenceConclusivelyDeemed(summary, await transferAppsTask);
+                }
+                return summary;
             })));
 
             var transferredLicences = await LicenseExtensions.GetPaidLicenseSummariesOnTransferAsync(_dataverse, userSettings.AccountId, _cache);
@@ -760,11 +775,11 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             return results;
         }
 
-        private async Task<IList<adoxio_application>> FetchConclusiveDeemedTransferAppsAsync(string accountId)
+        private async Task<IList<adoxio_application>> FetchConclusiveDeemedTransferAppsAsync(string accountId, bool useCache = true)
         {
             // Cache per account for 2 minutes — all 3 licence endpoints call this concurrently on page load
             var cacheKey = $"TransferApps_{accountId}";
-            if (_cache.TryGetValue(cacheKey, out IList<adoxio_application> cached))
+            if (useCache && _cache.TryGetValue(cacheKey, out IList<adoxio_application> cached))
                 return cached;
 
             var appType = await _dataverse.GetApplicationTypeByNameAsync("Liquor Licence Transfer");
@@ -783,8 +798,9 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             var result = await _dataverse.GetApplicationsByApplicantAndTypeAsync(
                 accountId, appType.adoxio_applicationtypeId!.Value.ToString(), excludeStatuses, requireStatecode0: true);
 
-            _cache.Set(cacheKey, result, new MemoryCacheEntryOptions()
-                .SetSlidingExpiration(TimeSpan.FromMinutes(2)));
+            if (useCache)
+                _cache.Set(cacheKey, result, new MemoryCacheEntryOptions()
+                    .SetSlidingExpiration(TimeSpan.FromMinutes(2)));
 
             return result;
         }
