@@ -7,32 +7,30 @@ namespace Gov.Lclb.Cllb.Public.Utils
 {
     public class DateUtility
     {
-        public static DateTime FormatDateAtOffset(DateTime inputDate, decimal? offsetHours)
+        public static DateTime FormatUtcAtOffset(DateTime inputDate, decimal? offsetHours)
         {
+            var utc = new DateTimeOffset(DateTime.SpecifyKind(inputDate, DateTimeKind.Utc));
+
             if (!offsetHours.HasValue || offsetHours < -14 || offsetHours > 14 ||
                 decimal.Truncate(offsetHours.Value * 60) != offsetHours.Value * 60)
-                throw new ArgumentException("The event city must have a valid UTC offset.", nameof(offsetHours));
+            {
+                // Default to Pacific Time, using the offset in effect on that date
+                return TimeZoneInfo.ConvertTime(utc, GetPacificTimeZone()).DateTime;
+            }
 
-            var utc = new DateTimeOffset(DateTime.SpecifyKind(inputDate, DateTimeKind.Utc));
             return utc.ToOffset(TimeSpan.FromMinutes((double)(offsetHours.Value * 60))).DateTime;
         }
 
-        public static DateTime? FormatDatePacific(DateTimeOffset? inputDate)
+        private static TimeZoneInfo GetPacificTimeZone()
         {
-            TimeZoneInfo hwZone;
             try
             {
-                hwZone = TimeZoneInfo.FindSystemTimeZoneById("America/Vancouver");
+                return TimeZoneInfo.FindSystemTimeZoneById("America/Vancouver");
             }
             catch (TimeZoneNotFoundException)
             {
-                hwZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+                return TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
             }
-
-            DateTime? result = inputDate.HasValue
-                ? TimeZoneInfo.ConvertTimeFromUtc(inputDate.Value.DateTime, hwZone)
-                : (DateTime?)null;
-            return result;
         }
 
         /// <summary>
@@ -40,7 +38,7 @@ namespace Gov.Lclb.Cllb.Public.Utils
         /// </summary>
         public static DateTime GetPacificToday()
         {
-            return FormatDatePacific(DateTimeOffset.UtcNow).Value.Date;
+            return FormatUtcAtOffset(DateTime.UtcNow, null).Date;
         }
     }
 }

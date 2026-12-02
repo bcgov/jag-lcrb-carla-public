@@ -236,7 +236,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
 
             var eligibilityInfo = "<h2 class='info'>Eligibility</h2>";
 
-            DateTime eventStartDate = DateUtility.FormatDatePacific(se.adoxio_EventStartDate).Value;
+            DateTime eventStartDate = DateUtility.FormatUtcAtOffset(se.adoxio_EventStartDate.Value, city?.adoxio_TimeZoneOffset);
             string eventStartDateParam = eventStartDate.ToString("MMMM dd, yyyy");
 
             eligibilityInfo += "<table class='info'>";
@@ -378,7 +378,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     var startDateParam = "";
                     if (sched.adoxio_EventStart.HasValue)
                     {
-                        DateTime startDate = DateUtility.FormatDateAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime startDate = DateUtility.FormatUtcAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
                         if (startDate.Hour < 8) startDate = startDate.AddDays(-1); // An event starting after midnight but before 8 AM should be considered as starting on the previous day
                         startDateParam = startDate.ToString("MMMM dd, yyyy");
                     }
@@ -386,16 +386,16 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     var eventTimeParam = "";
                     if (sched.adoxio_EventStart.HasValue && sched.adoxio_EventEnd.HasValue)
                     {
-                        DateTime startTime = DateUtility.FormatDateAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
-                        DateTime endTime = DateUtility.FormatDateAtOffset(sched.adoxio_EventEnd.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime startTime = DateUtility.FormatUtcAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime endTime = DateUtility.FormatUtcAtOffset(sched.adoxio_EventEnd.Value, city?.adoxio_TimeZoneOffset);
                         eventTimeParam = startTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US")) + " - " + endTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US"));
                     }
 
                     var serviceTimeParam = "";
                     if (sched.adoxio_ServiceStart.HasValue && sched.adoxio_ServiceEnd.HasValue)
                     {
-                        DateTime startTime = DateUtility.FormatDateAtOffset(sched.adoxio_ServiceStart.Value, city?.adoxio_TimeZoneOffset);
-                        DateTime endTime = DateUtility.FormatDateAtOffset(sched.adoxio_ServiceEnd.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime startTime = DateUtility.FormatUtcAtOffset(sched.adoxio_ServiceStart.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime endTime = DateUtility.FormatUtcAtOffset(sched.adoxio_ServiceEnd.Value, city?.adoxio_TimeZoneOffset);
                         serviceTimeParam = startTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US")) + " - " + endTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US"));
                     }
 
@@ -546,7 +546,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             var issuedDateParam = "";
             if (se.adoxio_DateIssued.HasValue)
             {
-                DateTime issuedDate = DateUtility.FormatDatePacific(se.adoxio_DateIssued).Value;
+                DateTime issuedDate = DateUtility.FormatUtcAtOffset(se.adoxio_DateIssued.Value, city?.adoxio_TimeZoneOffset);
                 issuedDateParam = issuedDate.ToString("MMMM dd, yyyy");
             }
 
@@ -568,7 +568,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
 
             var eligibilityInfo = "<h2 class='info'>Eligibility</h2>";
 
-            DateTime eventStartDate = DateUtility.FormatDatePacific(se.adoxio_EventStartDate).Value;
+            DateTime eventStartDate = DateUtility.FormatUtcAtOffset(se.adoxio_EventStartDate.Value, city?.adoxio_TimeZoneOffset);
             string eventStartDateParam = eventStartDate.ToString("MMMM dd, yyyy");
 
             eligibilityInfo += "<table class='info'>";
@@ -707,7 +707,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     var startDateParam = "";
                     if (sched.adoxio_EventStart.HasValue)
                     {
-                        DateTime startDate = DateUtility.FormatDateAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime startDate = DateUtility.FormatUtcAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
                         if (startDate.Hour < 8) startDate = startDate.AddDays(-1); // An event starting after midnight but before 8 AM should be considered as starting on the previous day
                         startDateParam = startDate.ToString("MMMM dd, yyyy");
                     }
@@ -715,16 +715,16 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     var eventTimeParam = "";
                     if (sched.adoxio_EventStart.HasValue && sched.adoxio_EventEnd.HasValue)
                     {
-                        DateTime startTime = DateUtility.FormatDateAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
-                        DateTime endTime = DateUtility.FormatDateAtOffset(sched.adoxio_EventEnd.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime startTime = DateUtility.FormatUtcAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime endTime = DateUtility.FormatUtcAtOffset(sched.adoxio_EventEnd.Value, city?.adoxio_TimeZoneOffset);
                         eventTimeParam = startTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US")) + " - " + endTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US"));
                     }
 
                     var serviceTimeParam = "";
                     if (sched.adoxio_ServiceStart.HasValue && sched.adoxio_ServiceEnd.HasValue)
                     {
-                        DateTime startTime = DateUtility.FormatDateAtOffset(sched.adoxio_ServiceStart.Value, city?.adoxio_TimeZoneOffset);
-                        DateTime endTime = DateUtility.FormatDateAtOffset(sched.adoxio_ServiceEnd.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime startTime = DateUtility.FormatUtcAtOffset(sched.adoxio_ServiceStart.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime endTime = DateUtility.FormatUtcAtOffset(sched.adoxio_ServiceEnd.Value, city?.adoxio_TimeZoneOffset);
                         serviceTimeParam = startTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US")) + " - " + endTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US"));
                     }
 

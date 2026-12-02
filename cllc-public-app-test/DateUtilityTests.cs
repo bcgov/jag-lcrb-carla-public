@@ -10,19 +10,21 @@ namespace Gov.Lclb.Cllb.Public.Test
         [InlineData(-7, 21, 12)]
         [InlineData(-8, 20, 12)]
         [InlineData(5.5, 9, 13)]
-        public void FormatDateAtOffsetUsesCityOffset(double offset, int hour, int day)
+        public void FormatUtcAtOffsetUsesCityOffset(double offset, int hour, int day)
         {
             var utc = new DateTime(2026, 7, 13, 4, 0, 0, DateTimeKind.Unspecified);
-            var result = DateUtility.FormatDateAtOffset(utc, (decimal)offset);
+            var result = DateUtility.FormatUtcAtOffset(utc, (decimal)offset);
             Assert.Equal(hour, result.Hour);
             Assert.Equal(day, result.Day);
         }
 
         [Fact]
-        public void FormatDateAtOffsetRejectsMissingOrInvalidOffset()
+        public void FormatUtcAtOffsetUsesPacificTimeForMissingOrInvalidOffset()
         {
-            Assert.Throws<ArgumentException>(() => DateUtility.FormatDateAtOffset(DateTime.UtcNow, null));
-            Assert.Throws<ArgumentException>(() => DateUtility.FormatDateAtOffset(DateTime.UtcNow, 1.234m));
+            var utc = new DateTime(2026, 7, 13, 4, 0, 0, DateTimeKind.Utc);
+            var pacific = new DateTime(2026, 7, 12, 21, 0, 0);
+            Assert.Equal(pacific, DateUtility.FormatUtcAtOffset(utc, null));
+            Assert.Equal(pacific, DateUtility.FormatUtcAtOffset(utc, 1.234m));
         }
     }
 }
