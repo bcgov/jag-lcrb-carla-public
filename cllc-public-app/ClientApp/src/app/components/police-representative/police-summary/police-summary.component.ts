@@ -230,8 +230,7 @@ export class PoliceSummaryComponent extends FormBase implements OnInit {
         if (loc.eventDates?.length > 0) {
           const formatterdDates = [];
           loc.eventDates.forEach((ed) => {
-            // Dates already formatted for display keep their original schedule in `ed`
-            ed = Object.assign(new SepSchedule(null), (ed as any).ed ?? ed);
+            ed = Object.assign(new SepSchedule(null), ed);
             formatterdDates.push({ ed, ...ed.toEventFormValue(this.sepApplication.sepCity?.timeZoneOffset) });
           });
           loc.eventDates = formatterdDates;
@@ -465,22 +464,35 @@ export class PoliceSummaryComponent extends FormBase implements OnInit {
 
   // update the municipality with the value chosen.
   updateMunicipality(): void {
-    const city = this.form.get('sepCity')?.value;
     this.busy = this.specialEventsDataService
-      .policeSetMunicipality(this.specialEventId, city?.id)
+      .policeSetMunicipality(this.specialEventId, this.form.get('sepCity')?.value?.id)
       .subscribe(
         () => {
           this.snackBar.open('Set City.', 'Success', { duration: 3500, panelClass: ['green-snackbar'] });
-          if (this.sepApplication) {
-            // Show the new city and re-express the event times in its time zone
-            this.sepApplication.sepCity = { ...this.sepApplication.sepCity, ...city };
-            this.formatEventDatesForDisplay();
-          }
+          this.refreshApplication();
         },
         () => {
           this.snackBar.open('Error setting city', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
           console.error('Error setting city');
         }
       );
+  }
+
+  // Changing the city also changes the saved event times, so reload what is displayed.
+  private refreshApplication(): void {
+    this.busy = this.specialEventsDataService.getSpecialEventPolice(this.specialEventId).subscribe(
+      (application) => {
+        if (application) {
+          this.sepApplication = application;
+          this.formatEventDatesForDisplay();
+        }
+      },
+      () => {
+        this.snackBar.open('City set, but the page could not be refreshed. Please reload.', 'Fail', {
+          duration: 3500,
+          panelClass: ['red-snackbar']
+        });
+      }
+    );
   }
 }

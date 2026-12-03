@@ -1734,6 +1734,10 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             if (!Guid.TryParse(cityId, out var cityGuid))
                 return BadRequest();
 
+            var newCity = await _dataverse.GetSepCityByIdAsync(cityId);
+            if (newCity == null)
+                return BadRequest();
+
             var dvPatch = new DvSpecialEvent
             {
                 Id = municipalEventGuid,
@@ -1747,6 +1751,41 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             {
                 _logger.LogError(e, "Unexpected Error updating special event");
                 return StatusCode(500);
+            }
+
+            var oldCity = await _dataverse.GetSepCityByIdAsync(specialEvent.adoxio_SpecialEventCityDistrictId?.Id.ToString());
+
+            if (oldCity.adoxio_TimeZoneOffset.HasValue 
+                && newCity.adoxio_TimeZoneOffset.HasValue
+                && oldCity.adoxio_TimeZoneOffset != newCity.adoxio_TimeZoneOffset)
+            {
+                var locations = await _dataverse.GetSpecialEventLocationsByEventIdAsync(id);
+                var schedules = new List<DvSchedule>();
+
+                foreach (var location in locations)
+                {
+                    schedules.AddRange(await _dataverse.GetSpecialEventSchedulesByLocationIdAsync(location.Id.ToString()));
+                }
+
+                var offsetMinutes = (double)((oldCity.adoxio_TimeZoneOffset - newCity.adoxio_TimeZoneOffset) * 60);
+
+                foreach (var schedule in schedules)
+                {
+                    schedule.adoxio_EventStart = schedule.adoxio_EventStart?.AddMinutes(offsetMinutes);
+                    schedule.adoxio_EventEnd = schedule.adoxio_EventEnd?.AddMinutes(offsetMinutes);
+                    schedule.adoxio_ServiceStart = schedule.adoxio_ServiceStart?.AddMinutes(offsetMinutes);
+                    schedule.adoxio_ServiceEnd = schedule.adoxio_ServiceEnd?.AddMinutes(offsetMinutes);
+
+                    try
+                    {
+                        await _dataverse.UpdateSpecialEventScheduleAsync(schedule);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Error updating special event schedule when changing municipality.");
+                        throw;
+                    }
+                }
             }
 
             return Ok();
