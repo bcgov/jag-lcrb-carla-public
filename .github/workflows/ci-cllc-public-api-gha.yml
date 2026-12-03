@@ -91,32 +91,32 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # - name: Build and push image
-      #   uses: docker/build-push-action@48aba3b46d1b1fec4febb7c5d0c644b249a11355 # v6.10.0
-      #   with:
-      #     # context: .
-      #     # file: ./cllc-public-app/Dockerfile.gha
-      #     context: ./${{ env.APP_DIR }}
-      #     file: ./${{ env.APP_DIR }}/Dockerfile
-      #     push: true
-      #     # build-args: |
-      #     #   VERSION=8.0.0.${{ github.run_number }}
-      #     build-args: |
-      #       VERSION=1.0.${{ github.run_number }}
-      #     tags: |
-      #       ${{ steps.env-tag.outputs.IMAGE_TAG != '' && format('{0}:{1}', env.IMAGE_NAME, steps.env-tag.outputs.IMAGE_TAG) || '' }}
-      #       ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
-      #       ${{ github.ref_name == 'master' && format('{0}:prod-sha-{1}', env.IMAGE_NAME, github.sha) || '' }}
-      #     labels: |
-      #       org.opencontainers.image.source=https://github.com/bcgov/jag-lcrb-carla-public
-      #       org.opencontainers.image.revision=${{ github.sha }}
-      #       org.opencontainers.image.ref.name=${{ github.ref_name }}
+      - name: Build and push image
+        uses: docker/build-push-action@48aba3b46d1b1fec4febb7c5d0c644b249a11355 # v6.10.0
+        with:
+          # context: .
+          # file: ./cllc-public-app/Dockerfile.gha
+          context: ./${{ env.APP_DIR }}
+          file: ./${{ env.APP_DIR }}/Dockerfile
+          push: true
+          # build-args: |
+          #   VERSION=8.0.0.${{ github.run_number }}
+          build-args: |
+            VERSION=1.0.${{ github.run_number }}
+          tags: |
+            ${{ steps.env-tag.outputs.IMAGE_TAG != '' && format('{0}:{1}', env.IMAGE_NAME, steps.env-tag.outputs.IMAGE_TAG) || '' }}
+            ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
+            ${{ github.ref_name == 'master' && format('{0}:prod-sha-{1}', env.IMAGE_NAME, github.sha) || '' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/bcgov/jag-lcrb-carla-public
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.ref.name=${{ github.ref_name }}
 
-      # - name: Trigger deployment
-      #   if: success() && steps.env-tag.outputs.DEPLOY_ENV != '' && steps.env-tag.outputs.IMAGE_TAG != ''
-      #   uses: peter-evans/repository-dispatch@v3 # TODO: pin to commit SHA after first run
-      #   with:
-      #     token: ${{ secrets.DEPLOY_TRIGGER_TOKEN }}
-      #     repository: bcgov-c/lcrb-carla-pipelines
-      #     event-type: deploy
-      #     client-payload: '{"service":"cllc-public-app","env":"${{ steps.env-tag.outputs.DEPLOY_ENV }}","image":"${{ env.IMAGE_NAME }}:${{ steps.env-tag.outputs.IMAGE_TAG }}","buildCommit":"${{ github.sha }}","buildReference":"${{ github.ref_name }}","buildSource":"https://github.com/${{ github.repository }}"}'
+      - name: Trigger deployment
+        if: success() && steps.env-tag.outputs.DEPLOY_ENV != '' && steps.env-tag.outputs.IMAGE_TAG != ''
+        uses: peter-evans/repository-dispatch@v3 # TODO: pin to commit SHA after first run
+        with:
+          token: ${{ secrets.DEPLOY_TRIGGER_TOKEN }}
+          repository: bcgov-c/lcrb-carla-pipelines
+          event-type: deploy
+          client-payload: '{"service":"cllc-public-app","env":"${{ steps.env-tag.outputs.DEPLOY_ENV }}","image":"${{ env.IMAGE_NAME }}:${{ steps.env-tag.outputs.IMAGE_TAG }}","buildCommit":"${{ github.sha }}","buildReference":"${{ github.ref_name }}","buildSource":"https://github.com/${{ github.repository }}"}'
