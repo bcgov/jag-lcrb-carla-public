@@ -277,7 +277,7 @@ export class DynamicApplicationComponent extends FormBase implements OnInit {
   }
 
   private hideFormControlByType() {
-    if (this.application.applicationType.discretionRequest) {
+    if (this.application.applicationType.name === ApplicationTypeNames.RequestTermChange) {
       this.form.get('establishmentName').setValidators([this.establishmentWatchWordsService.forbiddenNameValidator()]);
     } else {
       this.form
@@ -545,7 +545,7 @@ export class DynamicApplicationComponent extends FormBase implements OnInit {
 
     if (
       this.application.applicationType.showPropertyDetails &&
-      !this.application.applicationType.discretionRequest &&
+      this.application.applicationType.name !== ApplicationTypeNames.RequestTermChange &&
       !this.form.get('establishmentName').value
     ) {
       valid = false;
