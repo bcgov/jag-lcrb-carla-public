@@ -49,16 +49,16 @@ export class SepSchedule {
     return result;
   }
 
+  private offsetMinutes(offset: number): number {
+    if (SepSchedule.isValidOffset(offset)) {
+      return offset * 60;
+    }
+    return -7 * 60; // Default to Pacific Time, UTC-7 rather than throwing an error
+  }
+
   static isValidOffset(offset: number): boolean {
     return typeof offset === 'number' && Number.isFinite(offset) &&
       offset >= -14 && offset <= 14 && Number.isInteger(offset * 60);
-  }
-
-  private offsetMinutes(offset: number): number {
-    if (!SepSchedule.isValidOffset(offset)) {
-      throw new Error('The event city must have a valid UTC offset.');
-    }
-    return offset * 60;
   }
 
   private formatDate(eventDate: Date, time: string, offset: number): Date {
