@@ -430,7 +430,7 @@ export class EventComponent extends FormBase implements OnInit {
       error += 'The event should end after the start time, not before. ';
     }
 
-    if (serviceFromIndex > serviceFromIndex) {
+    if (serviceFromIndex >= serviceToIndex) {
       error += 'The liquor service should end after the start time, not before. ';
     }
 
