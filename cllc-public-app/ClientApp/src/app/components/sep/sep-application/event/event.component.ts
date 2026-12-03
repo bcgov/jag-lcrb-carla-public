@@ -19,6 +19,7 @@ import { SepServiceArea } from '@models/sep-service-area.model';
 import { IndexedDBService } from '@services/indexed-db.service';
 import { AutoCompleteItem, SpecialEventsDataService } from '@services/special-events-data.service';
 import { CanadaPostalRegex, FormBase } from '@shared/form-base';
+import { startOfDay } from 'date-fns';
 import { debounceTime, distinct, filter, switchMap, tap } from 'rxjs/operators';
 
 @Component({
@@ -390,7 +391,8 @@ export class EventComponent extends FormBase implements OnInit {
     const serviceToItem = TIME_SLOTS.find((time) => time.value === dateForm.get('serviceEndValue').value);
     const serviceToIndex = TIME_SLOTS.indexOf(serviceToItem);
 
-    const globalEventStart = new Date(this.sepApplication.eventStartDate);
+    // Compare by day: the start date is saved at noon, while a picked location date is at midnight
+    const globalEventStart = startOfDay(new Date(this.sepApplication.eventStartDate));
 
     const eventStart = new Date(dateForm.get('eventDate').value);
 

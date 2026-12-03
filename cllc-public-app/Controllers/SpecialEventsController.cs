@@ -236,8 +236,8 @@ namespace Gov.Lclb.Cllb.Public.Controllers
 
             var eligibilityInfo = "<h2 class='info'>Eligibility</h2>";
 
-            DateTime eventStartDate = DateUtility.FormatUtcAtOffset(se.adoxio_EventStartDate.Value, city?.adoxio_TimeZoneOffset);
-            string eventStartDateParam = eventStartDate.ToString("MMMM dd, yyyy");
+            // The event start is a calendar date, not a schedule instant, so it is printed without a time zone conversion
+            string eventStartDateParam = se.adoxio_EventStartDate.Value.ToString("MMMM dd, yyyy");
 
             eligibilityInfo += "<table class='info'>";
             eligibilityInfo += $"<tr><th class='heading'>Event Start:</th><td class='field'>{eventStartDateParam}</td></tr>";
@@ -568,8 +568,8 @@ namespace Gov.Lclb.Cllb.Public.Controllers
 
             var eligibilityInfo = "<h2 class='info'>Eligibility</h2>";
 
-            DateTime eventStartDate = DateUtility.FormatUtcAtOffset(se.adoxio_EventStartDate.Value, city?.adoxio_TimeZoneOffset);
-            string eventStartDateParam = eventStartDate.ToString("MMMM dd, yyyy");
+            // The event start is a calendar date, not a schedule instant, so it is printed without a time zone conversion
+            string eventStartDateParam = se.adoxio_EventStartDate.Value.ToString("MMMM dd, yyyy");
 
             eligibilityInfo += "<table class='info'>";
             eligibilityInfo += $"<tr><th class='heading'>Event Start:</th><td class='field'>{eventStartDateParam}</td></tr>";
