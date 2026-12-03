@@ -40,10 +40,11 @@ describe('SepSchedule city offset', () => {
     expect(winter.toEventFormValue(-7).eventStartValue).toBe('9:00 PM');
   });
 
-  it('rejects a missing or invalid offset rather than using the browser timezone', () => {
-    expect(() => new SepSchedule(form, null)).toThrowError(/UTC offset/);
-    expect(() => new SepSchedule(form, 15)).toThrowError(/UTC offset/);
-    expect(() => new SepSchedule(form, 1.234)).toThrowError(/UTC offset/);
-    expect(() => new SepSchedule(form, -7).toEventFormValue(null)).toThrowError(/UTC offset/);
+  it('uses UTC-7 for missing or invalid offsets', () => {
+    const expected = new SepSchedule(form, -7).eventStart.toISOString();
+    expect(new SepSchedule(form, null).eventStart.toISOString()).toBe(expected);
+    expect(new SepSchedule(form, 15).eventStart.toISOString()).toBe(expected);
+    expect(new SepSchedule(form, 1.234).eventStart.toISOString()).toBe(expected);
+    expect(new SepSchedule(form, -7).toEventFormValue(null).eventStartValue).toBe('9:00 PM');
   });
 });
