@@ -29,10 +29,10 @@ export class SepSchedule {
     if (this.eventStart) {
       const start = this.cityTime(this.eventStart, timeZoneOffset);
       result.eventDate = new Date(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate());
-      result.eventStartValue = this.formatTime(start);
       if (this.isNextDay(result.eventStartValue)) {
         result.eventDate = subDays(result.eventDate, 1);
       }
+      result.eventStartValue = this.formatTime(start);
     }
     if (this.eventEnd) {
       result.eventEndValue = this.formatTime(this.cityTime(this.eventEnd, timeZoneOffset));
