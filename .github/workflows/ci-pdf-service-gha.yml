@@ -3,7 +3,7 @@ run-name: "CI pdf-service-gha → ${{ github.ref_name }}"
 
 on:
   push:
-    branches: [develop, test]
+    branches: [develop, test, p1-portal-redesign]
     paths:
       - 'pdf-service/**'
       - '.github/workflows/ci-pdf-service-gha.yml'
@@ -41,7 +41,7 @@ jobs:
               image_tag=prod
               deploy_env=prod
               ;;
-            dv-migration)
+            p1-portal-redesign|dv-migration)
               image_tag=sandbox-dev
               deploy_env=sandbox-dev
               ;;
