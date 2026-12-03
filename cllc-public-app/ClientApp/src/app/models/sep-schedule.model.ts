@@ -28,7 +28,7 @@ export class SepSchedule {
 
     if (this.eventStart) {
       const start = this.cityTime(this.eventStart, timeZoneOffset);
-      result.eventDate = new Date(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate());
+      result.eventDate = new Date(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate(), 12);
       result.eventStartValue = this.formatTime(start);
       if (this.isNextDay(result.eventStartValue)) {
         result.eventDate = subDays(result.eventDate, 1);
