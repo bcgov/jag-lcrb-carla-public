@@ -14,7 +14,7 @@ namespace Gov.Lclb.Cllb.Public.Utils
             if (!offsetHours.HasValue || offsetHours < -14 || offsetHours > 14 ||
                 decimal.Truncate(offsetHours.Value * 60) != offsetHours.Value * 60)
             {
-                // Default to Pacific Time, using the offset in effect on that date
+                // Default to Pacific Time
                 return TimeZoneInfo.ConvertTime(utc, GetPacificTimeZone()).DateTime;
             }
 
