@@ -1755,7 +1755,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
 
             var oldCity = await _dataverse.GetSepCityByIdAsync(specialEvent.adoxio_SpecialEventCityDistrictId?.Id.ToString());
 
-            if (oldCity.adoxio_TimeZoneOffset.HasValue 
+            if (oldCity?.adoxio_TimeZoneOffset.HasValue == true
                 && newCity.adoxio_TimeZoneOffset.HasValue
                 && oldCity.adoxio_TimeZoneOffset != newCity.adoxio_TimeZoneOffset)
             {
