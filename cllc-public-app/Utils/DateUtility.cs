@@ -25,11 +25,11 @@ namespace Gov.Lclb.Cllb.Public.Utils
         {
             try
             {
-                return TimeZoneInfo.FindSystemTimeZoneById("America/Vancouver");
+                return TimeZoneInfo.FindSystemTimeZoneById("British Columbia Standard Time");
             }
             catch (TimeZoneNotFoundException)
             {
-                return TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+                return TimeZoneInfo.FindSystemTimeZoneById("America/Vancouver");
             }
         }
 
