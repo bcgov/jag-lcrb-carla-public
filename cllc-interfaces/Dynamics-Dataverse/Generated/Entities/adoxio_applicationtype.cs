@@ -455,6 +455,36 @@ namespace Gov.Lclb.Cllb.Interfaces
 			}
 		}
 		
+		[Microsoft.Xrm.Sdk.AttributeLogicalNameAttribute("adoxio_endorsementrequiresapproval")]
+		public System.Nullable<bool> adoxio_EndorsementRequiresApproval
+		{
+			get
+			{
+				return this.GetAttributeValue<System.Nullable<bool>>("adoxio_endorsementrequiresapproval");
+			}
+			set
+			{
+				this.OnPropertyChanging("adoxio_EndorsementRequiresApproval");
+				this.SetAttributeValue("adoxio_endorsementrequiresapproval", value);
+				this.OnPropertyChanged("adoxio_EndorsementRequiresApproval");
+			}
+		}
+		
+		[Microsoft.Xrm.Sdk.AttributeLogicalNameAttribute("adoxio_endorsementrequiresrenewalfees")]
+		public System.Nullable<bool> adoxio_EndorsementRequiresRenewalFees
+		{
+			get
+			{
+				return this.GetAttributeValue<System.Nullable<bool>>("adoxio_endorsementrequiresrenewalfees");
+			}
+			set
+			{
+				this.OnPropertyChanging("adoxio_EndorsementRequiresRenewalFees");
+				this.SetAttributeValue("adoxio_endorsementrequiresrenewalfees", value);
+				this.OnPropertyChanged("adoxio_EndorsementRequiresRenewalFees");
+			}
+		}
+		
 		[Microsoft.Xrm.Sdk.AttributeLogicalNameAttribute("adoxio_establishmentname")]
 		public virtual adoxio_yesnoandreadonly? adoxio_EstablishmentName
 		{
