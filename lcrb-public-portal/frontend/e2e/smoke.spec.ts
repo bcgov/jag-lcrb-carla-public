@@ -73,3 +73,11 @@ test('the skip link moves focus to the main content on every page', async ({ pag
   await page.goto('/dashboard');
   await skipToMain();
 });
+
+test('health and legacy probe paths answer 200', async ({ request }) => {
+  for (const path of ['/healthz', '/nginx_status']) {
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toBe('ok');
+  }
+});

@@ -38,6 +38,8 @@ jobs:
           - one-stop-service-gha
           - federal-reporting-service-gha
           - carla-spice-sync-service-gha
+          - public-portal-frontend
+          - public-portal-backend
       fail-fast: false
     steps:
       - name: Delete old sha-tagged versions of ${{ matrix.image }}

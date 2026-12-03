@@ -3,7 +3,7 @@ run-name: "CI carla-spice-sync-service-gha → ${{ github.ref_name }}"
 
 on:
   push:
-    branches: [develop, test]
+    branches: [develop, test, p1-portal-redesign]
     paths:
       - 'carla-spice-sync-service/**'
       - 'cllc-interfaces/SharePoint/**'
@@ -44,7 +44,7 @@ jobs:
               image_tag=prod
               deploy_env=prod
               ;;
-            dv-migration)
+            p1-portal-redesign|dv-migration)
               image_tag=sandbox-dev
               deploy_env=sandbox-dev
               ;;
