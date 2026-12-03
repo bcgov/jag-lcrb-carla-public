@@ -298,7 +298,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
         establishmentAddressPostalCode: [''],
         establishmentParcelId: ['']
       }),
-      establishmentName: ['', [Validators.required, this.establishmentWatchWordsService.forbiddenNameValidator()]],
+      establishmentName: ['', this.establishmentWatchWordsService.forbiddenNameValidator()],
       establishmentParcelId: [
         '',
         [
@@ -917,6 +917,15 @@ export class ApplicationComponent extends FormBase implements OnInit {
     if (!(this.application && this.application.applicationType)) {
       return;
     }
+
+    if (this.application.applicationType.discretionRequest) {
+      this.form.get('establishmentName').setValidators([this.establishmentWatchWordsService.forbiddenNameValidator()]);
+    } else {
+      this.form
+        .get('establishmentName')
+        .setValidators([Validators.required, this.establishmentWatchWordsService.forbiddenNameValidator()]);
+    }
+    this.form.get('establishmentName').updateValueAndValidity();
 
     if (!this.application.applicationType.publicCooler) {
       this.form.get('hasCoolerAccess').disable();
@@ -1931,6 +1940,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
     if (
       this.application.applicationType.showPropertyDetails &&
       !this.form.get('establishmentName').value &&
+      !this.application.applicationType.discretionRequest &&
       this.application?.applicationType?.name != ApplicationTypeNames.TiedHouseExemptionApplication
     ) {
       valid = false;

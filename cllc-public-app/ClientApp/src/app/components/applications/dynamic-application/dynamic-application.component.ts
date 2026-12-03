@@ -177,7 +177,7 @@ export class DynamicApplicationComponent extends FormBase implements OnInit {
       otherBusinesses: ['', Validators.required],
       otherBusinessesDetails: [''],
 
-      establishmentName: ['', [Validators.required, this.establishmentWatchWordsService.forbiddenNameValidator()]],
+      establishmentName: ['', this.establishmentWatchWordsService.forbiddenNameValidator()],
       establishmentParcelId: ['', [Validators.required, Validators.maxLength(9), Validators.minLength(9)]],
 
       contactPersonFirstName: ['', Validators.required],
@@ -277,6 +277,15 @@ export class DynamicApplicationComponent extends FormBase implements OnInit {
   }
 
   private hideFormControlByType() {
+    if (this.application.applicationType.discretionRequest) {
+      this.form.get('establishmentName').setValidators([this.establishmentWatchWordsService.forbiddenNameValidator()]);
+    } else {
+      this.form
+        .get('establishmentName')
+        .setValidators([Validators.required, this.establishmentWatchWordsService.forbiddenNameValidator()]);
+    }
+    this.form.get('establishmentName').updateValueAndValidity();
+
     if (!this.application.applicationType.showPropertyDetails) {
       this.form.get('establishmentAddressStreet').disable();
       this.form.get('establishmentAddressCity').disable();
@@ -534,7 +543,11 @@ export class DynamicApplicationComponent extends FormBase implements OnInit {
       this.validationMessages.push('At least one floor plan document is required.');
     }
 
-    if (this.application.applicationType.showPropertyDetails && !this.form.get('establishmentName').value) {
+    if (
+      this.application.applicationType.showPropertyDetails &&
+      !this.application.applicationType.discretionRequest &&
+      !this.form.get('establishmentName').value
+    ) {
       valid = false;
       this.validationMessages.push('Establishment name is required.');
     }
