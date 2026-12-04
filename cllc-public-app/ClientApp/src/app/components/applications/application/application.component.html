@@ -807,7 +807,7 @@
                     for="">Establishment Name</label>
                   <label *ngIf="application?.applicationType?.establishmentName !== FormControlState.ReadOnly"
                     for="">Proposed Establishment Name</label>
-                  <label *ngIf="application?.applicationType?.establishmentName !== FormControlState.ReadOnly"
+                  <label *ngIf="application?.applicationType?.establishmentName !== FormControlState.ReadOnly && application?.applicationType?.name !== ApplicationTypeNames.RequestTermChange"
                     class="error-states ng-star-inserted">*</label>
                   <br />
 
