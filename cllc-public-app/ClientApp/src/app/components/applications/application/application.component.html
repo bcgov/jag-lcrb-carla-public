@@ -1220,14 +1220,15 @@
                 <a href="https://www2.gov.bc.ca/gov/content?id=B5744089A70F428FA189E5FF5CAE4E4A" target="_blank">
                   local government or Indigenous Nation
                 </a>
-                and police jurisdiction where the establishment will be located. Suggestions will be provided after you
-                type the first three characters of the name.
+                and police jurisdiction where the establishment will be located. Suggestions will be provided after
+                you enter a valid establishment postal code.
               </p>
 
               <app-field label="Local Government/Indigenous Nation" [required]="false"
                 [valid]="isValidOrNotTouched('indigenousNation')" errorMessage="Please select a value">
                 <input type="text" class="form-control" style="width: 500px"
-                  placeholder="Type to search and then select a value" formControlName="indigenousNation"
+                  [placeholder]="form.get('indigenousNation').disabled ? 'Enter a valid establishment postal code first' : 'Type to search and then select a value'"
+                  formControlName="indigenousNation"
                   [matAutocomplete]="lgAutoCompleteBox" #lgAutoCompleteTrigger type="text" value=""
                   autocomplete="off" />
                 <mat-autocomplete #lgAutoCompleteBox="matAutocomplete" [displayWith]="autocompleteDisplay">
@@ -1286,7 +1287,8 @@
               <app-field label="Police Jurisdiction" [required]="false"
                 [valid]="isValidOrNotTouched('policeJurisdiction')" errorMessage="Please select a value">
                 <input type="text" class="form-control" style="width: 500px"
-                  placeholder="Type to search and then select a value" formControlName="policeJurisdiction"
+                  [placeholder]="form.get('policeJurisdiction').disabled ? 'Enter a valid establishment postal code first' : 'Type to search and then select a value'"
+                  formControlName="policeJurisdiction"
                   [matAutocomplete]="pdAutocompleteBox" #pdAutoCompleteTrigger />
                 <mat-autocomplete #pdAutocompleteBox="matAutocomplete" [displayWith]="autocompleteDisplay">
                   <mat-option *ngFor="let item of autocompletePoliceDurisdictions" [value]="item">

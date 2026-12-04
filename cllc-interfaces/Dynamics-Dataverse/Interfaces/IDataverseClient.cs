@@ -414,6 +414,8 @@ public interface IDataverseClient
     // Police Jurisdiction (adoxio_policejurisdiction)
     // -------------------------------------------------------------------------
     Task<IList<adoxio_policejurisdiction>> GetPoliceJurisdictionsAsync(string? nameContains = null, CancellationToken ct = default);
+    /// <summary>Looks up a six-character postal code, falling back to its first three characters when there are no matches.</summary>
+    Task<IList<Entity>> GetJurisdictionRowsByPostalCodeAsync(string postalCode, CancellationToken ct = default);
 
     // -------------------------------------------------------------------------
     // Establishment Watch Word (adoxio_establishmentwatchword)
