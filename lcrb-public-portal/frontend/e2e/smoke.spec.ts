@@ -81,3 +81,10 @@ test('health and legacy probe paths answer 200', async ({ request }) => {
     expect(await response.text()).toBe('ok');
   }
 });
+
+test('/api is proxied to the backend', async ({ request }) => {
+  const response = await request.get('/api/healthz');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('application/json');
+  expect((await response.json()).status).toBe('Healthy');
+});

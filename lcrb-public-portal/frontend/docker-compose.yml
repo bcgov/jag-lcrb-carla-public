@@ -1,4 +1,4 @@
-# Local run of the public portal frontend, a live-reload dev server (profile "dev") and the Playwright runner (profile "test").
+# Local run of the public portal frontend with the backend behind /api, a live-reload dev server (profile "dev") and the Playwright runner (profile "test").
 name: lcrb-public-portal-frontend
 
 services:
@@ -7,6 +7,18 @@ services:
     image: lcrb-public-portal-frontend-web
     ports:
       - "${PUBLIC_FE_PORT:-8100}:8080"
+    environment:
+      BACKEND_URL: http://api:8080
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # The backend container, reached only through /api, so it does not clash with make public-be-up.
+  api:
+    extends:
+      file: ../backend/docker-compose.yml
+      service: api
+    ports: !reset []
 
   dev:
     image: node:24-slim
@@ -22,6 +34,10 @@ services:
     environment:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
       npm_config_store_dir: /pnpm/store
+      BACKEND_URL: http://api:8080
+    depends_on:
+      api:
+        condition: service_healthy
     # Polling, because file events do not always cross the bind mount.
     command: sh -c "corepack enable && pnpm install --frozen-lockfile && pnpm dev --poll 1000"
     healthcheck:

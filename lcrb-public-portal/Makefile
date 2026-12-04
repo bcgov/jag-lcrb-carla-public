@@ -14,11 +14,11 @@ PUBLIC_BE_COMPOSE ?= docker compose -f $(PUBLIC_BE_DIR)/docker-compose.yml
 public-fe-install:
 	cd $(PUBLIC_FE_DIR) && pnpm install --frozen-lockfile
 
-## public frontend dev mode: ng serve on 4220
+## public frontend dev mode: ng serve on 4220 (/api goes to the backend on 5200)
 public-fe-dev:
 	cd $(PUBLIC_FE_DIR) && pnpm dev
 
-## public frontend dev mode in a container with live reload (PUBLIC_FE_DEV_PORT, default 4220)
+## public frontend dev mode in a container with live reload (PUBLIC_FE_DEV_PORT, default 4220), with the backend behind /api
 public-fe-dev-up:
 	$(PUBLIC_FE_COMPOSE) --profile dev up -d --wait dev
 
@@ -30,11 +30,11 @@ public-fe-lint:
 public-fe-test:
 	cd $(PUBLIC_FE_DIR) && pnpm lint && pnpm test && pnpm build && pnpm test:tools
 
-## public frontend: Playwright smoke tests in a container against the nginx container
+## public frontend: Playwright smoke tests in a container against the nginx container and the backend
 public-fe-e2e:
 	$(PUBLIC_FE_COMPOSE) --profile test run --rm --build playwright
 
-## public frontend: build and start the nginx container (PUBLIC_FE_PORT, default 8100)
+## public frontend: build and start the nginx container (PUBLIC_FE_PORT, default 8100), with the backend behind /api
 public-fe-up:
 	$(PUBLIC_FE_COMPOSE) up -d --build --wait web
 

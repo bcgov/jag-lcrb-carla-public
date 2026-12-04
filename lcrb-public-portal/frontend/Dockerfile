@@ -9,7 +9,10 @@ COPY . .
 RUN pnpm build
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
-COPY nginx/nginx.conf /etc/nginx/conf.d/default.conf
+# The image entrypoint renders templates into conf.d; only BACKEND_URL is substituted.
+ENV BACKEND_URL=http://cllc-public-app-gha:8080 \
+    NGINX_ENVSUBST_FILTER=BACKEND_URL
+COPY nginx/templates/ /etc/nginx/templates/
 COPY --from=build /app/dist/lcrb-public-portal-frontend/browser /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
