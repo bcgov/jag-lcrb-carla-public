@@ -1,6 +1,6 @@
 import { KeyValue } from '@angular/common';
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
 import { MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -604,12 +604,15 @@ export class ApplicationComponent extends FormBase implements OnInit {
               }
 
               this.application = data;
+              const establishmentNameValidators: ValidatorFn[] = [];
+              if (data.applicationType.name !== ApplicationTypeNames.RequestTermChange) {
+                establishmentNameValidators.push(Validators.required);
+              }
+              if (data.applicationType.category === 'Cannabis') {
+                establishmentNameValidators.push(this.establishmentWatchWordsService.forbiddenNameValidator());
+              }
               const establishmentNameControl = this.form.get('establishmentName');
-              establishmentNameControl.setValidators(
-                data.applicationType.category === 'Cannabis'
-                  ? [Validators.required, this.establishmentWatchWordsService.forbiddenNameValidator()]
-                  : [Validators.required]
-              );
+              establishmentNameControl.setValidators(establishmentNameValidators);
               establishmentNameControl.updateValueAndValidity();
               this.isShowLGINApproval =
                 this?.application?.applicationType?.isShowLGINApproval ||
@@ -924,15 +927,6 @@ export class ApplicationComponent extends FormBase implements OnInit {
     if (!(this.application && this.application.applicationType)) {
       return;
     }
-
-    if (this.application.applicationType.name === ApplicationTypeNames.RequestTermChange) {
-      this.form.get('establishmentName').setValidators([this.establishmentWatchWordsService.forbiddenNameValidator()]);
-    } else {
-      this.form
-        .get('establishmentName')
-        .setValidators([Validators.required, this.establishmentWatchWordsService.forbiddenNameValidator()]);
-    }
-    this.form.get('establishmentName').updateValueAndValidity();
 
     if (!this.application.applicationType.publicCooler) {
       this.form.get('hasCoolerAccess').disable();
