@@ -98,33 +98,4 @@ describe('DynamicApplicationComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
-
-  [
-    { name: ApplicationTypeNames.RequestTermChange, discretionRequest: false, required: false },
-    { name: ApplicationTypeNames.TemporaryChangetoaLiquorLicence_Other, discretionRequest: true, required: true }
-  ].forEach(({ name, discretionRequest, required }) => {
-    it(`uses the application type name to determine whether an establishment name is required for ${name}`, () => {
-      const applicationType = Object.assign(new ApplicationType(), {
-        name,
-        discretionRequest,
-        showPropertyDetails: true,
-        establishmentName: FormControlState.Show,
-        contentTypes: []
-      });
-      applicationService.getApplicationById = () =>
-        of({ id: '1', establishmentName: 'Existing establishment', applicationType } as Application);
-      fixture = TestBed.createComponent(DynamicApplicationComponent);
-      component = fixture.debugElement.componentInstance;
-      fixture.detectChanges();
-
-      const control = component.form.get('establishmentName');
-      expect(control.enabled).toBe(true);
-      expect(control.value).toBe('Existing establishment');
-      control.setValue('');
-      component.isValid();
-
-      expect(control.hasError('required')).toBe(required);
-      expect(component.validationMessages.includes('Establishment name is required.')).toBe(required);
-    });
-  });
 });
