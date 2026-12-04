@@ -16,4 +16,6 @@ export class SepCity {
   eventName: string;
   isOutdoors: boolean;
   licencedAreaDescription: string;
+  timeZoneLabel: string; // Human-readable label, in the format "Timezone Name (ABBR)" eg for Victoria: Pacific Time (PCT)
+  timeZoneOffset: number;
 }
