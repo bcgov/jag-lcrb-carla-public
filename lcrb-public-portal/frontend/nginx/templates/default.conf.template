@@ -29,6 +29,15 @@ server {
         add_header Cache-Control "no-cache";
     }
 
+    # Same-origin backend calls; /api/healthz reaches the backend at /healthz. BACKEND_URL is set when the container starts.
+    location /api/ {
+        proxy_pass ${BACKEND_URL}/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     # SPA fallback: unknown paths load index.html and the router decides.
     location / {
         try_files $uri $uri/ /index.html;
