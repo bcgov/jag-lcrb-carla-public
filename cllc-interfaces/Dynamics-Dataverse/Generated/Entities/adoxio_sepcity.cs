@@ -228,6 +228,42 @@ namespace Gov.Lclb.Cllb.Interfaces
 		}
 		
 		/// <summary>
+		/// Name of the time zone
+		/// </summary>
+		[Microsoft.Xrm.Sdk.AttributeLogicalNameAttribute("adoxio_timezonelabel")]
+		public string adoxio_TimeZoneLabel
+		{
+			get
+			{
+				return this.GetAttributeValue<string>("adoxio_timezonelabel");
+			}
+			set
+			{
+				this.OnPropertyChanging("adoxio_TimeZoneLabel");
+				this.SetAttributeValue("adoxio_timezonelabel", value);
+				this.OnPropertyChanged("adoxio_TimeZoneLabel");
+			}
+		}
+		
+		/// <summary>
+		/// UTC offset for the time zone used
+		/// </summary>
+		[Microsoft.Xrm.Sdk.AttributeLogicalNameAttribute("adoxio_timezoneoffset")]
+		public System.Nullable<decimal> adoxio_TimeZoneOffset
+		{
+			get
+			{
+				return this.GetAttributeValue<System.Nullable<decimal>>("adoxio_timezoneoffset");
+			}
+			set
+			{
+				this.OnPropertyChanging("adoxio_TimeZoneOffset");
+				this.SetAttributeValue("adoxio_timezoneoffset", value);
+				this.OnPropertyChanged("adoxio_TimeZoneOffset");
+			}
+		}
+		
+		/// <summary>
 		/// Unique identifier of the user who created the record.
 		/// </summary>
 		[Microsoft.Xrm.Sdk.AttributeLogicalNameAttribute("createdby")]

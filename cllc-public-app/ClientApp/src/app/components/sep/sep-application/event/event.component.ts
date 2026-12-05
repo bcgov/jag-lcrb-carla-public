@@ -19,6 +19,7 @@ import { SepServiceArea } from '@models/sep-service-area.model';
 import { IndexedDBService } from '@services/indexed-db.service';
 import { AutoCompleteItem, SpecialEventsDataService } from '@services/special-events-data.service';
 import { CanadaPostalRegex, FormBase } from '@shared/form-base';
+import { startOfDay } from 'date-fns';
 import { debounceTime, distinct, filter, switchMap, tap } from 'rxjs/operators';
 
 @Component({
@@ -41,7 +42,6 @@ export class EventComponent extends FormBase implements OnInit {
   validationMessages: string[];
   previewCities: AutoCompleteItem[] = [];
   autocompleteCities: AutoCompleteItem[] = [];
-  isPacificTimeZone: boolean;
   isOpen: boolean[][] = [];
   get minDate() {
     return new Date();
@@ -97,7 +97,6 @@ export class EventComponent extends FormBase implements OnInit {
   }
 
   ngOnInit(): void {
-    this.isPacificTimeZone = true;
     // create a form for the basic details
     this.form = this.fb.group({
       sepCity: ['', [Validators.required, Validators.minLength(2)]],
@@ -136,9 +135,7 @@ export class EventComponent extends FormBase implements OnInit {
         }
       });
   }
-  checkTimeZone() {
-    this.isPacificTimeZone = !this.isPacificTimeZone;
-  }
+
   setFormValue(app: SepApplication) {
     // if there's an app
     if (app) {
@@ -286,7 +283,7 @@ export class EventComponent extends FormBase implements OnInit {
     );
 
     eventDate = Object.assign(new SepSchedule(null), eventDate);
-    const val = eventDate.toEventFormValue();
+    const val = eventDate.toEventFormValue(this.form.get('sepCity')?.value?.timeZoneOffset);
 
     // Set default to event start date
     if (!val.eventDate) {
@@ -394,7 +391,8 @@ export class EventComponent extends FormBase implements OnInit {
     const serviceToItem = TIME_SLOTS.find((time) => time.value === dateForm.get('serviceEndValue').value);
     const serviceToIndex = TIME_SLOTS.indexOf(serviceToItem);
 
-    const globalEventStart = new Date(this.sepApplication.eventStartDate);
+    // Compare by day: the start date is saved at noon, while a picked location date is at midnight
+    const globalEventStart = startOfDay(new Date(this.sepApplication.eventStartDate));
 
     const eventStart = new Date(dateForm.get('eventDate').value);
 
@@ -434,7 +432,7 @@ export class EventComponent extends FormBase implements OnInit {
       error += 'The event should end after the start time, not before. ';
     }
 
-    if (serviceFromIndex > serviceFromIndex) {
+    if (serviceFromIndex >= serviceToIndex) {
       error += 'The liquor service should end after the start time, not before. ';
     }
 
@@ -462,7 +460,7 @@ export class EventComponent extends FormBase implements OnInit {
     formData?.eventLocations.forEach((location) => {
       const dateValues = [];
       location?.eventDates.forEach((sched) => {
-        dateValues.push(new SepSchedule(sched));
+        dateValues.push(new SepSchedule(sched, formData.sepCity.timeZoneOffset));
       });
       location.eventDates = dateValues;
     });

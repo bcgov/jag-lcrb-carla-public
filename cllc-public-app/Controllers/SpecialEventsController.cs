@@ -236,8 +236,8 @@ namespace Gov.Lclb.Cllb.Public.Controllers
 
             var eligibilityInfo = "<h2 class='info'>Eligibility</h2>";
 
-            DateTime eventStartDate = DateUtility.FormatDatePacific(se.adoxio_EventStartDate).Value;
-            string eventStartDateParam = eventStartDate.ToString("MMMM dd, yyyy");
+            // The event start is a calendar date, not a schedule instant, so it is printed without a time zone conversion
+            string eventStartDateParam = se.adoxio_EventStartDate.Value.ToString("MMMM dd, yyyy");
 
             eligibilityInfo += "<table class='info'>";
             eligibilityInfo += $"<tr><th class='heading'>Event Start:</th><td class='field'>{eventStartDateParam}</td></tr>";
@@ -372,28 +372,30 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                 }
 
                 locationDetails += "<h3 class='info'>Event Date(s):</h3>";
+                locationDetails += $"<p>All times are listed in the local time of the event: {HttpUtility.HtmlEncode(city?.adoxio_TimeZoneLabel)} (UTC{HttpUtility.HtmlEncode(city?.adoxio_TimeZoneOffset?.ToString("0.#"))})</p>";
                 foreach (var sched in schedules)
                 {
                     var startDateParam = "";
                     if (sched.adoxio_EventStart.HasValue)
                     {
-                        DateTime startDate = DateUtility.FormatDatePacific(sched.adoxio_EventStart).Value;
+                        DateTime startDate = DateUtility.FormatUtcAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
+                        if (startDate.Hour < 8) startDate = startDate.AddDays(-1); // An event starting after midnight but before 8 AM should be considered as starting on the previous day
                         startDateParam = startDate.ToString("MMMM dd, yyyy");
                     }
 
                     var eventTimeParam = "";
                     if (sched.adoxio_EventStart.HasValue && sched.adoxio_EventEnd.HasValue)
                     {
-                        DateTime startTime = DateUtility.FormatDatePacific(sched.adoxio_EventStart).Value;
-                        DateTime endTime = DateUtility.FormatDatePacific(sched.adoxio_EventEnd).Value;
+                        DateTime startTime = DateUtility.FormatUtcAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime endTime = DateUtility.FormatUtcAtOffset(sched.adoxio_EventEnd.Value, city?.adoxio_TimeZoneOffset);
                         eventTimeParam = startTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US")) + " - " + endTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US"));
                     }
 
                     var serviceTimeParam = "";
                     if (sched.adoxio_ServiceStart.HasValue && sched.adoxio_ServiceEnd.HasValue)
                     {
-                        DateTime startTime = DateUtility.FormatDatePacific(sched.adoxio_ServiceStart).Value;
-                        DateTime endTime = DateUtility.FormatDatePacific(sched.adoxio_ServiceEnd).Value;
+                        DateTime startTime = DateUtility.FormatUtcAtOffset(sched.adoxio_ServiceStart.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime endTime = DateUtility.FormatUtcAtOffset(sched.adoxio_ServiceEnd.Value, city?.adoxio_TimeZoneOffset);
                         serviceTimeParam = startTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US")) + " - " + endTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US"));
                     }
 
@@ -544,7 +546,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             var issuedDateParam = "";
             if (se.adoxio_DateIssued.HasValue)
             {
-                DateTime issuedDate = DateUtility.FormatDatePacific(se.adoxio_DateIssued).Value;
+                DateTime issuedDate = DateUtility.FormatUtcAtOffset(se.adoxio_DateIssued.Value, city?.adoxio_TimeZoneOffset);
                 issuedDateParam = issuedDate.ToString("MMMM dd, yyyy");
             }
 
@@ -566,8 +568,8 @@ namespace Gov.Lclb.Cllb.Public.Controllers
 
             var eligibilityInfo = "<h2 class='info'>Eligibility</h2>";
 
-            DateTime eventStartDate = DateUtility.FormatDatePacific(se.adoxio_EventStartDate).Value;
-            string eventStartDateParam = eventStartDate.ToString("MMMM dd, yyyy");
+            // The event start is a calendar date, not a schedule instant, so it is printed without a time zone conversion
+            string eventStartDateParam = se.adoxio_EventStartDate.Value.ToString("MMMM dd, yyyy");
 
             eligibilityInfo += "<table class='info'>";
             eligibilityInfo += $"<tr><th class='heading'>Event Start:</th><td class='field'>{eventStartDateParam}</td></tr>";
@@ -698,29 +700,31 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                 locationDetails += "</table>";
 
                 locationDetails += "<h3 class='info'>Event Date(s):</h3>";
+                locationDetails += $"<p>All times are listed in the local time of the event: {HttpUtility.HtmlEncode(city?.adoxio_TimeZoneLabel)} (UTC{HttpUtility.HtmlEncode(city?.adoxio_TimeZoneOffset?.ToString("0.#"))})</p>";
 
                 foreach (var sched in schedules)
                 {
                     var startDateParam = "";
                     if (sched.adoxio_EventStart.HasValue)
                     {
-                        DateTime startDate = DateUtility.FormatDatePacific(sched.adoxio_EventStart).Value;
+                        DateTime startDate = DateUtility.FormatUtcAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
+                        if (startDate.Hour < 8) startDate = startDate.AddDays(-1); // An event starting after midnight but before 8 AM should be considered as starting on the previous day
                         startDateParam = startDate.ToString("MMMM dd, yyyy");
                     }
 
                     var eventTimeParam = "";
                     if (sched.adoxio_EventStart.HasValue && sched.adoxio_EventEnd.HasValue)
                     {
-                        DateTime startTime = DateUtility.FormatDatePacific(sched.adoxio_EventStart).Value;
-                        DateTime endTime = DateUtility.FormatDatePacific(sched.adoxio_EventEnd).Value;
+                        DateTime startTime = DateUtility.FormatUtcAtOffset(sched.adoxio_EventStart.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime endTime = DateUtility.FormatUtcAtOffset(sched.adoxio_EventEnd.Value, city?.adoxio_TimeZoneOffset);
                         eventTimeParam = startTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US")) + " - " + endTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US"));
                     }
 
                     var serviceTimeParam = "";
                     if (sched.adoxio_ServiceStart.HasValue && sched.adoxio_ServiceEnd.HasValue)
                     {
-                        DateTime startTime = DateUtility.FormatDatePacific(sched.adoxio_ServiceStart).Value;
-                        DateTime endTime = DateUtility.FormatDatePacific(sched.adoxio_ServiceEnd).Value;
+                        DateTime startTime = DateUtility.FormatUtcAtOffset(sched.adoxio_ServiceStart.Value, city?.adoxio_TimeZoneOffset);
+                        DateTime endTime = DateUtility.FormatUtcAtOffset(sched.adoxio_ServiceEnd.Value, city?.adoxio_TimeZoneOffset);
                         serviceTimeParam = startTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US")) + " - " + endTime.ToString("t", CultureInfo.CreateSpecificCulture("en-US"));
                     }
 
@@ -1730,6 +1734,10 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             if (!Guid.TryParse(cityId, out var cityGuid))
                 return BadRequest();
 
+            var newCity = await _dataverse.GetSepCityByIdAsync(cityId);
+            if (newCity == null)
+                return BadRequest();
+
             var dvPatch = new DvSpecialEvent
             {
                 Id = municipalEventGuid,
@@ -1743,6 +1751,41 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             {
                 _logger.LogError(e, "Unexpected Error updating special event");
                 return StatusCode(500);
+            }
+
+            var oldCity = await _dataverse.GetSepCityByIdAsync(specialEvent.adoxio_SpecialEventCityDistrictId?.Id.ToString());
+
+            if (oldCity?.adoxio_TimeZoneOffset.HasValue == true
+                && newCity.adoxio_TimeZoneOffset.HasValue
+                && oldCity.adoxio_TimeZoneOffset != newCity.adoxio_TimeZoneOffset)
+            {
+                var locations = await _dataverse.GetSpecialEventLocationsByEventIdAsync(id);
+                var schedules = new List<DvSchedule>();
+
+                foreach (var location in locations)
+                {
+                    schedules.AddRange(await _dataverse.GetSpecialEventSchedulesByLocationIdAsync(location.Id.ToString()));
+                }
+
+                var offsetMinutes = (double)((oldCity.adoxio_TimeZoneOffset - newCity.adoxio_TimeZoneOffset) * 60);
+
+                foreach (var schedule in schedules)
+                {
+                    schedule.adoxio_EventStart = schedule.adoxio_EventStart?.AddMinutes(offsetMinutes);
+                    schedule.adoxio_EventEnd = schedule.adoxio_EventEnd?.AddMinutes(offsetMinutes);
+                    schedule.adoxio_ServiceStart = schedule.adoxio_ServiceStart?.AddMinutes(offsetMinutes);
+                    schedule.adoxio_ServiceEnd = schedule.adoxio_ServiceEnd?.AddMinutes(offsetMinutes);
+
+                    try
+                    {
+                        await _dataverse.UpdateSpecialEventScheduleAsync(schedule);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Error updating special event schedule when changing municipality.");
+                        throw;
+                    }
+                }
             }
 
             return Ok();
