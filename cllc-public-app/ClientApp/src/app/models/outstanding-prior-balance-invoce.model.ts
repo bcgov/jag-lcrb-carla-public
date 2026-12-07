@@ -1,4 +1,4 @@
-import { Account } from "./account.model";
+import { Account } from './account.model';
 
 export class OutstandingPriorBalanceInvoice {
   applicationId: string;
@@ -15,8 +15,10 @@ export class OutstandingPriorBalanceInvoice {
     statecode: number;
     statuscode: number;
     description: string;
-    duedate: Date
   };
+  /**
+   * Format "yyyy-MM-dd", so the browser's timezone can't shift the date.
+   */
+  dueDate: string;
   overdue: boolean;
 }
-

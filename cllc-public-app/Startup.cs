@@ -1,11 +1,14 @@
-// change to a #define to enable MSSQL
+﻿// change to a #define to enable MSSQL
 #undef USE_MSSQL
 #undef USE_GEOCODER_CHECK
 
+extern alias DV;
+using IDataverseClient = DV::Gov.Lclb.Cllb.Interfaces.IDataverseClient;
+using DataverseClient = DV::Gov.Lclb.Cllb.Interfaces.DataverseClient;
 using Gov.Lclb.Cllb.Interfaces;
 using Gov.Lclb.Cllb.Public.Authentication;
 using Gov.Lclb.Cllb.Public.Authorization;
-using Gov.Lclb.Cllb.Public.Contexts;
+using Gov.Lclb.Cllb.Public.Middleware;
 using Gov.Lclb.Cllb.Public.Models;
 using Gov.Lclb.Cllb.Services.FileManager;
 using Grpc.Net.Client;
@@ -26,7 +29,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.IdentityModel.Clients.ActiveDirectory;
 using Microsoft.Net.Http.Headers;
 using Newtonsoft.Json;
 using NWebsec.AspNetCore.Mvc;
@@ -37,19 +39,19 @@ using Serilog;
 using Serilog.Exceptions;
 using System;
 using System.IO;
+using Microsoft.Extensions.FileProviders;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Mime;
-using StackExchange.Redis;
 using static Gov.Lclb.Cllb.Services.FileManager.FileManager;
 using Gov.Lclb.Cllb.Public.Repositories;
+using Gov.Lclb.Cllb.Public.Services;
 
 namespace Gov.Lclb.Cllb.Public
 {
     public class Startup
     {
-
         public Startup(IConfiguration configuration, IWebHostEnvironment env)
         {
             _configuration = configuration;
@@ -59,6 +61,8 @@ namespace Gov.Lclb.Cllb.Public
         readonly string MyAllowSpecificOrigins = "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://apis.google.com https://maxcdn.bootstrapcdn.com https://cdnjs.cloudflare.com https://code.jquery.com https://stackpath.bootstrapcdn.com https://fonts.googleapis.com";
 
         public IConfiguration _configuration { get; }
+
+        private const string ConsoleOutputTemplate = "[{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}";
 
         public IWebHostEnvironment _env { get; }
 
@@ -81,12 +85,20 @@ namespace Gov.Lclb.Cllb.Public
             // Add repository classes, from /Repositories/*
             services.AddScoped<TiedHouseConnectionsRepository>();
 
+            services.AddOptions<FileCompressionOptions>()
+                .Bind(_configuration.GetSection("FileCompression"))
+                .Validate(options => options.PdfMaxImageDpi > 0, "FileCompression:MaxImageDpi must be positive.")
+                .Validate(options => options.PdfJpegQuality >= 1 && options.PdfJpegQuality <= 100,
+                    "FileCompression:JpegQuality must be between 1 and 100.")
+                .Validate(options => Enum.IsDefined(options.PdfCompressionEffort), "FileCompression:Compression must be a defined effort.")
+                .ValidateOnStart();
+            services.AddScoped<IFileCompressionService, FileCompressionService>();
+
             // determine if we wire up Dynamics.
             if (!string.IsNullOrEmpty(_configuration["DYNAMICS_ODATA_URI"]))
             {
                 SetupServices(services);
             }
-
 
             // Add a memory cache
             services.AddMemoryCache();
@@ -155,10 +167,40 @@ namespace Gov.Lclb.Cllb.Public
 
             });
             services.RegisterPermissionHandler();
-            if (!string.IsNullOrEmpty(_configuration["KEY_RING_DIRECTORY"]))
+
+            // Build the Redis connection string once — reused for the Data Protection
+            // key ring and the distributed cache below.
+            string redisConfiguration = null;
+            if (!string.IsNullOrEmpty(_configuration["REDIS_SERVER"]))
+            {
+                redisConfiguration = _configuration["REDIS_SERVER"];
+                if (!string.IsNullOrEmpty(_configuration["REDIS_PASSWORD"]))
+                {
+                    redisConfiguration += $",password={_configuration["REDIS_PASSWORD"]}";
+                }
+                // For cloud installs (e.g. Azure) abortConnect should be false.
+                if (!string.IsNullOrEmpty(_configuration["REDIS_DISABLE_ABORT_CONNECT"]))
+                {
+                    redisConfiguration += ",abortConnect=false";
+                }
+            }
+
+            // Data Protection key ring MUST be shared across replicas so a session
+            // cookie encrypted by one pod can be decrypted by another. Prefer Redis
+            // (shared); fall back to the file system for single-pod / local runs.
+            if (redisConfiguration != null)
+            {
+                var dataProtectionRedis = StackExchange.Redis.ConnectionMultiplexer.Connect(redisConfiguration);
+                services.AddDataProtection()
+                    .PersistKeysToStackExchangeRedis(dataProtectionRedis, "DataProtection-Keys")
+                    .SetApplicationName("carla-public");
+            }
+            else if (!string.IsNullOrEmpty(_configuration["KEY_RING_DIRECTORY"]))
             {
                 // setup key ring to persist in storage.
-                services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(_configuration["KEY_RING_DIRECTORY"]));
+                services.AddDataProtection()
+                    .PersistKeysToFileSystem(new DirectoryInfo(_configuration["KEY_RING_DIRECTORY"]))
+                    .SetApplicationName("carla-public");
             }
 
             // In production, the Angular files will be served from this directory
@@ -177,23 +219,11 @@ namespace Gov.Lclb.Cllb.Public
             orgBook.ReadResponseAsString = true;
             services.AddTransient(_ => (IOrgBookClient)orgBook);
 
-
-            if (!string.IsNullOrEmpty(_configuration["REDIS_SERVER"]))
+            if (redisConfiguration != null)
             {
-                string config = _configuration["REDIS_SERVER"];
-                if (!string.IsNullOrEmpty(_configuration["REDIS_PASSWORD"]))
-                {
-                    string redisPassword = _configuration["REDIS_PASSWORD"];
-                    config += $",password={redisPassword}";
-                }
-                // Abort Connect is a setting that controls if Redis will try a connection if it thinks the service is not available.
-                // For cloud installations such as Azure it should be set to false.
-                if (!string.IsNullOrEmpty(_configuration["REDIS_DISABLE_ABORT_CONNECT"]))
-                {
-                    config += ",abortConnect=false";
-                }
+                string config = redisConfiguration;
 
-                services.AddDistributedRedisCache(o =>
+                services.AddStackExchangeRedisCache(o =>
                 {
                     o.Configuration = config;
                 });
@@ -271,8 +301,6 @@ namespace Gov.Lclb.Cllb.Public
         private void SetupServices(IServiceCollection services)
         {
 
-            AuthenticationResult authenticationResult = null;
-
             services.AddCors(options =>
             {
                 options.AddPolicy(MyAllowSpecificOrigins,
@@ -289,7 +317,8 @@ namespace Gov.Lclb.Cllb.Public
                 });
             });
 
-            services.AddHttpClient<IDynamicsClient, DynamicsClient>();
+            services.AddSingleton<IDataverseClient, DataverseClient>();
+            services.AddSingleton(sp => (DataverseClient)sp.GetRequiredService<IDataverseClient>());
 
             // add BCeID Web Services
 
@@ -311,6 +340,15 @@ namespace Gov.Lclb.Cllb.Public
             services.AddHttpClient<IGeocoderService, GeocoderService>()
                 .AddPolicyHandler(GetRetryPolicy());
 
+            // add the agentic platform chat proxy (see AgenticPlatformProxyMiddleware).
+            services.AddSingleton<IAgenticPlatformTokenService, AgenticPlatformTokenService>();
+            services.AddHttpClient("AgenticPlatform", client =>
+            {
+                // A streamed answer is long-lived by nature; the default 100 second timeout would
+                // cut a lengthy reply off partway through.
+                client.Timeout = System.Threading.Timeout.InfiniteTimeSpan;
+            });
+
             // add the file manager.
             string fileManagerURI = _configuration["FILE_MANAGER_URI"];
             if (!_env.IsProduction()) // needed for macOS TLS being turned off
@@ -321,19 +359,21 @@ namespace Gov.Lclb.Cllb.Public
             {
                 var httpClientHandler = new HttpClientHandler();
 
-                if (!_env.IsProduction()) // Ignore certificate errors in non-production modes.
-                                          // This allows you to use OpenShift self-signed certificates for testing.
-                {
-                    // Return `true` to allow certificates that are untrusted/invalid
-                    httpClientHandler.ServerCertificateCustomValidationCallback =
+                // file-manager-service always presents an OpenShift auto-generated,
+                // cluster-internal self-signed certificate (service-serving-signer),
+                // in every tier including Production, so this must not depend on
+                // ASPNETCORE_ENVIRONMENT (which is hardcoded to "Production" in all
+                // deployed tiers for an unrelated DI startup fix). The connection
+                // never leaves the cluster, so bypassing chain/name validation here
+                // is safe.
+                httpClientHandler.ServerCertificateCustomValidationCallback =
                     HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
-                }
 
                 var httpClient = new HttpClient(httpClientHandler);
                 // set default request version to HTTP 2.  Note that Dotnet Core does not currently respect this setting for all requests.
                 httpClient.DefaultRequestVersion = HttpVersion.Version20;
 
-                var initialChannel = GrpcChannel.ForAddress(fileManagerURI, new GrpcChannelOptions { HttpClient = httpClient, MaxSendMessageSize = null, MaxReceiveMessageSize = null});
+                var initialChannel = GrpcChannel.ForAddress(fileManagerURI, new GrpcChannelOptions { HttpClient = httpClient, MaxSendMessageSize = null, MaxReceiveMessageSize = null });
 
                 var initialClient = new FileManagerClient(initialChannel);
                 // call the token service to get a token.
@@ -362,50 +402,6 @@ namespace Gov.Lclb.Cllb.Public
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env, ILoggerFactory loggerFactory)
         {
             var log = loggerFactory.CreateLogger("Startup");
-
-            string connectionString = "unknown.";
-
-#if (USE_MSSQL)
-
-            if (!string.IsNullOrEmpty(Configuration["DB_PASSWORD"]))
-            {
-
-                try
-                {
-                    using (IServiceScope serviceScope = app.ApplicationServices.GetRequiredService<IServiceScopeFactory>().CreateScope())
-                    {
-                        log.LogDebug("Fetching the application's database context ...");
-                        AppDbContext context = serviceScope.ServiceProvider.GetService<AppDbContext>();
-                        IDynamicsClient dynamicsClient = serviceScope.ServiceProvider.GetService<IDynamicsClient>();
-
-                        connectionString = context.Database.GetDbConnection().ConnectionString;
-
-                        log.LogDebug("Migrating the database ...");
-                        context.Database.Migrate();
-                        log.LogDebug("The database migration complete.");
-
-                        // run the database seeders
-                        log.LogDebug("Adding/Updating seed data ...");
-
-                        Seeders.SeedFactory<AppDbContext> seederFactory = new Seeders.SeedFactory<AppDbContext>(Configuration, env, loggerFactory, dynamicsClient);
-                        seederFactory.Seed((AppDbContext)context);
-                        log.LogDebug("Seeding operations are complete.");
-                    }
-                }
-                catch (Exception e)
-                {
-                    StringBuilder msg = new StringBuilder();
-                    msg.AppendLine("The database migration failed!");
-                    msg.AppendLine("The database may not be available and the application will not function as expected.");
-                    msg.AppendLine("Please ensure a database is available and the connection string is correct.");
-                    msg.AppendLine("If you are running in a development environment, ensure your test database and server configuration match the project's default connection string.");
-                    msg.AppendLine("Which is: " + connectionString);
-                    log.LogCritical(new EventId(-1, "Database Migration Failed"), e, msg.ToString());
-                }
-
-            }
-#endif
-
 
             string pathBase = _configuration["BASE_PATH"];
 
@@ -473,8 +469,6 @@ namespace Gov.Lclb.Cllb.Public
                 Predicate = _ => false
             });
 
-
-
             app.UseXContentTypeOptions();
             app.UseXfo(xfo => xfo.Deny());
 
@@ -491,12 +485,47 @@ namespace Gov.Lclb.Cllb.Public
 
             app.UseStaticFiles(staticFileOptions);
 
-            app.UseSpaStaticFiles(staticFileOptions);
+            // The embedded chat UI, for local development only. Mapped explicitly against an
+            // absolute path rather than relying on the default wwwroot provider, which is not
+            // reliably resolved when the app is launched straight from bin/. In deployed
+            // environments nginx proxies /chat/ to the chat UI container and this directory does
+            // not exist, so the whole block is skipped.
+            var embeddedChatRoot = Path.Combine(env.ContentRootPath, "wwwroot", "chat");
+            if (Directory.Exists(embeddedChatRoot))
+            {
+                app.UseStaticFiles(new StaticFileOptions
+                {
+                    FileProvider = new PhysicalFileProvider(embeddedChatRoot),
+                    RequestPath = "/chat",
+                    OnPrepareResponse = ctx =>
+                    {
+                        // The portal frames this document from its own origin. app.UseXfo above
+                        // sets X-Frame-Options: DENY for everything, and DENY blocks same-origin
+                        // framing too -- which the browser reports as "refused to connect".
+                        ctx.Context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+                        ctx.Context.Response.Headers[HeaderNames.CacheControl] = "no-cache, no-store, must-revalidate, private";
+                    }
+                });
+            }
+
+            // In Development, the Angular dev server supplies the frontend assets; a leftover ClientApp/dist build would otherwise shadow them.
+            if (!env.IsDevelopment())
+            {
+                app.UseSpaStaticFiles(staticFileOptions);
+            }
+
             app.UseXXssProtection(options => options.EnabledWithBlockMode());
             app.UseNoCacheHttpHeaders();
             // IMPORTANT: This session call MUST go before UseMvc()
             app.UseSession();
             app.UseAuthentication();
+            // Relays the embedded chat UI to the agentic platform, attaching a token minted
+            // from this session. Registered after UseSession/UseAuthentication because it reads
+            // the signed-in user, and before UseMvc because UseMvc is terminal. Deliberately not
+            // an MVC controller: the global NWebsec filters set headers after the action runs,
+            // which throws against a response that has already begun streaming.
+            app.UseAgenticPlatformProxy();
+
             app.UseMvc(routes =>
             {
                 routes.MapRoute(
@@ -504,15 +533,11 @@ namespace Gov.Lclb.Cllb.Public
                     template: "{controller}/{action=Index}/{id?}");
             });
 
-
-
-
             // enable Splunk logger using Serilog
             if (!string.IsNullOrEmpty(_configuration["SPLUNK_COLLECTOR_URL"]) &&
                 !string.IsNullOrEmpty(_configuration["SPLUNK_TOKEN"])
                 )
             {
-
                 Serilog.Sinks.Splunk.CustomFields fields = new Serilog.Sinks.Splunk.CustomFields();
                 if (!string.IsNullOrEmpty(_configuration["SPLUNK_CHANNEL"]))
                 {
@@ -521,13 +546,10 @@ namespace Gov.Lclb.Cllb.Public
                 var splunkUri = new Uri(_configuration["SPLUNK_COLLECTOR_URL"]);
                 var upperSplunkHost = splunkUri.Host?.ToUpperInvariant() ?? string.Empty;
 
-                // Fix for bad SSL issues
-
-
                 Log.Logger = new LoggerConfiguration()
                     .Enrich.FromLogContext()
                     .Enrich.WithExceptionDetails()
-                    .WriteTo.Console()
+                    .WriteTo.Console(outputTemplate: ConsoleOutputTemplate)
                     .WriteTo.EventCollector(splunkHost: _configuration["SPLUNK_COLLECTOR_URL"],
                        sourceType: "portal", eventCollectorToken: _configuration["SPLUNK_TOKEN"],
                        restrictedToMinimumLevel: Serilog.Events.LogEventLevel.Information,
@@ -551,7 +573,7 @@ namespace Gov.Lclb.Cllb.Public
                     .MinimumLevel.Debug()
                     .Enrich.FromLogContext()
                     .Enrich.WithExceptionDetails()
-                    .WriteTo.Console()
+                    .WriteTo.Console(outputTemplate: ConsoleOutputTemplate)
                     .CreateLogger();
             }
 
@@ -576,8 +598,6 @@ namespace Gov.Lclb.Cllb.Public
             {
                 Log.Logger.Information("Not enabling single page application hosting from Dotnet - using externally hosted static content.");
             }
-
         }
-
     }
 }

@@ -7,22 +7,38 @@ namespace Gov.Lclb.Cllb.Public.Utils
 {
     public class DateUtility
     {
-        public static DateTime? FormatDatePacific(DateTimeOffset? inputDate)
+        public static DateTime FormatUtcAtOffset(DateTime inputDate, decimal? offsetHours)
         {
-            TimeZoneInfo hwZone;
+            var utc = new DateTimeOffset(DateTime.SpecifyKind(inputDate, DateTimeKind.Utc));
+
+            if (!offsetHours.HasValue || offsetHours < -14 || offsetHours > 14 ||
+                decimal.Truncate(offsetHours.Value * 60) != offsetHours.Value * 60)
+            {
+                // Default to Pacific Time
+                return TimeZoneInfo.ConvertTime(utc, GetPacificTimeZone()).DateTime;
+            }
+
+            return utc.ToOffset(TimeSpan.FromMinutes((double)(offsetHours.Value * 60))).DateTime;
+        }
+
+        private static TimeZoneInfo GetPacificTimeZone()
+        {
             try
             {
-                hwZone = TimeZoneInfo.FindSystemTimeZoneById("America/Vancouver");
+                return TimeZoneInfo.FindSystemTimeZoneById("British Columbia Standard Time");
             }
             catch (TimeZoneNotFoundException)
             {
-                hwZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+                return TimeZoneInfo.FindSystemTimeZoneById("America/Vancouver");
             }
+        }
 
-            DateTime? result = inputDate.HasValue
-                ? TimeZoneInfo.ConvertTimeFromUtc(inputDate.Value.DateTime, hwZone)
-                : (DateTime?)null;
-            return result;
+        /// <summary>
+        /// Today's date in Pacific Time, regardless of the server's timezone.
+        /// </summary>
+        public static DateTime GetPacificToday()
+        {
+            return FormatUtcAtOffset(DateTime.UtcNow, null).Date;
         }
     }
 }

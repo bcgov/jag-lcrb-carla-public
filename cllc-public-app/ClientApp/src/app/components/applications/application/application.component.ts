@@ -34,13 +34,15 @@ import { PoliceJurisdictionDataService } from '@services/police-jurisdiction-dat
 import { TiedHouseConnectionsDataService } from '@services/tied-house-connections-data.service';
 import { FileUploaderComponent } from '@shared/components/file-uploader/file-uploader.component';
 import { ApplicationHTMLContent, CanadaPostalRegex, FormBase } from '@shared/form-base';
-import { forkJoin, Observable, of, Subject, Subscription } from 'rxjs';
+import { defer, forkJoin, Observable, of, Subject, Subscription } from 'rxjs';
 import {
   catchError,
   debounceTime,
   delay,
   distinctUntilChanged,
   filter,
+  finalize,
+  map,
   mergeMap,
   switchMap,
   takeWhile,
@@ -214,6 +216,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
   INRequestInProgress: boolean;
   policeJurisdictionReqInProgress: boolean;
   saveForLaterInProgress: boolean;
+  savesInProgress = 0;
   submitApplicationInProgress: boolean;
   proceedToSecurityScreeningInProgress: boolean;
   dataLoaded: boolean;
@@ -233,20 +236,21 @@ export class ApplicationComponent extends FormBase implements OnInit {
   saveOnDeactivate: boolean = true;
 
   get isOpenedByLGForApproval(): boolean {
-    let openedByLG = false;
+    let openedByLGIN = false;
     if (
       this.account &&
       this.application &&
       this.application.applicant &&
-      this.account.businessType === 'LocalGovernment' &&
+      (this.account.businessType === 'LocalGovernment' || this.account.businessType === 'IndigenousNation') &&
       this.application.applicant.id !== this.account.id && // Application was not made by the LG/IN
       this.account.localGovernmentId &&
       this.application.indigenousNationId && // make sure these values are not null
       this.account.localGovernmentId === this.application.indigenousNationId
     ) {
-      openedByLG = true;
+      openedByLGIN = true;
     }
-    return openedByLG;
+
+    return openedByLGIN;
   }
 
   get licenceCapacity(): number {
@@ -294,7 +298,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
         establishmentAddressPostalCode: [''],
         establishmentParcelId: ['']
       }),
-      establishmentName: ['', [Validators.required, this.establishmentWatchWordsService.forbiddenNameValidator()]],
+      establishmentName: ['', Validators.required],
       establishmentParcelId: [
         '',
         [
@@ -582,7 +586,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
       .pipe(takeWhile(() => this.componentActive))
       .subscribe((account) => {
         this.account = account;
-        this.busy = this.applicationDataService
+        this.applicationDataService
           .getApplicationById(this.applicationId)
           .pipe(takeWhile(() => this.componentActive))
           .subscribe(
@@ -600,6 +604,13 @@ export class ApplicationComponent extends FormBase implements OnInit {
               }
 
               this.application = data;
+              const establishmentNameControl = this.form.get('establishmentName');
+              establishmentNameControl.setValidators(
+                data.applicationType.category === 'Cannabis'
+                  ? [Validators.required, this.establishmentWatchWordsService.forbiddenNameValidator()]
+                  : [Validators.required]
+              );
+              establishmentNameControl.updateValueAndValidity();
               this.isShowLGINApproval =
                 this?.application?.applicationType?.isShowLGINApproval ||
                 (this?.application?.applicationStatus === 'Pending for LG/FN/Police Feedback' &&
@@ -797,8 +808,8 @@ export class ApplicationComponent extends FormBase implements OnInit {
    */
   private prune<
     T extends {
-      sections?: Array<{ id: string; name?: string;[k: string]: any }>;
-      tabs?: Array<{ sections: Array<{ id: string; name?: string;[k: string]: any }> }>;
+      sections?: Array<{ id: string; name?: string; [k: string]: any }>;
+      tabs?: Array<{ sections: Array<{ id: string; name?: string; [k: string]: any }> }>;
     }
   >(formRef: T, type: string): T {
     const SPLITTER = '____';
@@ -1250,6 +1261,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
     if (this.application && this.application.lGDecisionSubmissionDate && this.application.lGApprovalDecision) {
       hasMadeDecision = true;
     }
+
     return hasMadeDecision;
   }
 
@@ -1382,15 +1394,9 @@ export class ApplicationComponent extends FormBase implements OnInit {
         : 'Will have valid interest = No';
     }
 
-    // flatten the service areas if need be
-    const serviceAreas =
-      'areas' in this.form.get('serviceAreas').value
-        ? this.form.get('serviceAreas').value['areas']
-        : this.form.get('serviceAreas').value;
-    const outsideAreas =
-      'areas' in this.form.get('outsideAreas').value
-        ? this.form.get('outsideAreas').value['areas']
-        : this.form.get('outsideAreas').value;
+    // fall back to [] for the unset default ('')
+    const serviceAreas = Array.isArray(this.form.get('serviceAreas').value) ? this.form.get('serviceAreas').value : [];
+    const outsideAreas = Array.isArray(this.form.get('outsideAreas').value) ? this.form.get('outsideAreas').value : [];
     const capacityArea = [this.form.get('capacityArea').value];
     if (capacityArea) {
       if (this.application.applicationType.name == ApplicationTypeNames.TemporaryExtensionOfLicensedAreaLP) {
@@ -1429,37 +1435,36 @@ export class ApplicationComponent extends FormBase implements OnInit {
       const res: [boolean, Application] = [true, null];
       return of(res).pipe(delay(10));
     }
-    return forkJoin(
-      this.applicationDataService.updateApplication({
-        ...this.application,
-        ...this.normalizeFormData(),
-        ...appData
-      }),
-      this.prepareTiedHouseSaveRequest(this.tiedHouseFormData)
-    )
-      .pipe(takeWhile(() => this.componentActive))
-      .pipe(
-        catchError(() => {
-          this.snackBar.open('Error saving Application', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
-          const res: [boolean, Application] = [false, null];
-          return of(res);
-        })
+    return defer(() => {
+      this.savesInProgress++;
+      return forkJoin(
+        this.applicationDataService.updateApplication({
+          ...this.application,
+          ...this.normalizeFormData(),
+          ...appData
+        }),
+        this.prepareTiedHouseSaveRequest(this.tiedHouseFormData)
       )
-      .pipe(
-        mergeMap((data) => {
-          this.savedFormData = saveData;
-          let application = data[0];
-          this.updateApplicationInStore();
-          if (showProgress === true) {
-            this.snackBar.open('Application has been saved', 'Success', {
-              duration: 2500,
-              panelClass: ['green-snackbar']
-            });
-          }
-          const res: [boolean, Application] = [true, <Application>application];
-          return of(res);
-        })
-      );
+        .pipe(takeWhile(() => this.componentActive))
+        .pipe(
+          mergeMap(() => this.updateApplicationInStore()),
+          map((application) => {
+            this.savedFormData = saveData;
+            if (showProgress === true) {
+              this.snackBar.open('Application has been saved', 'Success', {
+                duration: 2500,
+                panelClass: ['green-snackbar']
+              });
+            }
+            return [true, application] as [boolean, Application];
+          }),
+          catchError(() => {
+            this.snackBar.open('Error saving Application', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
+            const res: [boolean, Application] = [false, null];
+            return of(res);
+          })
+        );
+    }).pipe(finalize(() => this.savesInProgress--));
   }
 
   saveForLater() {
@@ -1495,13 +1500,16 @@ export class ApplicationComponent extends FormBase implements OnInit {
     }
   }
 
-  updateApplicationInStore() {
-    this.applicationDataService
+  updateApplicationInStore(): Observable<Application> {
+    return this.applicationDataService
       .getApplicationById(this.applicationId)
-      .pipe(takeWhile(() => this.componentActive))
-      .subscribe((data: Application) => {
-        this.store.dispatch(new currentApplicationActions.SetCurrentApplicationAction(data));
-      });
+      .pipe(
+        takeWhile(() => this.componentActive),
+        tap((data: Application) => {
+          this.application = data;
+          this.store.dispatch(new currentApplicationActions.SetCurrentApplicationAction(data));
+        })
+      );
   }
 
   //LCSD-6495 NOTE: this logic is no necessary. If an application.applicationType is free, then the endorsement is free.
@@ -1524,8 +1532,8 @@ export class ApplicationComponent extends FormBase implements OnInit {
       //LCSD-6495 if an application is not free, then it should not be a free endorsement.
       this.busy = this.save(
         this.application.applicationType != undefined &&
-        !this.application.applicationType.isFree &&
-        !this.isFreeEndorsement(),
+          !this.application.applicationType.isFree &&
+          !this.isFreeEndorsement(),
         <Application>{ invoiceTrigger: 1 }
       ) // trigger invoice generation when saving
         .pipe(takeWhile(() => this.componentActive))
@@ -1560,7 +1568,11 @@ export class ApplicationComponent extends FormBase implements OnInit {
               // mark application as complete so dynamics handles the status change correctly
               this.save(this.application.applicationType.isFree || this.isFreeEndorsement(), <Application>{
                 isApplicationComplete: 'Yes'
-              }).subscribe((res) => {
+              }).subscribe(([saveSucceeded]) => {
+                if (!saveSucceeded) {
+                  this.submitApplicationInProgress = false;
+                  return;
+                }
                 this.saveComplete.emit(true);
                 // saving for later will redirect to the dashboard on its own
                 // if this was a free app, we will need to redirect to the dashboard
@@ -1570,7 +1582,23 @@ export class ApplicationComponent extends FormBase implements OnInit {
                     panelClass: ['green-snackbar']
                   });
                   this.saveOnDeactivate = false; // prevent needless double save on deactivate
-                  this.router.navigateByUrl('/dashboard');
+                  const navigationFailed = () => {
+                    this.submitApplicationInProgress = false;
+                    this.snackBar.open('Error returning to the dashboard', 'Fail', {
+                      duration: 3500,
+                      panelClass: ['red-snackbar']
+                    });
+                  };
+                  this.router.navigateByUrl('/dashboard').then(
+                    (navigated) => {
+                      if (!navigated) {
+                        navigationFailed();
+                      }
+                    },
+                    navigationFailed
+                  );
+                } else {
+                  this.submitApplicationInProgress = false;
                 }
               });
             }
@@ -1624,25 +1652,26 @@ export class ApplicationComponent extends FormBase implements OnInit {
         this.prepareTiedHouseSaveRequest(this.tiedHouseFormData)
       )
         .pipe(
+          mergeMap(() => this.updateApplicationInStore()),
+          map(() => {
+            this.savedFormData = saveData;
+            this.snackBar.open('Application has been saved', 'Success', {
+              duration: 2500,
+              panelClass: ['green-snackbar']
+            });
+            return true;
+          }),
           catchError(() => {
             this.snackBar.open('Error saving Application', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
             this.disableSubmitForLGINApproval = false;
             return of(false);
           })
         )
-        .pipe(
-          mergeMap(() => {
-            this.savedFormData = saveData;
-            this.updateApplicationInStore();
-            this.snackBar.open('Application has been saved', 'Success', {
-              duration: 2500,
-              panelClass: ['green-snackbar']
-            });
-            return of(true);
-          })
-        )
         .pipe(takeWhile(() => this.componentActive))
-        .subscribe(() => {
+        .subscribe((success) => {
+          if (!success) {
+            return;
+          }
           this.saveComplete.emit(true);
           this.snackBar.open('Application Submitted to Local Government For Approval', 'Success', {
             duration: 2500,
@@ -1671,25 +1700,26 @@ export class ApplicationComponent extends FormBase implements OnInit {
       this.prepareTiedHouseSaveRequest(this.tiedHouseFormData)
     )
       .pipe(
+        mergeMap(() => this.updateApplicationInStore()),
+        map(() => {
+          this.savedFormData = saveData;
+          this.snackBar.open('Application has been saved', 'Success', {
+            duration: 2500,
+            panelClass: ['green-snackbar']
+          });
+          return true;
+        }),
         catchError(() => {
           this.snackBar.open('Error saving Application', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
           this.disableIncomplete = false;
           return of(false);
         })
       )
-      .pipe(
-        mergeMap(() => {
-          this.savedFormData = saveData;
-          this.updateApplicationInStore();
-          this.snackBar.open('Application has been saved', 'Success', {
-            duration: 2500,
-            panelClass: ['green-snackbar']
-          });
-          return of(true);
-        })
-      )
       .pipe(takeWhile(() => this.componentActive))
-      .subscribe(() => {
+      .subscribe((success) => {
+        if (!success) {
+          return;
+        }
         this.saveComplete.emit(true);
         this.snackBar.open('Application Submitted to the Branch for Review', 'Success', {
           duration: 2500,
@@ -1816,21 +1846,22 @@ export class ApplicationComponent extends FormBase implements OnInit {
       }
     }
 
-    const serviceArea =
-      'areas' in this.form.get('serviceAreas').value
-        ? this.form.get('serviceAreas').value['areas']
-        : this.form.get('serviceAreas').value;
+    const serviceArea = Array.isArray(this.form.get('serviceAreas').value) ? this.form.get('serviceAreas').value : [];
 
+    // occupant load is never persisted, so once the form is locked (LG review complete,
+    // returning to submit and pay) this check can no longer be satisfied or corrected by the applicant.
     //if (this.showServiceArea() && serviceArea.length === 0 && (this.isLP() || ApplicationTypeNames.SpecialEventAreaEndorsement || ApplicationTypeNames.LoungeAreaEndorsment) )	{
-    if (this.showServiceArea() && serviceArea.length === 0) {
-      valid = false;
-      this.validationMessages.push('At least one service area is required.');
-    } else {
-      if (!this.isOccupantLoadCorrect()) {
+    if (!this.form.disabled) {
+      if (this.showServiceArea() && serviceArea.length === 0) {
         valid = false;
-        this.validationMessages.push(
-          'The sum of occupant loads across all service areas does not match the total occupant load entered in the total occupant load field.'
-        );
+        this.validationMessages.push('At least one service area is required.');
+      } else {
+        if (!this.isOccupantLoadCorrect()) {
+          valid = false;
+          this.validationMessages.push(
+            'The sum of occupant loads across all service areas does not match the total occupant load entered in the total occupant load field.'
+          );
+        }
       }
     }
 
@@ -2599,10 +2630,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
       return true;
     }
 
-    const serviceArea =
-      'areas' in this.form.get('serviceAreas').value
-        ? this.form.get('serviceAreas').value['areas']
-        : this.form.get('serviceAreas').value;
+    const serviceArea = Array.isArray(this.form.get('serviceAreas').value) ? this.form.get('serviceAreas').value : [];
     let totalCapacity = serviceArea.reduce((sum, item) => Number(sum + +item.capacity), 0);
     let totalOccupantLoad = this.form.get('totalOccupantLoad').value | 0;
     const isExceeded: boolean = totalCapacity > totalOccupantLoad;

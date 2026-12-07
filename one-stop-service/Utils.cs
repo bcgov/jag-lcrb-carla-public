@@ -25,9 +25,25 @@ namespace Gov.Jag.Lcrb.OneStopService
             return result;
         }
 
-        public static string GetTimeStamp()
+        // LCSD-8784 OpenShift appears to be running in UTC time. So use UtcNow to avoid ambiguity.
+        public static string GetUtcTimeStamp()
         {
-            return DateTime.Now.ToString("yyyy-MM-dd-hh.mm.ss.000000");
+            return DateTime.UtcNow.ToString("yyyy-MM-dd-HH.mm.ss.000000");
+        }
+
+        public static DateTime GetPacificNow()
+        {
+            TimeZoneInfo pacificZone;
+            try
+            {
+                pacificZone = TimeZoneInfo.FindSystemTimeZoneById("America/Vancouver");
+            }
+            catch (TimeZoneNotFoundException)
+            {
+                pacificZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+            }
+
+            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, pacificZone);
         }
     }
 }

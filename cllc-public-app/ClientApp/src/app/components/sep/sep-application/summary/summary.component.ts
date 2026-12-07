@@ -132,8 +132,8 @@ export class SummaryComponent implements OnInit {
       });
 
     this.route.queryParams.subscribe((params) => {
-      this.transactionId = params["trnId"];
-      this.appId = params["SessionKey"];
+      this.transactionId = params['trnId'];
+      this.appId = params['SessionKey'];
     });
 
     this.route.params.subscribe((params: Params) => {
@@ -249,7 +249,7 @@ export class SummaryComponent implements OnInit {
           const formatterdDates = [];
           loc.eventDates.forEach((ed) => {
             ed = Object.assign(new SepSchedule(null), ed);
-            formatterdDates.push({ ed, ...ed.toEventFormValue() });
+            formatterdDates.push({ ed, ...ed.toEventFormValue(this.application.sepCity?.timeZoneOffset) });
           });
           loc.eventDates = formatterdDates;
         }
