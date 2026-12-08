@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -46,7 +47,8 @@ namespace Gov.Lclb.Cllb.Public.Test
         [InlineData("Ann", "Anna Marie", "a Marie")]
         [InlineData(null, "Marie", "Marie")]
         [InlineData("Ann", "ann", "ann")]
-        [InlineData("Ann", "Ann", null)]
+        [InlineData("Ann", "Ann", "")]
+        [InlineData("Ann", " ", null)]
         public void LoginPatchUsesLegacyMiddleNameMapping(string firstName, string givenNames, string expectedMiddleName)
         {
             var headers = new HeaderDictionary { ["smgov_givennames"] = givenNames };
@@ -201,6 +203,44 @@ namespace Gov.Lclb.Cllb.Public.Test
 
             Assert.True(result.Succeeded);
             session.Verify(s => s.Remove("UserSettings"), Times.Never);
+        }
+
+        [Fact]
+        public async Task ReturningServiceCardLoginClearsAMiddleNameNoLongerInTheToken()
+        {
+            var contactId = Guid.NewGuid();
+            var saved = new Contact { Id = contactId, FirstName = "EVAC", MiddleName = "JUSTA", LastName = "THREE" };
+            var dataverse = new Mock<IDataverseClient>();
+            dataverse.Setup(d => d.GetContactByExternalIdAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(saved);
+            dataverse.Setup(d => d.GetContactByIdAsync(contactId.ToString(), It.IsAny<CancellationToken>())).ReturnsAsync(saved);
+            dataverse.Setup(d => d.GetWorkersByContactIdAsync(contactId.ToString(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<adoxio_worker>());
+            Contact patch = null;
+            dataverse.Setup(d => d.UpdateContactAsync(It.IsAny<Contact>(), It.IsAny<CancellationToken>()))
+                .Callback<Contact, CancellationToken>((c, _) => patch = c).Returns(Task.CompletedTask);
+            var session = CreateSession(new UserSettings(), out _);
+            using var services = new ServiceCollection()
+                .AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection().Build())
+                .AddSingleton(dataverse.Object)
+                .AddSingleton(Mock.Of<IWebHostEnvironment>(e => e.EnvironmentName == Environments.Production))
+                .BuildServiceProvider();
+            var context = new DefaultHttpContext { Session = session.Object, RequestServices = services };
+            context.Request.Headers["sm_user"] = ".";
+            context.Request.Headers["smgov_userguid"] = "urn:did:ABC|urn:ca:bc:gov:justice:test";
+            context.Request.Headers["smgov_usertype"] = "VerifiedIndividual";
+            context.Request.Headers["smgov_userdisplayname"] = "EVAC THREE";
+            context.Request.Headers["smgov_givenname"] = "EVAC";
+            context.Request.Headers["smgov_givennames"] = "EVAC";
+            context.Request.Headers["smgov_surname"] = "THREE";
+
+            var schemeName = SiteMinderAuthOptions.AuthenticationSchemeName;
+            var options = Mock.Of<IOptionsMonitor<SiteMinderAuthOptions>>(o => o.Get(schemeName) == new SiteMinderAuthOptions());
+            var handler = new SiteminderAuthenticationHandler(options, NullLoggerFactory.Instance, UrlEncoder.Default, Mock.Of<ISystemClock>());
+            await handler.InitializeAsync(new AuthenticationScheme(schemeName, null, typeof(SiteminderAuthenticationHandler)), context);
+            var result = await handler.AuthenticateAsync();
+
+            Assert.True(result.Succeeded);
+            Assert.Equal("", patch.MiddleName);
         }
 
         [Fact]

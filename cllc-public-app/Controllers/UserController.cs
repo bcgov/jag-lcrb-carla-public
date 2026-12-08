@@ -73,9 +73,14 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     ? $"{contact.FirstName} {contact.LastName}".Trim()
                     : contact.FullName;
             }
-            else
+            else if (!userSettings.IsNewUserRegistration)
             {
+                // The cached user's contact no longer exists. Persist the transition so the registration
+                // calls (which reload the session) accept it, and drop the stale authenticated user.
                 userSettings.IsNewUserRegistration = true;
+                userSettings.AuthenticatedUser = null;
+                userSettings.ContactId = null;
+                UserSettings.SaveUserSettings(userSettings, _httpContextAccessor.HttpContext);
             }
 
             if (userSettings.IsNewUserRegistration)
@@ -86,8 +91,14 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                 if (contact == null)
                 {
                     var headers = _httpContextAccessor.HttpContext.Request.Headers;
-                    var tokenContact = new ViewModels.Contact();
-                    tokenContact.CopyHeaderValues(headers, useDisplayName: false);
+
+                    // The token attributes are only sent with the login request, so prefer the copy saved in the session.
+                    var tokenContact = userSettings.NewContact;
+                    if (tokenContact == null)
+                    {
+                        tokenContact = new ViewModels.Contact();
+                        tokenContact.CopyHeaderValues(headers, useDisplayName: false);
+                    }
                     user.email = tokenContact.emailaddress1;
                     user.lastname = tokenContact.lastname;
                     user.firstname = tokenContact.firstname;

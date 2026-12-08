@@ -183,7 +183,8 @@ namespace Gov.Lclb.Cllb.Public.Models
             to.address1_country = smgov_country;
 
             if (!string.IsNullOrEmpty(smgov_givenname)) to.firstname = smgov_givenname;
-            if (!string.IsNullOrEmpty(smgov_givennames))
+            // Null means the given names claim was not sent; empty means it was sent without a middle name.
+            if (!string.IsNullOrWhiteSpace(smgov_givennames))
                 to.middlename = string.IsNullOrEmpty(smgov_givenname)
                     ? smgov_givennames.Trim() : smgov_givennames.Replace(smgov_givenname, "").Trim();
             to.telephone1 = headers["smgov_userphone"];
@@ -237,7 +238,8 @@ namespace Gov.Lclb.Cllb.Public.Models
         public static void CopyLoginFields(this DataverseContact to, Contact fields)
         {
             if (!string.IsNullOrWhiteSpace(fields.firstname)) to.FirstName = fields.firstname;
-            if (!string.IsNullOrWhiteSpace(fields.middlename)) to.MiddleName = fields.middlename;
+            // An empty middle name is copied so that a middle name no longer in the token is cleared.
+            if (fields.middlename != null) to.MiddleName = fields.middlename;
             if (!string.IsNullOrWhiteSpace(fields.lastname)) to.LastName = fields.lastname;
             if (!string.IsNullOrWhiteSpace(fields.emailaddress1)) to.EMailAddress1 = fields.emailaddress1;
             if (!string.IsNullOrWhiteSpace(fields.telephone1)) to.Telephone1 = fields.telephone1;

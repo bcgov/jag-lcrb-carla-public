@@ -533,7 +533,16 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     }
                 }
                 userContact.StatusCode = DV::Gov.Lclb.Cllb.Interfaces.contact_statuscode.Active;
-                userContact.CopyLoginFields(_httpContextAccessor.HttpContext.Request.Headers);
+
+                // The login claims are only sent with the login request, so prefer the copy saved in the session.
+                if (userSettings.NewContact != null)
+                {
+                    userContact.CopyLoginFields(userSettings.NewContact);
+                }
+                else
+                {
+                    userContact.CopyLoginFields(_httpContextAccessor.HttpContext.Request.Headers);
+                }
 
                 // Neither BCeID nor the token supplied a name: fall back to the display name rather than create a nameless contact.
                 var displayFirstName = userSettings.UserDisplayName.GetFirstName().Trim();
