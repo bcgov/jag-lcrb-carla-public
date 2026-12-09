@@ -1477,6 +1477,8 @@ export class ApplicationComponent extends FormBase implements OnInit {
       serviceAreas,
       outsideAreas,
       capacityArea,
+      indigenousNation: this.form.get('indigenousNation').value?.id ? this.form.get('indigenousNation').value : null,
+      policeJurisdiction: this.form.get('policeJurisdiction').value?.id ? this.form.get('policeJurisdiction').value : null,
       indigenousNationId: this.form.get('indigenousNation').value?.id || null,
       policeJurisdictionId: this.form.get('policeJurisdiction').value?.id || null
     };
