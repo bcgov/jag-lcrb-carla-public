@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- C# Dev Kit's project-data task requires .NET 10; do not run it during older SDK builds. -->
+    <EnableProjectDataOnBuild Condition="'$(EnableProjectDataOnBuild)' == 'true' and $([MSBuild]::VersionLessThan('$(MSBuildVersion)', '18.0'))">false</EnableProjectDataOnBuild>
+  </PropertyGroup>
+</Project>
