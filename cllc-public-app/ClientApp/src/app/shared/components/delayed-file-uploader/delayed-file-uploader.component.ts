@@ -6,7 +6,6 @@ import { takeUntil } from 'rxjs/operators';
 import * as FileUploadsActions from '../../../app-state/actions/file-uploads.action';
 import { AppState } from '../../../app-state/models/app-state';
 import { FileItem } from '../../../models/file-item.model';
-import { MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_ERROR } from '../../file-upload.constants';
 
 export interface DropdownOption {
   id: string;
@@ -51,6 +50,9 @@ export class DelayedFileUploaderComponent implements OnInit, OnDestroy {
   @Output()
   numberOfUploadedFiles = new EventEmitter<number>();
 
+  fileSizeLimit = 1048576 * 25; // 25 MB
+  fileSizeLimitReadable = '25 MB';
+
   validationErrors: string[] = [];
 
   files: FileItem[] = [];
@@ -74,7 +76,6 @@ export class DelayedFileUploaderComponent implements OnInit, OnDestroy {
   }
 
   dropped(event: NgxFileDropEntry[]) {
-    this.validationErrors = [];
     const droppedFiles = event;
     let newDroppedFileCount = 0;
     for (const droppedFile of droppedFiles) {
@@ -126,18 +127,15 @@ export class DelayedFileUploaderComponent implements OnInit, OnDestroy {
 
     const uploadedFiles = event.target.files;
     for (const file of uploadedFiles) {
-      this.addFile(file);
+      if (this.validateFile(file)) {
+        this.addFile(file);
+      }
     }
 
     input.value = '';
   }
 
   validateFile(file: File): boolean {
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      this.validationErrors.push(MAX_FILE_SIZE_ERROR);
-      return false;
-    }
-
     const validExt = this.extensions.filter((ex) => file.name.toLowerCase().endsWith(`.${ex}`)).length > 0;
     if (!validExt) {
       this.validationErrors.push(`File type not supported. <em>[${file.name}]</em>`);
@@ -146,6 +144,14 @@ export class DelayedFileUploaderComponent implements OnInit, OnDestroy {
 
     if (file && file.name && file.name.length > 128) {
       this.validationErrors.push(`File name must be 128 characters or less. <em>[${file.name}]</em>`);
+      return false;
+    }
+
+    if (file && file.size && file.size > this.fileSizeLimit) {
+      const limit = this.fileSizeLimitReadable;
+      this.validationErrors.push(
+        `The specified file exceeds the maximum file size of ${limit}. <em>[${file.name}]</em>`
+      );
       return false;
     }
 
@@ -167,10 +173,6 @@ export class DelayedFileUploaderComponent implements OnInit, OnDestroy {
   }
 
   addFile(file: File) {
-    if (!this.validateFile(file)) {
-      return;
-    }
-
     const fileSystemEntry = { id: this.files.length, name: file.name, size: Math.trunc(file.size / 1024), file: file };
     const fileSet = {
       id: this.id,

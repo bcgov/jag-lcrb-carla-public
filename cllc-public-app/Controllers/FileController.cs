@@ -1,9 +1,15 @@
 ﻿extern alias DV;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Google.Protobuf;
 using Gov.Lclb.Cllb.Interfaces;
 using Gov.Lclb.Cllb.Public.Authentication;
+using Gov.Lclb.Cllb.Public.Extensions;
 using Gov.Lclb.Cllb.Public.Models;
-using Gov.Lclb.Cllb.Public.Services;
 using Gov.Lclb.Cllb.Public.Utility;
 using Gov.Lclb.Cllb.Public.Utils;
 using Gov.Lclb.Cllb.Public.ViewModels;
@@ -13,20 +19,16 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using Winista.Mime;
 using static Gov.Lclb.Cllb.Services.FileManager.FileManager;
-using adoxio_generalyesno = DV::Gov.Lclb.Cllb.Interfaces.adoxio_generalyesno;
-using DvApplication = DV::Gov.Lclb.Cllb.Interfaces.adoxio_application;
-using DvContact = DV::Gov.Lclb.Cllb.Interfaces.Contact;
-using DvWorker = DV::Gov.Lclb.Cllb.Interfaces.adoxio_worker;
-using FileSystemItem = Gov.Lclb.Cllb.Public.ViewModels.FileSystemItem;
 using IDataverseClient = DV::Gov.Lclb.Cllb.Interfaces.IDataverseClient;
+using DvApplication = DV::Gov.Lclb.Cllb.Interfaces.adoxio_application;
+using DvWorker = DV::Gov.Lclb.Cllb.Interfaces.adoxio_worker;
+using DvContact = DV::Gov.Lclb.Cllb.Interfaces.Contact;
+using DvAccount = DV::Gov.Lclb.Cllb.Interfaces.Account;
+using DvEvent = DV::Gov.Lclb.Cllb.Interfaces.adoxio_event;
+using adoxio_generalyesno = DV::Gov.Lclb.Cllb.Interfaces.adoxio_generalyesno;
+using FileSystemItem = Gov.Lclb.Cllb.Public.ViewModels.FileSystemItem;
 
 namespace Gov.Lclb.Cllb.Public.Controllers
 {
@@ -36,17 +38,14 @@ namespace Gov.Lclb.Cllb.Public.Controllers
     // No authorize policy as this can be used by workers to upload files.
     public class FileController : ControllerBase
     {
-        private const long MaxFileSizeBytes = 25 * 1024 * 1024;
-        private const string MaxFileSizeError = "Maximum allowed file size is 25 MB. Please compress your file before uploading.";
         private readonly IConfiguration _configuration;
         private readonly IDataverseClient _dataverse;
         private readonly string _encryptionKey;
         private readonly FileManagerClient _fileManagerClient;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ILogger _logger;
-        private readonly IFileCompressionService _fileCompressionService;
 
-        public FileController(IConfiguration configuration, IHttpContextAccessor httpContextAccessor, ILoggerFactory loggerFactory, IDataverseClient dataverse, FileManagerClient fileClient, IFileCompressionService fileCompressionService)
+        public FileController(IConfiguration configuration, IHttpContextAccessor httpContextAccessor, ILoggerFactory loggerFactory, IDataverseClient dataverse, FileManagerClient fileClient)
         {
             _configuration = configuration;
             _httpContextAccessor = httpContextAccessor;
@@ -54,7 +53,6 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             _encryptionKey = _configuration["ENCRYPTION_KEY"];
             _logger = loggerFactory.CreateLogger(typeof(FileController));
             _fileManagerClient = fileClient;
-            _fileCompressionService = fileCompressionService;
         }
 
         /// <summary>
@@ -697,21 +695,9 @@ namespace Gov.Lclb.Cllb.Public.Controllers
 
             if (!hasAccess) return new NotFoundResult();
 
-            var cancellationToken = HttpContext.RequestAborted;
-            if (file.Length > MaxFileSizeBytes)
-            {
-                _logger.LogWarning("Rejected upload of {FileSizeBytes} bytes exceeding the {MaxFileSizeBytes} byte limit",
-                    file.Length, MaxFileSizeBytes);
-                return Problem(statusCode: StatusCodes.Status413PayloadTooLarge, detail: MaxFileSizeError);
-            }
-
-            byte[] data;
-            using (var ms = new MemoryStream())
-            using (var input = file.OpenReadStream())
-            {
-                await input.CopyToAsync(ms, cancellationToken).ConfigureAwait(true);
-                data = ms.ToArray();
-            }
+            var ms = new MemoryStream();
+            file.OpenReadStream().CopyTo(ms);
+            var data = ms.ToArray();
 
             // Check for a bad file type.
 
@@ -735,22 +721,15 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                 fileName = illegalInFileName.Replace(fileName, "-");
 
                 fileName = FileSystemItemExtensions.CombineNameDocumentType(fileName, documentType);
+
                 var folderName = await _dataverse.GetFolderNameAsync(entityName, entityId).ConfigureAwait(true);
 
                 await _dataverse.CreateEntitySharePointDocumentLocationAsync(entityName, entityId, folderName, folderName);
 
-                if(_fileCompressionService.FileCompressionEnabled())
-                {
-                    data = mimeType.Name == "application/pdf"
-                        ? _fileCompressionService.CompressPdf(data, cancellationToken)
-                        : _fileCompressionService.CompressImage(data, mimeType.Name, cancellationToken);
-                    cancellationToken.ThrowIfCancellationRequested();
-                }
-
                 // call the web service
                 var uploadRequest = new UploadFileRequest
                 {
-                    ContentType = mimeType.Name,
+                    ContentType = file.ContentType,
                     Data = ByteString.CopyFrom(data),
                     EntityName = entityName,
                     FileName = fileName,
@@ -774,6 +753,8 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     throw new Exception($"ERROR in uploading file {logFileName} to folder {logFolderName}");
                 }
             }
+
+
 
             return new JsonResult(result);
         }
