@@ -351,6 +351,9 @@
 
           <section *ngFor="let eventDate of location.eventDates; let j = index">
             <h4>EVENT DATE ({{ j + 1 }} of {{ location.eventDates.length }})</h4>
+            <p><strong>
+              All times are listed in the local time of the event: {{ sepApplication?.sepCity?.timeZoneLabel }} (UTC{{ sepApplication?.sepCity?.timeZoneOffset }})
+            </strong></p>
             <div class="d-flex">
               <label>Start Date:</label> <span>{{ eventDate.eventDate | date: 'dd MMM yyyy' }}</span>
             </div>

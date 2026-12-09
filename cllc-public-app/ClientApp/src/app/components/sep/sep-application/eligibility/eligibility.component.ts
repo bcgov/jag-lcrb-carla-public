@@ -6,7 +6,7 @@ import { Account } from '@models/account.model';
 import { SepApplication } from '@models/sep-application.model';
 import { IndexedDBService } from '@services/indexed-db.service';
 import { FormBase } from '@shared/form-base';
-import { differenceInBusinessDays, differenceInCalendarDays } from 'date-fns';
+import { differenceInBusinessDays, differenceInCalendarDays, setHours } from 'date-fns';
 import { distinctUntilChanged } from 'rxjs/operators';
 @Component({
   selector: 'app-eligibility',
@@ -180,6 +180,10 @@ export class EligibilityComponent extends FormBase implements OnInit {
       lastStepCompleted: 'eligibility',
       ...this.form.value
     } as SepApplication;
+    // Local midnight from the picker is the previous day one time zone west; noon stays on the selected day.
+    if (data.eventStartDate instanceof Date && data.eventStartDate.getHours() === 0) {
+      data.eventStartDate = setHours(data.eventStartDate, 12);
+    }
     return data;
   }
 
