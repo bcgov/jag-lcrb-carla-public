@@ -213,6 +213,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
   private postalCodeLocalGovernments: LocalGovernmentOption[] = [];
   private postalCodePoliceJurisdictions: PoliceJurisdictionOption[] = [];
   private jurisdictionLookupPostalCode: string;
+  private jurisdictionLookupFailed = false;
   LGApprovalsFeatureIsOn: boolean;
   disableSubmitForLGINApproval: boolean;
   disableIncomplete: boolean;
@@ -538,8 +539,9 @@ export class ApplicationComponent extends FormBase implements OnInit {
           this.showFormControl(this.application?.applicationType?.lGandPoliceSelectors) &&
           this.LGApprovalsFeatureIsOn),
         map((value: string) => (value || '').trim().toUpperCase().replace(' ', '')),
-        distinctUntilChanged((previous, current) => previous === current && this.jurisdictionLookupPostalCode !== undefined),
+        distinctUntilChanged((previous, current) => previous === current && !this.jurisdictionLookupFailed),
         switchMap((postalCode) => {
+          this.jurisdictionLookupFailed = false;
           this.postalCodePoliceJurisdictions = [];
           this.autocompletePoliceDurisdictions = [];
           this.postalCodeLocalGovernments = [];
@@ -595,7 +597,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
               this.snackBar.open('Unable to load jurisdictions. Please re-enter the postal code to retry.', 'Fail', {
                 duration: 3500, panelClass: ['red-snackbar']
               });
-              this.jurisdictionLookupPostalCode = undefined;
+              this.jurisdictionLookupFailed = true;
               return EMPTY;
             }),
             finalize(() => {
