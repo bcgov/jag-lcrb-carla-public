@@ -589,12 +589,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
                 .filter((option) => option.name.toLowerCase().includes(policeSearch));
               this.autocompleteLocalGovernmemts = result.localGovernmentOptions
                 .filter((option) => option.name.toLowerCase().includes(localSearch));
-              if (policeControl.value?.id && !result.policeJurisdictionOptions.some((option) => option.id === policeControl.value.id)) {
-                policeControl.setValue('', { emitEvent: false });
-              }
-              if (localGovernmentControl.value?.id && !result.localGovernmentOptions.some((option) => option.id === localGovernmentControl.value.id)) {
-                localGovernmentControl.setValue('', { emitEvent: false });
-              }
+              // Preserve saved selections when loading options; postal-code edits clear them above.
             }),
             catchError(() => {
               this.snackBar.open('Unable to load jurisdictions. Please re-enter the postal code to retry.', 'Fail', {
