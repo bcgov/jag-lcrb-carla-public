@@ -538,7 +538,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
           this.showFormControl(this.application?.applicationType?.lGandPoliceSelectors) &&
           this.LGApprovalsFeatureIsOn),
         map((value: string) => (value || '').trim().toUpperCase().replace(' ', '')),
-        distinctUntilChanged(),
+        distinctUntilChanged((previous, current) => previous === current && this.jurisdictionLookupPostalCode !== undefined),
         switchMap((postalCode) => {
           this.postalCodePoliceJurisdictions = [];
           this.autocompletePoliceDurisdictions = [];
