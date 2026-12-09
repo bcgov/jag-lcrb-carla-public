@@ -28,6 +28,7 @@ import { ApplicationDataService } from '@services/application-data.service';
 import { DynamicsDataService } from '@services/dynamics-data.service';
 import { EstablishmentWatchWordsService } from '@services/establishment-watch-words.service';
 import { FeatureFlagService } from '@services/feature-flag.service';
+import { LocalGovernmentDataService } from '@services/local-government-data.service';
 import { PaymentDataService } from '@services/payment-data.service';
 import { LocalGovernmentOption, PoliceJurisdictionDataService, PoliceJurisdictionOption } from '@services/police-jurisdiction-data.service';
 import { TiedHouseConnectionsDataService } from '@services/tied-house-connections-data.service';
@@ -278,6 +279,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
     public dialog: MatDialog,
     public establishmentWatchWordsService: EstablishmentWatchWordsService,
     private policeJurisdictionDataService: PoliceJurisdictionDataService,
+    private localGovDataService: LocalGovernmentDataService,
     private addressService: AddressService
   ) {
     super();
@@ -569,29 +571,29 @@ export class ApplicationComponent extends FormBase implements OnInit {
           this.INRequestInProgress = true;
           return timer(300).pipe(
             switchMap(() => this.policeJurisdictionDataService.getByPostalCode(postalCode)),
+            switchMap((result) => forkJoin({
+              policeJurisdictionOptions: result.policeJurisdictionOptions.length > 0
+                ? of(result.policeJurisdictionOptions)
+                : this.policeJurisdictionDataService.getAutocomplete(''),
+              localGovernmentOptions: result.localGovernmentOptions.length > 0
+                ? of(result.localGovernmentOptions)
+                : this.localGovDataService.getAutocomplete('')
+            })),
             tap((result) => {
               this.postalCodePoliceJurisdictions = result.policeJurisdictionOptions;
-              this.autocompletePoliceDurisdictions = result.policeJurisdictionOptions;
               this.postalCodeLocalGovernments = result.localGovernmentOptions;
-              this.autocompleteLocalGovernmemts = result.localGovernmentOptions;
+              const policeSearch = typeof policeControl.value === 'string' ? policeControl.value.toLowerCase() : '';
+              const localSearch = typeof localGovernmentControl.value === 'string'
+                ? localGovernmentControl.value.toLowerCase() : '';
+              this.autocompletePoliceDurisdictions = result.policeJurisdictionOptions
+                .filter((option) => option.name.toLowerCase().includes(policeSearch));
+              this.autocompleteLocalGovernmemts = result.localGovernmentOptions
+                .filter((option) => option.name.toLowerCase().includes(localSearch));
               if (policeControl.value?.id && !result.policeJurisdictionOptions.some((option) => option.id === policeControl.value.id)) {
                 policeControl.setValue('', { emitEvent: false });
               }
               if (localGovernmentControl.value?.id && !result.localGovernmentOptions.some((option) => option.id === localGovernmentControl.value.id)) {
                 localGovernmentControl.setValue('', { emitEvent: false });
-              }
-              if (result.policeJurisdictionOptions.length === 0 && result.localGovernmentOptions.length === 0) {
-                this.snackBar.open('No police jurisdictions or local governments/Indigenous Nations found for this postal code', '', {
-                  duration: 3500, panelClass: ['green-snackbar']
-                });
-              } else if (result.policeJurisdictionOptions.length === 0) {
-                this.snackBar.open('No police jurisdictions found for this postal code', '', {
-                  duration: 3500, panelClass: ['green-snackbar']
-                });
-              } else if (result.localGovernmentOptions.length === 0) {
-                this.snackBar.open('No local governments or Indigenous Nations found for this postal code', '', {
-                  duration: 3500, panelClass: ['green-snackbar']
-                });
               }
             }),
             catchError(() => {
@@ -2264,13 +2266,13 @@ export class ApplicationComponent extends FormBase implements OnInit {
         (option) => option.id === this.form.get('policeJurisdiction').value?.id
       )) {
         valid = false;
-        this.validationMessages.push('Please select a police jurisdiction available for the establishment postal code.');
+        this.validationMessages.push('Please select an available police jurisdiction.');
       }
       if (!this.INRequestInProgress && !this.postalCodeLocalGovernments.some(
         (option) => option.id === this.form.get('indigenousNation').value?.id
       )) {
         valid = false;
-        this.validationMessages.push('Please select a local government or Indigenous Nation available for the establishment postal code.');
+        this.validationMessages.push('Please select an available local government or Indigenous Nation.');
       }
     }
 

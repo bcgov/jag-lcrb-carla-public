@@ -30,9 +30,9 @@ export class PoliceJurisdictionDataService extends DataService {
     super();
   }
 
-  getAutocomplete(search: string): Observable<any[]> {
+  getAutocomplete(search: string): Observable<PoliceJurisdictionOption[]> {
     return this.http
-      .get<any[]>(this.apiPath + `autocomplete?name=${search}`, { headers: this.headers })
+      .get<PoliceJurisdictionOption[]>(this.apiPath + `autocomplete?name=${search}`, { headers: this.headers })
       .pipe(catchError(this.handleError));
   }
 

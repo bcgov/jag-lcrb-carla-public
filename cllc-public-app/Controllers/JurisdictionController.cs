@@ -37,7 +37,6 @@ namespace Gov.Lclb.Cllb.Public.Controllers
         [AllowAnonymous]
         [ProducesResponseType(typeof(PostalCodeJurisdictionsResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<PostalCodeJurisdictionsResponse>> GetJurisdictionsByPostalCode(
             [FromQuery] string postalCode, CancellationToken cancellationToken)
         {
@@ -51,9 +50,6 @@ namespace Gov.Lclb.Cllb.Public.Controllers
 
             normalized = normalized.Replace(" ", "");
             var rows = await _dataverse.GetJurisdictionRowsByPostalCodeAsync(normalized, cancellationToken);
-            if (rows.Count == 0)
-                return NotFound();
-
             var localGovernments = rows
                 .Select(row => row.GetAttributeValue<AliasedValue>("city.adoxio_lginid")?.Value)
                 .OfType<EntityReference>()

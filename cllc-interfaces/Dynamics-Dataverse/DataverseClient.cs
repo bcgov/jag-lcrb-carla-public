@@ -2038,8 +2038,8 @@ public class DataverseClient : IDataverseClient, IHealthCheck
         var query = new QueryExpression(adoxio_policejurisdiction.EntityLogicalName) { ColumnSet = new ColumnSet(true) };
         if (!string.IsNullOrEmpty(nameContains))
             query.Criteria.AddCondition("adoxio_name", ConditionOperator.Like, $"%{nameContains}%");
-        var result = await _serviceClient.RetrieveMultipleAsync(query, ct);
-        return result.Entities.Select(e => e.ToEntity<adoxio_policejurisdiction>()).ToList();
+        query.AddOrder("adoxio_policejurisdictionid", OrderType.Ascending);
+        return await RetrieveAllAsync<adoxio_policejurisdiction>(query, ct);
     }
 
     // -------------------------------------------------------------------------
@@ -2978,8 +2978,23 @@ public class DataverseClient : IDataverseClient, IHealthCheck
         query.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
         if (!string.IsNullOrEmpty(nameContains))
             query.Criteria.AddCondition("adoxio_name", ConditionOperator.Like, $"%{nameContains}%");
-        var result = await _serviceClient.RetrieveMultipleAsync(query, ct);
-        return result.Entities.Select(e => e.ToEntity<adoxio_localgovindigenousnation>()).ToList();
+        query.AddOrder("adoxio_localgovindigenousnationid", OrderType.Ascending);
+        return await RetrieveAllAsync<adoxio_localgovindigenousnation>(query, ct);
+    }
+
+    private async Task<IList<T>> RetrieveAllAsync<T>(QueryExpression query, CancellationToken ct) where T : Entity
+    {
+        query.PageInfo = new PagingInfo { Count = 5000, PageNumber = 1 };
+        var entities = new List<T>();
+        EntityCollection page;
+        do
+        {
+            page = await _serviceClient.RetrieveMultipleAsync(query, ct);
+            entities.AddRange(page.Entities.Select(entity => entity.ToEntity<T>()));
+            query.PageInfo.PageNumber++;
+            query.PageInfo.PagingCookie = page.PagingCookie;
+        } while (page.MoreRecords);
+        return entities;
     }
 
     public async Task<Account?> GetAccountByLginLinkIdAsync(string lginId, CancellationToken ct = default)
