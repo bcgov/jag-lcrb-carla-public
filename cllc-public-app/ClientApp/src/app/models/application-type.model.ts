@@ -112,7 +112,7 @@ export enum ApplicationTypeNames {
   LoungeAreaEndorsment = 'Lounge Area Endorsement',
   SpecialEventAreaEndorsement = 'Special Event Area Endorsement',
   LRSStructuralChange = 'LRS Structural Change',
-  RequestTermChange = 'Non-Default T&C Change Application',
+  RequestTermChange = 'Request Change in T&C’s or Request for Discretion',
   TiedHouseExemption = 'Tied House Exemption',
   OutstandingPriorBalanceInvoice = 'Outstanding Prior Balance Invoice - LIQ',
   TiedHouseExemptionRemoval = 'Tied House Exemption Removal',

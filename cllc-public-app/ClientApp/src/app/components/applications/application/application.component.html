@@ -807,7 +807,7 @@
                     for="">Establishment Name</label>
                   <label *ngIf="application?.applicationType?.establishmentName !== FormControlState.ReadOnly"
                     for="">Proposed Establishment Name</label>
-                  <label *ngIf="application?.applicationType?.establishmentName !== FormControlState.ReadOnly"
+                  <label *ngIf="application?.applicationType?.establishmentName !== FormControlState.ReadOnly && application?.applicationType?.name !== ApplicationTypeNames.RequestTermChange"
                     class="error-states ng-star-inserted">*</label>
                   <br />
 
@@ -851,7 +851,8 @@
                     application?.licenseType == 'S119 CRS Authorization'
                   ">
                   <app-field *ngIf="showFormControl(application?.applicationType?.establishmentName)"
-                    [label]="getEstablishmentLabel(application?.applicationType)" [required]="true"
+                    [label]="getEstablishmentLabel(application?.applicationType)"
+                    [required]="application?.applicationType?.name !== ApplicationTypeNames.RequestTermChange"
                     [valid]="isValidOrNotTouched('establishmentName')" errorMessage="{{
                       form.get('establishmentName').errors && form.get('establishmentName').errors['forbiddenName']
                         ? 'The store name contains at least one word that doesn’t comply with naming requirements. The application can’t be submitted until the prohibited word(s) are removed.'
@@ -873,7 +874,8 @@
                     application?.licenseType != 'S119 CRS Authorization'
                   ">
                   <!-- <label for="">Establishment Name</label> -->
-                  <app-field *ngIf="showFormControl(application?.applicationType?.establishmentName)" [required]="true">
+                  <app-field *ngIf="showFormControl(application?.applicationType?.establishmentName)"
+                    [required]="application?.applicationType?.name !== ApplicationTypeNames.RequestTermChange">
                     <input class="form-control" style="width: 500px" type="text"
                       [readonly]="application?.applicationType?.establishmentName === FormControlState.ReadOnly"
                       formControlName="establishmentName" id="establishmentName" />
