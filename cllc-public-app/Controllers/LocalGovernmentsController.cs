@@ -23,7 +23,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
         }
 
         [HttpGet("autocomplete")]
-        public async Task<ActionResult> GetLocalGovernments(string name)
+        public async Task<ActionResult> GetLocalGovernments(string name = null)
         {
             var results = new List<LGListItem>();
 

@@ -2038,8 +2038,8 @@ public class DataverseClient : IDataverseClient, IHealthCheck
         var query = new QueryExpression(adoxio_policejurisdiction.EntityLogicalName) { ColumnSet = new ColumnSet(true) };
         if (!string.IsNullOrEmpty(nameContains))
             query.Criteria.AddCondition("adoxio_name", ConditionOperator.Like, $"%{nameContains}%");
-        var result = await _serviceClient.RetrieveMultipleAsync(query, ct);
-        return result.Entities.Select(e => e.ToEntity<adoxio_policejurisdiction>()).ToList();
+        query.AddOrder("adoxio_policejurisdictionid", OrderType.Ascending);
+        return await RetrieveAllAsync<adoxio_policejurisdiction>(query, ct);
     }
 
     // -------------------------------------------------------------------------
@@ -2889,6 +2889,57 @@ public class DataverseClient : IDataverseClient, IHealthCheck
     }
 
     // -------------------------------------------------------------------------
+    // Postal-code jurisdictions
+    // -------------------------------------------------------------------------
+    public async Task<IList<Entity>> GetJurisdictionRowsByPostalCodeAsync(string postalCode, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(postalCode);
+        if (postalCode.Length != 6)
+            throw new ArgumentException("Postal code must contain six characters without spaces.", nameof(postalCode));
+
+        var rows = await QueryJurisdictionRowsByPostalCodeAsync(postalCode, ct);
+        return rows.Count > 0
+            ? rows
+            : await QueryJurisdictionRowsByPostalCodeAsync(postalCode.Substring(0, 3), ct);
+    }
+
+    private async Task<IList<Entity>> QueryJurisdictionRowsByPostalCodeAsync(string postalCode, CancellationToken ct)
+    {
+        var query = new QueryExpression("adoxio_postalcode")
+        {
+            ColumnSet = new ColumnSet("adoxio_name"),
+            PageInfo = new PagingInfo { Count = 5000, PageNumber = 1 }
+        };
+        query.Criteria.AddCondition("adoxio_name", ConditionOperator.Equal, postalCode);
+        query.AddOrder("adoxio_postalcodeid", OrderType.Ascending);
+
+        var area = query.AddLink("adoxio_area", "adoxio_area", "adoxio_areaid", JoinOperator.Inner);
+        area.EntityAlias = "area";
+        area.Columns = new ColumnSet("adoxio_name");
+
+        var district = area.AddLink("adoxio_citydistrict", "adoxio_areaid", "adoxio_areaid", JoinOperator.Inner);
+        district.EntityAlias = "district";
+        district.Columns = new ColumnSet("adoxio_name");
+
+        var city = district.AddLink("adoxio_sepcity", "adoxio_citydistrictid", "adoxio_cityid", JoinOperator.Inner);
+        city.EntityAlias = "city";
+        // SDK lookup names correspond to the SQL endpoint's lookup *name columns.
+        city.Columns = new ColumnSet("adoxio_cityid", "adoxio_policejurisdictionid", "adoxio_lginid");
+
+        var rows = new List<Entity>();
+        EntityCollection page;
+        do
+        {
+            page = await _serviceClient.RetrieveMultipleAsync(query, ct);
+            rows.AddRange(page.Entities);
+            query.PageInfo.PageNumber++;
+            query.PageInfo.PagingCookie = page.PagingCookie;
+        } while (page.MoreRecords);
+
+        return rows;
+    }
+
+    // -------------------------------------------------------------------------
     // Pagination
     // -------------------------------------------------------------------------
     public async Task<(IList<T> Results, string? NextPagingCookie)> RetrievePagedAsync<T>(
@@ -2927,8 +2978,23 @@ public class DataverseClient : IDataverseClient, IHealthCheck
         query.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
         if (!string.IsNullOrEmpty(nameContains))
             query.Criteria.AddCondition("adoxio_name", ConditionOperator.Like, $"%{nameContains}%");
-        var result = await _serviceClient.RetrieveMultipleAsync(query, ct);
-        return result.Entities.Select(e => e.ToEntity<adoxio_localgovindigenousnation>()).ToList();
+        query.AddOrder("adoxio_localgovindigenousnationid", OrderType.Ascending);
+        return await RetrieveAllAsync<adoxio_localgovindigenousnation>(query, ct);
+    }
+
+    private async Task<IList<T>> RetrieveAllAsync<T>(QueryExpression query, CancellationToken ct) where T : Entity
+    {
+        query.PageInfo = new PagingInfo { Count = 5000, PageNumber = 1 };
+        var entities = new List<T>();
+        EntityCollection page;
+        do
+        {
+            page = await _serviceClient.RetrieveMultipleAsync(query, ct);
+            entities.AddRange(page.Entities.Select(entity => entity.ToEntity<T>()));
+            query.PageInfo.PageNumber++;
+            query.PageInfo.PagingCookie = page.PagingCookie;
+        } while (page.MoreRecords);
+        return entities;
     }
 
     public async Task<Account?> GetAccountByLginLinkIdAsync(string lginId, CancellationToken ct = default)

@@ -1,6 +1,6 @@
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick, waitForAsync } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -12,6 +12,7 @@ import { metaReducers, reducers } from '@app/app-state/reducers/reducers';
 import { ActivatedRouteStub } from '@app/testing/activated-route-stub';
 import { Account } from '@models/account.model';
 import { Application } from '@models/application.model';
+import { FormControlState } from '@models/application-type.model';
 import { FileSystemItem } from '@models/file-system-item.model';
 import { StoreModule } from '@ngrx/store';
 import { provideMockStore } from '@ngrx/store/testing';
@@ -99,6 +100,90 @@ describe('ApplicationComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('loads both jurisdiction options only for a valid postal code and filters locally', fakeAsync(() => {
+    const http = TestBed.inject(HttpTestingController);
+    component.application.applicationType.lGandPoliceSelectors = FormControlState.Show;
+    component.LGApprovalsFeatureIsOn = true;
+    component.dataLoaded = true;
+    const postal = component.form.get('establishmentAddressPostalCode');
+    const police = component.form.get('policeJurisdiction');
+    const localGovernment = component.form.get('indigenousNation');
+    expect(police.disabled).toBeTrue();
+    expect(localGovernment.disabled).toBeTrue();
+
+    postal.setValue('V0R');
+    tick(300);
+    http.expectNone((request) => request.url === 'api/Jurisdiction/postal-code');
+    expect(police.disabled).toBeTrue();
+    expect(localGovernment.disabled).toBeTrue();
+
+    postal.setValue('v0r 2j0');
+    tick(300);
+    const request = http.expectOne('api/Jurisdiction/postal-code?postalCode=V0R2J0');
+    request.flush({
+      policeJurisdictionOptions: [{ id: '1', name: 'Police A' }, { id: '2', name: 'Police B' }],
+      localGovernmentOptions: [
+        { id: '3', name: 'District A', websiteUrl: 'https://example.com' },
+        { id: '4', name: 'Nation B', websiteUrl: null }
+      ]
+    });
+    expect(police.enabled).toBeTrue();
+    expect(localGovernment.enabled).toBeTrue();
+    expect(component.autocompletePoliceDurisdictions.length).toBe(2);
+    expect(component.autocompleteLocalGovernmemts.length).toBe(2);
+    police.setValue('Police B');
+    expect(component.autocompletePoliceDurisdictions).toEqual([{ id: '2', name: 'Police B' }]);
+    localGovernment.setValue('district');
+    expect(component.autocompleteLocalGovernmemts).toEqual([
+      { id: '3', name: 'District A', websiteUrl: 'https://example.com' }
+    ]);
+    http.expectNone((pending) => pending.url === 'api/policejurisdictions/autocomplete');
+    http.expectNone((pending) => pending.url === 'api/localgovernments/autocomplete');
+  }));
+
+  it('cancels stale postal lookups and clears the selection when the postal code becomes invalid', fakeAsync(() => {
+    const http = TestBed.inject(HttpTestingController);
+    component.application.applicationType.lGandPoliceSelectors = FormControlState.Show;
+    component.LGApprovalsFeatureIsOn = true;
+    component.dataLoaded = true;
+    const postal = component.form.get('establishmentAddressPostalCode');
+    const police = component.form.get('policeJurisdiction');
+    const localGovernment = component.form.get('indigenousNation');
+    postal.setValue('V0R2J0');
+    tick(300);
+    const stale = http.expectOne('api/Jurisdiction/postal-code?postalCode=V0R2J0');
+    postal.setValue('V8V1X4');
+    expect(stale.cancelled).toBeTrue();
+    tick(300);
+    http.expectOne('api/Jurisdiction/postal-code?postalCode=V8V1X4').flush({
+      policeJurisdictionOptions: [{ id: '2', name: 'Police B' }],
+      localGovernmentOptions: [{ id: '3', name: 'District', websiteUrl: null }]
+    });
+    police.setValue({ id: '2', name: 'Police B' });
+    localGovernment.setValue({ id: '3', name: 'District', websiteUrl: null });
+
+    postal.setValue('');
+    expect(police.disabled).toBeTrue();
+    expect(police.value).toBe('');
+    expect(localGovernment.disabled).toBeTrue();
+    expect(localGovernment.value).toBe('');
+    expect(component.autocompletePoliceDurisdictions).toEqual([]);
+    expect(component.autocompleteLocalGovernmemts).toEqual([]);
+  }));
+
+  it('does not enable police selection on a read-only application', fakeAsync(() => {
+    const http = TestBed.inject(HttpTestingController);
+    component.application.applicationType.lGandPoliceSelectors = FormControlState.Show;
+    component.LGApprovalsFeatureIsOn = true;
+    component.dataLoaded = true;
+    component.form.disable();
+    component.form.get('establishmentAddressPostalCode').setValue('V0R2J0');
+    tick(300);
+    expect(component.form.get('policeJurisdiction').disabled).toBeTrue();
+    expect(component.form.get('indigenousNation').disabled).toBeTrue();
+    http.expectNone((request) => request.url === 'api/Jurisdiction/postal-code');
+  }));
 
   it('hides the forbidden view during saves and submission navigation, but not on direct visits', () => {
     component.account = account;
