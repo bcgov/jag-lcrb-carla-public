@@ -2564,6 +2564,23 @@ export class ApplicationComponent extends FormBase implements OnInit {
     );
   }
 
+  isLPCTransition(): boolean {
+    return this.application?.applicationType?.name === ApplicationTypeNames.ApplicationToTransitionToLiquorPrimaryLicence;
+  }
+
+  /**
+   * Hours of sale are read-only on an LPC-to-LP transition: the server returns the hours of the
+   * licence being transitioned, and changing them is a separate application.
+   *
+   * The hours must actually be populated for us to lock the fields. Hours of sale are required to
+   * submit (see isHoursOfSalePopulated), so if the licence had no hours to return, locking the
+   * fields would leave the applicant with a required section they have no way to fill in. In that
+   * case they stay editable.
+   */
+  isHoursOfSaleReadOnly(): boolean {
+    return this.isLPCTransition() && this.isHoursOfSalePopulated();
+  }
+
   isTemporaryRelocation(): boolean {
     return this.application?.applicationType?.name === ApplicationTypeNames.LRSTemporaryRelocation;
   }

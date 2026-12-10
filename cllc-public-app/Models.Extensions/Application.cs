@@ -705,24 +705,42 @@ namespace Gov.Lclb.Cllb.Public.Models
             }
 
             // hours of service
-            if (hours != null)
+            //
+            // LPC-to-LP transition applications show the hours of the licence being transitioned
+            // rather than hours captured on the application, and the client renders them read-only:
+            // changing hours of sale is a separate application. The licence's own hours are the
+            // active, non-endorsement row - the same row LicensesController reads.
+            var hoursSource = hours;
+            if (vm.ApplicationType?.Name == ApplicationTypeNames.ApplicationToTransitionToLiquorPrimaryLicence
+                && app.adoxio_AssignedLicence != null)
             {
-                vm.ServiceHoursSundayOpen = (ServiceHours?)(int?)hours.adoxio_SundayOpen;
-                vm.ServiceHoursSundayClose = (ServiceHours?)(int?)hours.adoxio_SundayClose;
-                vm.ServiceHoursMondayOpen = (ServiceHours?)(int?)hours.adoxio_MondayOpen;
-                vm.ServiceHoursMondayClose = (ServiceHours?)(int?)hours.adoxio_MondayClose;
-                vm.ServiceHoursTuesdayOpen = (ServiceHours?)(int?)hours.adoxio_TuesdayOpen;
-                vm.ServiceHoursTuesdayClose = (ServiceHours?)(int?)hours.adoxio_TuesdayClose;
-                vm.ServiceHoursWednesdayOpen = (ServiceHours?)(int?)hours.adoxio_WednesdayOpen;
-                vm.ServiceHoursWednesdayClose = (ServiceHours?)(int?)hours.adoxio_WednesdayClose;
-                vm.ServiceHoursThursdayOpen = (ServiceHours?)(int?)hours.adoxio_ThursdayOpen;
-                vm.ServiceHoursThursdayClose = (ServiceHours?)(int?)hours.adoxio_ThursdayClose;
-                vm.ServiceHoursFridayOpen = (ServiceHours?)(int?)hours.adoxio_FridayOpen;
-                vm.ServiceHoursFridayClose = (ServiceHours?)(int?)hours.adoxio_FridayClose;
-                vm.ServiceHoursSaturdayOpen = (ServiceHours?)(int?)hours.adoxio_SaturdayOpen;
-                vm.ServiceHoursSaturdayClose = (ServiceHours?)(int?)hours.adoxio_SaturdayClose;
-                vm.RequestOutsideServiceHours = hours.adoxio_RequestOutsideServiceHours;
+                var licenceHours = await dataverse.GetHoursOfSaleByLicenceIdNoEndorsementAsync(
+                    app.adoxio_AssignedLicence.Id.ToString());
+                hoursSource = licenceHours.FirstOrDefault() ?? hours;
             }
+
+            if (hoursSource != null)
+            {
+                vm.ServiceHoursSundayOpen = (ServiceHours?)(int?)hoursSource.adoxio_SundayOpen;
+                vm.ServiceHoursSundayClose = (ServiceHours?)(int?)hoursSource.adoxio_SundayClose;
+                vm.ServiceHoursMondayOpen = (ServiceHours?)(int?)hoursSource.adoxio_MondayOpen;
+                vm.ServiceHoursMondayClose = (ServiceHours?)(int?)hoursSource.adoxio_MondayClose;
+                vm.ServiceHoursTuesdayOpen = (ServiceHours?)(int?)hoursSource.adoxio_TuesdayOpen;
+                vm.ServiceHoursTuesdayClose = (ServiceHours?)(int?)hoursSource.adoxio_TuesdayClose;
+                vm.ServiceHoursWednesdayOpen = (ServiceHours?)(int?)hoursSource.adoxio_WednesdayOpen;
+                vm.ServiceHoursWednesdayClose = (ServiceHours?)(int?)hoursSource.adoxio_WednesdayClose;
+                vm.ServiceHoursThursdayOpen = (ServiceHours?)(int?)hoursSource.adoxio_ThursdayOpen;
+                vm.ServiceHoursThursdayClose = (ServiceHours?)(int?)hoursSource.adoxio_ThursdayClose;
+                vm.ServiceHoursFridayOpen = (ServiceHours?)(int?)hoursSource.adoxio_FridayOpen;
+                vm.ServiceHoursFridayClose = (ServiceHours?)(int?)hoursSource.adoxio_FridayClose;
+                vm.ServiceHoursSaturdayOpen = (ServiceHours?)(int?)hoursSource.adoxio_SaturdayOpen;
+                vm.ServiceHoursSaturdayClose = (ServiceHours?)(int?)hoursSource.adoxio_SaturdayClose;
+            }
+
+            // "Requesting hours outside 9am - 4am?" is the applicant's own answer, so it always
+            // comes from the application, never from the licence being transitioned.
+            if (hours != null)
+                vm.RequestOutsideServiceHours = hours.adoxio_RequestOutsideServiceHours;
 
             return vm;
         }
