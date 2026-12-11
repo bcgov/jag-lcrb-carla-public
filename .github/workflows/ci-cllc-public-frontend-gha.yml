@@ -65,8 +65,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      # - name: Set environment tag and build script
-      - name: Set environment tag
+      # Base href per branch matches the gov proxy paths: /lcrb/ for dev and test, / for prod, /lcrb-sandbox/ for sandbox.
+      - name: Set environment tag and base href
         id: env-tag
         env:
           REF_NAME: ${{ github.ref_name }}
@@ -75,32 +75,32 @@ jobs:
             develop)
               image_tag=dev
               deploy_env=dev
-              # build_script=build
+              base_href=/lcrb/
               ;;
             test)
               image_tag=test
               deploy_env=test
-              # build_script=build
+              base_href=/lcrb/
               ;;
             master)
               image_tag=prod
               deploy_env=prod
-              # build_script=buildprod
+              base_href=/
               ;;
             p1-portal-redesign|dv-migration)
               image_tag=sandbox-dev
               deploy_env=sandbox-dev
-              # build_script=build-sandbox
+              base_href=/lcrb-sandbox/
               ;;
             *)
               image_tag=
               deploy_env=
-              # build_script=build
+              base_href=/
               ;;
           esac
           echo "IMAGE_TAG=$image_tag" >> "$GITHUB_OUTPUT"
           echo "DEPLOY_ENV=$deploy_env" >> "$GITHUB_OUTPUT"
-          # echo "BUILD_SCRIPT=$build_script" >> "$GITHUB_OUTPUT"
+          echo "BASE_HREF=$base_href" >> "$GITHUB_OUTPUT"
 
       # - name: Inject UI version info
       #   run: |
@@ -157,8 +157,8 @@ jobs:
           # cache-to: type=gha,mode=max,scope=frontend
           cache-from: type=gha,scope=public-portal-frontend
           cache-to: type=gha,mode=max,scope=public-portal-frontend
-          # build-args: |
-          #   BUILD_SCRIPT=${{ steps.env-tag.outputs.BUILD_SCRIPT }}
+          build-args: |
+            BASE_HREF=${{ steps.env-tag.outputs.BASE_HREF }}
           tags: |
             ${{ steps.env-tag.outputs.IMAGE_TAG != '' && format('{0}:{1}', env.IMAGE_NAME, steps.env-tag.outputs.IMAGE_TAG) || '' }}
             ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}

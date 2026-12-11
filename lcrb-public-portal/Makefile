@@ -7,7 +7,7 @@ PUBLIC_FE_COMPOSE ?= docker compose -f $(PUBLIC_FE_DIR)/docker-compose.yml
 PUBLIC_BE_DIR ?= backend
 PUBLIC_BE_COMPOSE ?= docker compose -f $(PUBLIC_BE_DIR)/docker-compose.yml
 
-.PHONY: public-fe-install public-fe-dev public-fe-lint public-fe-test public-fe-e2e public-fe-dev-up public-fe-up public-fe-down
+.PHONY: public-fe-install public-fe-dev public-fe-lint public-fe-test public-fe-e2e public-fe-e2e-sandbox public-fe-dev-up public-fe-up public-fe-down
 .PHONY: public-be-build public-be-format public-be-test public-be-dev public-be-dev-up public-be-up public-be-down
 
 ## public frontend: install dependencies (pnpm 12, pinned by packageManager)
@@ -33,6 +33,11 @@ public-fe-test:
 ## public frontend: Playwright smoke tests in a container against the nginx container and the backend
 public-fe-e2e:
 	$(PUBLIC_FE_COMPOSE) --profile test run --rm --build playwright
+
+## public frontend: the same Playwright tests against a build served under /lcrb-sandbox/, as behind the gov proxy
+public-fe-e2e-sandbox:
+	$(PUBLIC_FE_COMPOSE) build --build-arg BASE_HREF=/lcrb-sandbox/ web
+	BASE_URL=http://web:8080/lcrb-sandbox/ $(PUBLIC_FE_COMPOSE) --profile test run --rm playwright
 
 ## public frontend: build and start the nginx container (PUBLIC_FE_PORT, default 8100), with the backend behind /api
 public-fe-up:

@@ -57,7 +57,7 @@ import { RouteErrorState } from './route-error';
               Try again
             </button>
             <a
-              href="/"
+              href="./"
               class="w-full sm:w-auto rounded-md border border-[#013366] px-5 py-2.5 text-sm font-medium text-[#013366] hover:bg-[#013366]/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FCBA19] focus-visible:ring-offset-2"
               >Go to home page</a
             >
