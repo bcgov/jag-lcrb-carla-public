@@ -21,7 +21,7 @@ import { cn } from '@shared/util/utils';
     fetchpriority="high"
     [class]="imgClass()"
     style="color: transparent"
-    [src]="reversed() ? '/bc-logo-white.png' : '/bc-logo.png'"
+    [src]="reversed() ? 'bc-logo-white.png' : 'bc-logo.png'"
   />`,
 })
 export class BCLogo {

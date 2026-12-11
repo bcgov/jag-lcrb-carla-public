@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
 
+// Paths are relative to BASE_URL so the same tests run at / and under a prefix such as /lcrb-sandbox/.
+
 test.beforeEach(async ({ page }) => {
-  await page.goto('/login');
+  await page.goto('login');
   await page.evaluate(() => localStorage.clear());
 });
 
 test('login shows the role picker for all five roles', async ({ page }) => {
-  await page.goto('/login');
+  await page.goto('login');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sign in to Liquor and Cannabis Licensing' }),
   ).toBeVisible();
@@ -18,7 +20,7 @@ test('login shows the role picker for all five roles', async ({ page }) => {
 });
 
 test('signing in as a licensee lands on the dashboard', async ({ page }) => {
-  await page.goto('/login');
+  await page.goto('login');
   await page.getByRole('button', { name: /Sign in as Licensee/ }).click();
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -32,14 +34,14 @@ test('signing in as a licensee lands on the dashboard', async ({ page }) => {
 });
 
 test('an unbuilt or unknown route shows Not Found', async ({ page }) => {
-  for (const url of ['/no-such-page', '/licences']) {
+  for (const url of ['no-such-page', 'licences']) {
     await page.goto(url);
     await expect(page.getByRole('heading', { name: "We couldn't find that page" })).toBeVisible();
   }
 });
 
 test('the notification list scrolls within its height', async ({ page }) => {
-  await page.goto('/login');
+  await page.goto('login');
   await page.getByRole('button', { name: /Sign in as Licensee/ }).click();
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: /^Notifications/ }).click();
@@ -61,21 +63,21 @@ test('the skip link moves focus to the main content on every page', async ({ pag
     await expect(page.locator('main#main-content')).toBeFocused();
   };
 
-  await page.goto('/no-such-page');
+  await page.goto('no-such-page');
   await skipToMain();
 
-  await page.goto('/login');
+  await page.goto('login');
   await skipToMain();
 
   await page.getByRole('button', { name: /Sign in as Licensee/ }).click();
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto('/dashboard');
+  await page.goto('dashboard');
   await skipToMain();
 });
 
 test('health and legacy probe paths answer 200', async ({ request }) => {
-  for (const path of ['/healthz', '/nginx_status']) {
+  for (const path of ['healthz', 'nginx_status']) {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
     expect(await response.text()).toBe('ok');
@@ -83,8 +85,41 @@ test('health and legacy probe paths answer 200', async ({ request }) => {
 });
 
 test('/api is proxied to the backend', async ({ request }) => {
-  const response = await request.get('/api/healthz');
+  const response = await request.get('api/healthz');
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('application/json');
   expect((await response.json()).status).toBe('Healthy');
+});
+
+test('every same-origin request on a direct page load stays under the base path', async ({
+  page,
+  baseURL,
+}) => {
+  const base = new URL(baseURL!.endsWith('/') ? baseURL! : `${baseURL}/`);
+  const failed: string[] = [];
+  const outside: string[] = [];
+  page.on('response', (response) => {
+    const url = new URL(response.url());
+    if (url.origin !== base.origin) {
+      return;
+    }
+    if (response.status() >= 400) {
+      failed.push(`${response.status()} ${url.pathname}`);
+    }
+    if (!url.pathname.startsWith(base.pathname)) {
+      outside.push(url.pathname);
+    }
+  });
+  await page.goto('login');
+  await page.getByRole('button', { name: /Sign in as Licensee/ }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByText('Welcome to the LCRB Portal')).toBeVisible();
+  await page.goto('dashboard');
+  await expect(page.getByText('Welcome to the LCRB Portal')).toBeVisible();
+  const logo = page.locator('img[alt="Government of British Columbia"]').first();
+  await expect
+    .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  expect(failed).toEqual([]);
+  expect(outside).toEqual([]);
 });

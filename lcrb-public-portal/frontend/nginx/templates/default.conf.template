@@ -4,6 +4,9 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # The gov proxy forwards /lcrb/ or /lcrb-sandbox/ paths; strip the prefix so one config serves every environment.
+    rewrite ^/lcrb[^/]*/(.*) /$1 last;
+
     location = /healthz {
         access_log off;
         default_type text/plain;
