@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\cllc-interfaces\SharePoint\SharePoint.csproj" />
+    <ProjectReference Include="..\cllc-interfaces\AzureBlobStorage\AzureBlobStorage.csproj" />
   </ItemGroup>
 
 </Project>

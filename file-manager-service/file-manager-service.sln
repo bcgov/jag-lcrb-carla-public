@@ -1,11 +1,15 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 16
-VisualStudioVersion = 16.0.29519.181
+# Visual Studio Version 18
+VisualStudioVersion = 18.13.12503.80 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "file-manager-service", "file-manager-service.csproj", "{5E8085A4-2D5B-4698-BB5C-0B991C129C87}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "SharePoint", "..\cllc-interfaces\SharePoint\SharePoint.csproj", "{5D9AD34A-D3AB-4FC9-A4F1-4CDEA11EBF4F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AzureBlobStorage", "..\cllc-interfaces\AzureBlobStorage\AzureBlobStorage.csproj", "{1165DD1B-81CC-F9F8-7C26-082CE5296C4D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AzureBlobStorage.Tests", "..\cllc-interfaces-test\AzureBlobStorage\AzureBlobStorage.Tests.csproj", "{F73B97D0-0C46-0A20-E147-24857641131C}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -21,6 +25,14 @@ Global
 		{5D9AD34A-D3AB-4FC9-A4F1-4CDEA11EBF4F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{5D9AD34A-D3AB-4FC9-A4F1-4CDEA11EBF4F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{5D9AD34A-D3AB-4FC9-A4F1-4CDEA11EBF4F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1165DD1B-81CC-F9F8-7C26-082CE5296C4D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1165DD1B-81CC-F9F8-7C26-082CE5296C4D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1165DD1B-81CC-F9F8-7C26-082CE5296C4D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1165DD1B-81CC-F9F8-7C26-082CE5296C4D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F73B97D0-0C46-0A20-E147-24857641131C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F73B97D0-0C46-0A20-E147-24857641131C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F73B97D0-0C46-0A20-E147-24857641131C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F73B97D0-0C46-0A20-E147-24857641131C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
