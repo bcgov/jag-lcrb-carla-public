@@ -3,6 +3,10 @@
     <InternalsVisibleTo Include="Portal.UnitTests" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Sinks.Splunk" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Portal.SharedKernel\Portal.SharedKernel.csproj" />
     <ProjectReference Include="..\Portal.Platform\Portal.Platform.csproj" />
     <ProjectReference Include="..\Integrations\Portal.Integrations.Dataverse\Portal.Integrations.Dataverse.csproj" />

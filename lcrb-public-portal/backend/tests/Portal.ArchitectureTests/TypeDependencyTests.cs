@@ -81,6 +81,20 @@ public class TypeDependencyTests
         );
     }
 
+    public static TheoryData<string> LoggingLibraryFree =>
+        [.. Backend.Modules, .. Backend.Integrations, Backend.Platform, Backend.SharedKernel];
+
+    [Theory]
+    [MemberData(nameof(LoggingLibraryFree))]
+    public void Only_host_uses_the_logging_library(string project) =>
+        AssertSuccess(
+            Types
+                .InAssembly(Backend.Load(project))
+                .ShouldNot()
+                .HaveDependencyOn("Serilog")
+                .GetResult()
+        );
+
     [Theory]
     [MemberData(nameof(Modules))]
     public void Domain_does_not_depend_on_framework_transport_or_data_platform(string module)
