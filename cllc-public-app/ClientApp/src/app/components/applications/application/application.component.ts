@@ -298,7 +298,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
         establishmentAddressPostalCode: [''],
         establishmentParcelId: ['']
       }),
-      establishmentName: ['', [Validators.required, this.establishmentWatchWordsService.forbiddenNameValidator()]],
+      establishmentName: ['', Validators.required],
       establishmentParcelId: [
         '',
         [
@@ -604,6 +604,13 @@ export class ApplicationComponent extends FormBase implements OnInit {
               }
 
               this.application = data;
+              const establishmentNameControl = this.form.get('establishmentName');
+              establishmentNameControl.setValidators(
+                data.applicationType.category === 'Cannabis'
+                  ? [Validators.required, this.establishmentWatchWordsService.forbiddenNameValidator()]
+                  : [Validators.required]
+              );
+              establishmentNameControl.updateValueAndValidity();
               this.isShowLGINApproval =
                 this?.application?.applicationType?.isShowLGINApproval ||
                 (this?.application?.applicationStatus === 'Pending for LG/FN/Police Feedback' &&
