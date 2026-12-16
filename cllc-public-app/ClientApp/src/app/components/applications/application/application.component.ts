@@ -1,6 +1,6 @@
 import { KeyValue } from '@angular/common';
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
 import { MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -30,17 +30,19 @@ import { EstablishmentWatchWordsService } from '@services/establishment-watch-wo
 import { FeatureFlagService } from '@services/feature-flag.service';
 import { LocalGovernmentDataService } from '@services/local-government-data.service';
 import { PaymentDataService } from '@services/payment-data.service';
-import { PoliceJurisdictionDataService } from '@services/police-jurisdiction-data.service';
+import { LocalGovernmentOption, PoliceJurisdictionDataService, PoliceJurisdictionOption } from '@services/police-jurisdiction-data.service';
 import { TiedHouseConnectionsDataService } from '@services/tied-house-connections-data.service';
 import { FileUploaderComponent } from '@shared/components/file-uploader/file-uploader.component';
 import { ApplicationHTMLContent, CanadaPostalRegex, FormBase } from '@shared/form-base';
-import { forkJoin, Observable, of, Subject, Subscription } from 'rxjs';
+import { defer, EMPTY, forkJoin, Observable, of, Subject, Subscription, timer } from 'rxjs';
 import {
   catchError,
   debounceTime,
   delay,
   distinctUntilChanged,
   filter,
+  finalize,
+  map,
   mergeMap,
   switchMap,
   takeWhile,
@@ -206,14 +208,19 @@ export class ApplicationComponent extends FormBase implements OnInit {
   proofOfValidInterestDocuments: 0;
   uploadedletterOfIntentDocuments: 0;
   dynamicsForm: DynamicsForm;
-  autocompleteLocalGovernmemts: any[];
-  autocompletePoliceDurisdictions: any[];
+  autocompleteLocalGovernmemts: LocalGovernmentOption[] = [];
+  autocompletePoliceDurisdictions: PoliceJurisdictionOption[] = [];
+  private postalCodeLocalGovernments: LocalGovernmentOption[] = [];
+  private postalCodePoliceJurisdictions: PoliceJurisdictionOption[] = [];
+  private jurisdictionLookupPostalCode: string;
+  private jurisdictionLookupFailed = false;
   LGApprovalsFeatureIsOn: boolean;
   disableSubmitForLGINApproval: boolean;
   disableIncomplete: boolean;
   INRequestInProgress: boolean;
   policeJurisdictionReqInProgress: boolean;
   saveForLaterInProgress: boolean;
+  savesInProgress = 0;
   submitApplicationInProgress: boolean;
   proceedToSecurityScreeningInProgress: boolean;
   dataLoaded: boolean;
@@ -233,20 +240,21 @@ export class ApplicationComponent extends FormBase implements OnInit {
   saveOnDeactivate: boolean = true;
 
   get isOpenedByLGForApproval(): boolean {
-    let openedByLG = false;
+    let openedByLGIN = false;
     if (
       this.account &&
       this.application &&
       this.application.applicant &&
-      this.account.businessType === 'LocalGovernment' &&
+      (this.account.businessType === 'LocalGovernment' || this.account.businessType === 'IndigenousNation') &&
       this.application.applicant.id !== this.account.id && // Application was not made by the LG/IN
       this.account.localGovernmentId &&
       this.application.indigenousNationId && // make sure these values are not null
       this.account.localGovernmentId === this.application.indigenousNationId
     ) {
-      openedByLG = true;
+      openedByLGIN = true;
     }
-    return openedByLG;
+
+    return openedByLGIN;
   }
 
   get licenceCapacity(): number {
@@ -281,7 +289,10 @@ export class ApplicationComponent extends FormBase implements OnInit {
 
     this.featureFlagService
       .featureOn('LGApprovals')
-      .subscribe((featureOn) => (this.LGApprovalsFeatureIsOn = featureOn));
+      .subscribe((featureOn) => {
+        this.LGApprovalsFeatureIsOn = featureOn;
+        this.form?.get('establishmentAddressPostalCode').updateValueAndValidity();
+      });
   }
 
   ngOnInit() {
@@ -294,7 +305,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
         establishmentAddressPostalCode: [''],
         establishmentParcelId: ['']
       }),
-      establishmentName: ['', [Validators.required, this.establishmentWatchWordsService.forbiddenNameValidator()]],
+      establishmentName: ['', this.establishmentWatchWordsService.forbiddenNameValidator()],
       establishmentParcelId: [
         '',
         [
@@ -344,8 +355,8 @@ export class ApplicationComponent extends FormBase implements OnInit {
       sitePhotos: ['', []],
       authorizedToSubmit: [''],
       signatureAgreement: [''],
-      policeJurisdiction: [''],
-      indigenousNation: [''],
+      policeJurisdiction: [{ value: '', disabled: true }],
+      indigenousNation: [{ value: '', disabled: true }],
       zoningPermitsMFG: ['', []],
       zoningPermitsRetailSales: ['', []],
       isAlr: ['', []],
@@ -519,45 +530,98 @@ export class ApplicationComponent extends FormBase implements OnInit {
         this.updateRequiredValidator(val, 'requestOutsideServiceHours');
       });
 
-    this.form
-      .get('indigenousNation')
-      .valueChanges.pipe(
-        filter((value) => value && value.length >= 3),
-        tap((_) => {
+    const postalCodeControl = this.form.get('establishmentAddressPostalCode');
+    const policeControl = this.form.get('policeJurisdiction');
+    const localGovernmentControl = this.form.get('indigenousNation');
+    this.subscriptionList.push(
+      postalCodeControl.valueChanges.pipe(
+        filter(() => this.dataLoaded &&
+          this.showFormControl(this.application?.applicationType?.lGandPoliceSelectors) &&
+          this.LGApprovalsFeatureIsOn),
+        map((value: string) => (value || '').trim().toUpperCase().replace(' ', '')),
+        distinctUntilChanged((previous, current) => previous === current && !this.jurisdictionLookupFailed),
+        switchMap((postalCode) => {
+          this.jurisdictionLookupFailed = false;
+          this.postalCodePoliceJurisdictions = [];
+          this.autocompletePoliceDurisdictions = [];
+          this.postalCodeLocalGovernments = [];
           this.autocompleteLocalGovernmemts = [];
-          this.INRequestInProgress = true;
-        }),
-        switchMap((value) => this.localGovDataService.getAutocomplete(value))
-      )
-      .subscribe((data) => {
-        this.autocompleteLocalGovernmemts = data;
-        this.INRequestInProgress = false;
+          this.policeJurisdictionReqInProgress = false;
+          this.INRequestInProgress = false;
+          const readOnly = this.form.disabled || this.application.isPaid ||
+            this.isOpenedByLGForApproval || !!this.application.lGDecisionSubmissionDate ||
+            this.application.applicationType.lGandPoliceSelectors === FormControlState.ReadOnly;
+          if (readOnly) {
+            return EMPTY;
+          }
 
-        this.cd.detectChanges();
-        if (data && data.length === 0) {
-          this.snackBar.open('No match found', '', { duration: 2500, panelClass: ['green-snackbar'] });
-        }
-      });
+          const valid = /^[ABCEGHJ-NPRSTVXY][0-9][ABCEGHJ-NPRSTV-Z][0-9][ABCEGHJ-NPRSTV-Z][0-9]$/.test(postalCode);
+          if (!valid || (this.jurisdictionLookupPostalCode !== undefined && this.jurisdictionLookupPostalCode !== postalCode)) {
+            policeControl.setValue('', { emitEvent: false });
+            localGovernmentControl.setValue('', { emitEvent: false });
+          }
+          this.jurisdictionLookupPostalCode = postalCode;
+          if (!valid) {
+            policeControl.disable({ emitEvent: false });
+            localGovernmentControl.disable({ emitEvent: false });
+            return EMPTY;
+          }
 
-    this.form
-      .get('policeJurisdiction')
-      .valueChanges.pipe(
-        filter((value) => value && value.length >= 3),
-        tap((_) => {
-          this.autocompleteLocalGovernmemts = [];
+          policeControl.enable({ emitEvent: false });
+          localGovernmentControl.enable({ emitEvent: false });
           this.policeJurisdictionReqInProgress = true;
-        }),
-        switchMap((value) => this.policeJurisdictionDataService.getAutocomplete(value))
-      )
-      .subscribe((data) => {
-        this.autocompletePoliceDurisdictions = data;
-        this.policeJurisdictionReqInProgress = false;
-
-        this.cd.detectChanges();
-        if (data && data.length === 0) {
-          this.snackBar.open('No match found', '', { duration: 2500, panelClass: ['green-snackbar'] });
-        }
-      });
+          this.INRequestInProgress = true;
+          return timer(300).pipe(
+            switchMap(() => this.policeJurisdictionDataService.getByPostalCode(postalCode)),
+            switchMap((result) => forkJoin({
+              policeJurisdictionOptions: result.policeJurisdictionOptions.length > 0
+                ? of(result.policeJurisdictionOptions)
+                : this.policeJurisdictionDataService.getAutocomplete(''),
+              localGovernmentOptions: result.localGovernmentOptions.length > 0
+                ? of(result.localGovernmentOptions)
+                : this.localGovDataService.getAutocomplete('')
+            })),
+            tap((result) => {
+              this.postalCodePoliceJurisdictions = result.policeJurisdictionOptions;
+              this.postalCodeLocalGovernments = result.localGovernmentOptions;
+              const policeSearch = typeof policeControl.value === 'string' ? policeControl.value.toLowerCase() : '';
+              const localSearch = typeof localGovernmentControl.value === 'string'
+                ? localGovernmentControl.value.toLowerCase() : '';
+              this.autocompletePoliceDurisdictions = result.policeJurisdictionOptions
+                .filter((option) => option.name.toLowerCase().includes(policeSearch));
+              this.autocompleteLocalGovernmemts = result.localGovernmentOptions
+                .filter((option) => option.name.toLowerCase().includes(localSearch));
+              // Preserve saved selections when loading options; postal-code edits clear them above.
+            }),
+            catchError(() => {
+              this.snackBar.open('Unable to load jurisdictions. Please re-enter the postal code to retry.', 'Fail', {
+                duration: 3500, panelClass: ['red-snackbar']
+              });
+              this.jurisdictionLookupFailed = true;
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.policeJurisdictionReqInProgress = false;
+              this.INRequestInProgress = false;
+            })
+          );
+        })
+      ).subscribe()
+    );
+    this.subscriptionList.push(
+      policeControl.valueChanges.subscribe((value: string | PoliceJurisdictionOption) => {
+        const search = typeof value === 'string' ? value.toLowerCase() : '';
+        this.autocompletePoliceDurisdictions = this.postalCodePoliceJurisdictions
+          .filter((option) => option.name.toLowerCase().includes(search));
+      })
+    );
+    this.subscriptionList.push(
+      localGovernmentControl.valueChanges.subscribe((value: string | LocalGovernmentOption) => {
+        const search = typeof value === 'string' ? value.toLowerCase() : '';
+        this.autocompleteLocalGovernmemts = this.postalCodeLocalGovernments
+          .filter((option) => option.name.toLowerCase().includes(search));
+      })
+    );
 
     this.form.get('applyAsIndigenousNation').valueChanges.subscribe((applyAsIN: boolean) => {
       if (applyAsIN && this.application.applicationType.name === this.ApplicationTypeNames.CannabisRetailStore) {
@@ -600,6 +664,16 @@ export class ApplicationComponent extends FormBase implements OnInit {
               }
 
               this.application = data;
+              const establishmentNameValidators: ValidatorFn[] = [];
+              if (data.applicationType.name !== ApplicationTypeNames.RequestTermChange) {
+                establishmentNameValidators.push(Validators.required);
+              }
+              if (data.applicationType.category === 'Cannabis') {
+                establishmentNameValidators.push(this.establishmentWatchWordsService.forbiddenNameValidator());
+              }
+              const establishmentNameControl = this.form.get('establishmentName');
+              establishmentNameControl.setValidators(establishmentNameValidators);
+              establishmentNameControl.updateValueAndValidity();
               this.isShowLGINApproval =
                 this?.application?.applicationType?.isShowLGINApproval ||
                 (this?.application?.applicationStatus === 'Pending for LG/FN/Police Feedback' &&
@@ -762,8 +836,9 @@ export class ApplicationComponent extends FormBase implements OnInit {
                   })
                 });
             }*/
-              this.savedFormData = this.form.value;
               this.dataLoaded = true;
+              postalCodeControl.updateValueAndValidity();
+              this.savedFormData = this.form.value;
             },
             () => {
               console.log('Error occured');
@@ -1250,6 +1325,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
     if (this.application && this.application.lGDecisionSubmissionDate && this.application.lGApprovalDecision) {
       hasMadeDecision = true;
     }
+
     return hasMadeDecision;
   }
 
@@ -1406,8 +1482,10 @@ export class ApplicationComponent extends FormBase implements OnInit {
       serviceAreas,
       outsideAreas,
       capacityArea,
-      indigenousNationId: this.form.value.indigenousNation && this.form.value.indigenousNation.id,
-      policeJurisdictionId: this.form.value.policeJurisdiction && this.form.value.policeJurisdiction.id
+      indigenousNation: this.form.get('indigenousNation').value?.id ? this.form.get('indigenousNation').value : null,
+      policeJurisdiction: this.form.get('policeJurisdiction').value?.id ? this.form.get('policeJurisdiction').value : null,
+      indigenousNationId: this.form.get('indigenousNation').value?.id || null,
+      policeJurisdictionId: this.form.get('policeJurisdiction').value?.id || null
     };
   }
 
@@ -1423,37 +1501,36 @@ export class ApplicationComponent extends FormBase implements OnInit {
       const res: [boolean, Application] = [true, null];
       return of(res).pipe(delay(10));
     }
-    return forkJoin(
-      this.applicationDataService.updateApplication({
-        ...this.application,
-        ...this.normalizeFormData(),
-        ...appData
-      }),
-      this.prepareTiedHouseSaveRequest(this.tiedHouseFormData)
-    )
-      .pipe(takeWhile(() => this.componentActive))
-      .pipe(
-        catchError(() => {
-          this.snackBar.open('Error saving Application', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
-          const res: [boolean, Application] = [false, null];
-          return of(res);
-        })
+    return defer(() => {
+      this.savesInProgress++;
+      return forkJoin(
+        this.applicationDataService.updateApplication({
+          ...this.application,
+          ...this.normalizeFormData(),
+          ...appData
+        }),
+        this.prepareTiedHouseSaveRequest(this.tiedHouseFormData)
       )
-      .pipe(
-        mergeMap((data) => {
-          this.savedFormData = saveData;
-          let application = data[0];
-          this.updateApplicationInStore();
-          if (showProgress === true) {
-            this.snackBar.open('Application has been saved', 'Success', {
-              duration: 2500,
-              panelClass: ['green-snackbar']
-            });
-          }
-          const res: [boolean, Application] = [true, <Application>application];
-          return of(res);
-        })
-      );
+        .pipe(takeWhile(() => this.componentActive))
+        .pipe(
+          mergeMap(() => this.updateApplicationInStore()),
+          map((application) => {
+            this.savedFormData = saveData;
+            if (showProgress === true) {
+              this.snackBar.open('Application has been saved', 'Success', {
+                duration: 2500,
+                panelClass: ['green-snackbar']
+              });
+            }
+            return [true, application] as [boolean, Application];
+          }),
+          catchError(() => {
+            this.snackBar.open('Error saving Application', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
+            const res: [boolean, Application] = [false, null];
+            return of(res);
+          })
+        );
+    }).pipe(finalize(() => this.savesInProgress--));
   }
 
   saveForLater() {
@@ -1489,13 +1566,16 @@ export class ApplicationComponent extends FormBase implements OnInit {
     }
   }
 
-  updateApplicationInStore() {
-    this.applicationDataService
+  updateApplicationInStore(): Observable<Application> {
+    return this.applicationDataService
       .getApplicationById(this.applicationId)
-      .pipe(takeWhile(() => this.componentActive))
-      .subscribe((data: Application) => {
-        this.store.dispatch(new currentApplicationActions.SetCurrentApplicationAction(data));
-      });
+      .pipe(
+        takeWhile(() => this.componentActive),
+        tap((data: Application) => {
+          this.application = data;
+          this.store.dispatch(new currentApplicationActions.SetCurrentApplicationAction(data));
+        })
+      );
   }
 
   //LCSD-6495 NOTE: this logic is no necessary. If an application.applicationType is free, then the endorsement is free.
@@ -1554,7 +1634,11 @@ export class ApplicationComponent extends FormBase implements OnInit {
               // mark application as complete so dynamics handles the status change correctly
               this.save(this.application.applicationType.isFree || this.isFreeEndorsement(), <Application>{
                 isApplicationComplete: 'Yes'
-              }).subscribe((res) => {
+              }).subscribe(([saveSucceeded]) => {
+                if (!saveSucceeded) {
+                  this.submitApplicationInProgress = false;
+                  return;
+                }
                 this.saveComplete.emit(true);
                 // saving for later will redirect to the dashboard on its own
                 // if this was a free app, we will need to redirect to the dashboard
@@ -1564,7 +1648,23 @@ export class ApplicationComponent extends FormBase implements OnInit {
                     panelClass: ['green-snackbar']
                   });
                   this.saveOnDeactivate = false; // prevent needless double save on deactivate
-                  this.router.navigateByUrl('/dashboard');
+                  const navigationFailed = () => {
+                    this.submitApplicationInProgress = false;
+                    this.snackBar.open('Error returning to the dashboard', 'Fail', {
+                      duration: 3500,
+                      panelClass: ['red-snackbar']
+                    });
+                  };
+                  this.router.navigateByUrl('/dashboard').then(
+                    (navigated) => {
+                      if (!navigated) {
+                        navigationFailed();
+                      }
+                    },
+                    navigationFailed
+                  );
+                } else {
+                  this.submitApplicationInProgress = false;
                 }
               });
             }
@@ -1618,25 +1718,26 @@ export class ApplicationComponent extends FormBase implements OnInit {
         this.prepareTiedHouseSaveRequest(this.tiedHouseFormData)
       )
         .pipe(
+          mergeMap(() => this.updateApplicationInStore()),
+          map(() => {
+            this.savedFormData = saveData;
+            this.snackBar.open('Application has been saved', 'Success', {
+              duration: 2500,
+              panelClass: ['green-snackbar']
+            });
+            return true;
+          }),
           catchError(() => {
             this.snackBar.open('Error saving Application', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
             this.disableSubmitForLGINApproval = false;
             return of(false);
           })
         )
-        .pipe(
-          mergeMap(() => {
-            this.savedFormData = saveData;
-            this.updateApplicationInStore();
-            this.snackBar.open('Application has been saved', 'Success', {
-              duration: 2500,
-              panelClass: ['green-snackbar']
-            });
-            return of(true);
-          })
-        )
         .pipe(takeWhile(() => this.componentActive))
-        .subscribe(() => {
+        .subscribe((success) => {
+          if (!success) {
+            return;
+          }
           this.saveComplete.emit(true);
           this.snackBar.open('Application Submitted to Local Government For Approval', 'Success', {
             duration: 2500,
@@ -1665,25 +1766,26 @@ export class ApplicationComponent extends FormBase implements OnInit {
       this.prepareTiedHouseSaveRequest(this.tiedHouseFormData)
     )
       .pipe(
+        mergeMap(() => this.updateApplicationInStore()),
+        map(() => {
+          this.savedFormData = saveData;
+          this.snackBar.open('Application has been saved', 'Success', {
+            duration: 2500,
+            panelClass: ['green-snackbar']
+          });
+          return true;
+        }),
         catchError(() => {
           this.snackBar.open('Error saving Application', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
           this.disableIncomplete = false;
           return of(false);
         })
       )
-      .pipe(
-        mergeMap(() => {
-          this.savedFormData = saveData;
-          this.updateApplicationInStore();
-          this.snackBar.open('Application has been saved', 'Success', {
-            duration: 2500,
-            panelClass: ['green-snackbar']
-          });
-          return of(true);
-        })
-      )
       .pipe(takeWhile(() => this.componentActive))
-      .subscribe(() => {
+      .subscribe((success) => {
+        if (!success) {
+          return;
+        }
         this.saveComplete.emit(true);
         this.snackBar.open('Application Submitted to the Branch for Review', 'Success', {
           duration: 2500,
@@ -1902,6 +2004,7 @@ export class ApplicationComponent extends FormBase implements OnInit {
     if (
       this.application.applicationType.showPropertyDetails &&
       !this.form.get('establishmentName').value &&
+      this.application.applicationType.name !== ApplicationTypeNames.RequestTermChange &&
       this.application?.applicationType?.name != ApplicationTypeNames.TiedHouseExemptionApplication
     ) {
       valid = false;
@@ -2150,6 +2253,29 @@ export class ApplicationComponent extends FormBase implements OnInit {
         this.validationMessages.push(
           'Patio area - You will take appropriate measures to maintain care and control? Field is required.'
         );
+      }
+    }
+
+    if (
+      this.LGApprovalsFeatureIsOn &&
+      this.showFormControl(this.application.applicationType.lGandPoliceSelectors) &&
+      this.application.applicationType.lGandPoliceSelectors !== FormControlState.ReadOnly &&
+      !this.form.disabled
+    ) {
+      if (this.policeJurisdictionReqInProgress) {
+        valid = false;
+        this.validationMessages.push('Please wait for the police jurisdictions to finish loading.');
+      } else if (!this.postalCodePoliceJurisdictions.some(
+        (option) => option.id === this.form.get('policeJurisdiction').value?.id
+      )) {
+        valid = false;
+        this.validationMessages.push('Please select an available police jurisdiction.');
+      }
+      if (!this.INRequestInProgress && !this.postalCodeLocalGovernments.some(
+        (option) => option.id === this.form.get('indigenousNation').value?.id
+      )) {
+        valid = false;
+        this.validationMessages.push('Please select an available local government or Indigenous Nation.');
       }
     }
 

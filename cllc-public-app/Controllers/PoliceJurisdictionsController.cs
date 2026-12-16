@@ -33,7 +33,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
         }
 
         [HttpGet("autocomplete")]
-        public async Task<ActionResult> GetPoliceJurisdictions(string name)
+        public async Task<ActionResult> GetPoliceJurisdictions(string name = null)
         {
             var results = new List<AutoCompleteListItem>();
             try

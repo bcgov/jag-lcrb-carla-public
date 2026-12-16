@@ -150,6 +150,9 @@ export class LicencesComponent extends FormBase implements OnInit {
         proposedLicences.forEach((licence) => {
           licence.licenceTypeName = `Deemed - ${licence.licenceTypeName}`;
         });
+        const outgoingDeemedLicenceIds = new Set(
+          licenses.filter((lic) => lic.transferApplicationConclusivelyDeemed).map((lic) => lic.licenseId)
+        );
         const combinedLicences = [
           // do not show transfers if the corresponding application is 'deemed'
           ...licenses.filter(
@@ -157,8 +160,7 @@ export class LicencesComponent extends FormBase implements OnInit {
           ),
           ...operatedLicences,
           ...proposedLicences.filter((lic) => lic.checklistConclusivelyDeem)
-        ];
-
+        ].filter((lic) => !outgoingDeemedLicenceIds.has(lic.licenseId));
         combinedLicences.forEach((licence: ApplicationLicenseSummary) => {
           licence.headerRowSpan = 1;
           licence.hasPaidForRenewalApplication = this.hasPaidForRenewalApplication(licence);
