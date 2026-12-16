@@ -70,6 +70,8 @@ namespace Gov.Lclb.Cllb.Public.Models
                         ApplicationTypeName = item.adoxio_ApplicationType?.Name,
                         EndorsementId = endorsementId,
                         EndorsementName = item.adoxio_name,
+                        IsActive = item.statecode == adoxio_endorsement_statecode.Active &&
+                                   item.statuscode == adoxio_endorsement_statuscode.Active,
                         HoursOfServiceList = hoursOfServiceTask.Result,
                         AreaCapacity = areaCapacityTask.Result
                     };
