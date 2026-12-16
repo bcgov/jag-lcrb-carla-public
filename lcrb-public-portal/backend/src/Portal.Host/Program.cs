@@ -1,7 +1,9 @@
 using Portal.Accounts;
 using Portal.Applications;
 using Portal.Assistant;
+using Portal.Host.Configuration;
 using Portal.Host.HealthChecks;
+using Portal.Host.Observability;
 using Portal.Identity;
 using Portal.Integrations.Dataverse;
 using Portal.Integrations.Documents;
@@ -20,43 +22,59 @@ using Portal.SpecialEvents;
 using Portal.Staff;
 
 var builder = WebApplication.CreateBuilder(args);
+using var startupLogger = ObservabilityExtensions.CreateStartupLogger(
+    builder.Environment.IsDevelopment()
+);
 
-builder
-    .Services.AddAccountsModule()
-    .AddApplicationsModule()
-    .AddAssistantModule()
-    .AddIdentityModule()
-    .AddLegalEntityModule()
-    .AddLicencesModule()
-    .AddPartnersModule()
-    .AddReferenceDataModule()
-    .AddSpecialEventsModule()
-    .AddStaffModule()
-    .AddDataverseIntegration()
-    .AddDocumentsIntegration()
-    .AddGeocodingIntegration()
-    .AddIdentityDirectoryIntegration()
-    .AddNotificationsIntegration()
-    .AddOneStopIntegration()
-    .AddPaymentsIntegration()
-    .AddPdfIntegration()
-    .AddRegistriesIntegration()
-    .AddPortalHealthChecks();
+try
+{
+    builder.Configuration.AddTierSettings(builder.Environment.ContentRootFileProvider);
+    builder.AddPortalObservability();
 
-var app = builder.Build();
+    builder
+        .Services.AddAccountsModule()
+        .AddApplicationsModule()
+        .AddAssistantModule()
+        .AddIdentityModule()
+        .AddLegalEntityModule()
+        .AddLicencesModule()
+        .AddPartnersModule()
+        .AddReferenceDataModule()
+        .AddSpecialEventsModule()
+        .AddStaffModule()
+        .AddDataverseIntegration()
+        .AddDocumentsIntegration()
+        .AddGeocodingIntegration()
+        .AddIdentityDirectoryIntegration()
+        .AddNotificationsIntegration()
+        .AddOneStopIntegration()
+        .AddPaymentsIntegration()
+        .AddPdfIntegration()
+        .AddRegistriesIntegration()
+        .AddPortalHealthChecks();
 
-app.MapPortalHealthChecks();
-app.MapAccountsEndpoints();
-app.MapApplicationsEndpoints();
-app.MapAssistantEndpoints();
-app.MapIdentityEndpoints();
-app.MapLegalEntityEndpoints();
-app.MapLicencesEndpoints();
-app.MapPartnersEndpoints();
-app.MapReferenceDataEndpoints();
-app.MapSpecialEventsEndpoints();
-app.MapStaffEndpoints();
+    var app = builder.Build();
 
-app.Run();
+    app.UsePortalObservability();
+
+    app.MapPortalHealthChecks();
+    app.MapAccountsEndpoints();
+    app.MapApplicationsEndpoints();
+    app.MapAssistantEndpoints();
+    app.MapIdentityEndpoints();
+    app.MapLegalEntityEndpoints();
+    app.MapLicencesEndpoints();
+    app.MapPartnersEndpoints();
+    app.MapReferenceDataEndpoints();
+    app.MapSpecialEventsEndpoints();
+    app.MapStaffEndpoints();
+
+    app.Run();
+}
+catch (Exception error) when (error is not HostAbortedException)
+{
+    startupLogger.Fatal(error, "Host stopped unexpectedly");
+    throw;
+}
 
 public partial class Program;

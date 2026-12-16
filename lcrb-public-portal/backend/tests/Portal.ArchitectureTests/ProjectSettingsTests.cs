@@ -40,10 +40,10 @@ public class ProjectSettingsTests
 
     [Theory]
     [MemberData(nameof(AllProjects))]
-    public void Source_projects_have_no_package_references(string name)
+    public void Modules_and_shared_kernel_have_no_package_references(string name)
     {
         var project = Backend.Find(name);
-        if (project.Kind is ProjectKind.Test)
+        if (project.Kind is not (ProjectKind.Module or ProjectKind.SharedKernel))
         {
             return;
         }

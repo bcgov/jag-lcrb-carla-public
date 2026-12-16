@@ -547,6 +547,7 @@ Put a test in the folder that matches the code: `Portal.UnitTests/Licences/Domai
 
 - No Platform ports exist yet. Add the data port (`IRecordStore` in the examples), the current user (`ICurrentUser`) and the clock before the first module uses them.
 - `Portal.SharedKernel` is empty. Add the result and error types with the first use case.
-- The host folders other than `HealthChecks` are empty. Authentication, authorisation, problem details, OpenAPI and observability are not set up.
+- The host folders other than `HealthChecks` and `Observability` are empty. Authentication, authorisation, problem details and OpenAPI are not set up.
+- Logging is set up, but no correlation header exists, no user ID claim exists and the outbound timing handler is not attached to a client.
 - The integration library is not referenced yet. Each integration has only an empty registration.
 - No module has endpoints. Only the health endpoints exist.

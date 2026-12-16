@@ -23,6 +23,7 @@ public class StructureTests
             "Directory.Packages.props",
             "src/Portal.SharedKernel/Portal.SharedKernel.csproj",
             "src/Portal.Platform/Portal.Platform.csproj",
+            "src/Portal.Platform/Observability",
             "src/Portal.Host/Portal.Host.csproj",
             "src/Portal.Host/Program.cs",
             "src/Portal.Host/Configuration",
