@@ -21,13 +21,14 @@ using Portal.ReferenceData;
 using Portal.SpecialEvents;
 using Portal.Staff;
 
-var builder = WebApplication.CreateBuilder(args);
+// Before the builder, so a broken settings file is also logged in the same format.
 using var startupLogger = ObservabilityExtensions.CreateStartupLogger(
-    builder.Environment.IsDevelopment()
+    Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == Environments.Development
 );
 
 try
 {
+    var builder = WebApplication.CreateBuilder(args);
     builder.Configuration.AddTierSettings(builder.Environment.ContentRootFileProvider);
     builder.AddPortalObservability();
 

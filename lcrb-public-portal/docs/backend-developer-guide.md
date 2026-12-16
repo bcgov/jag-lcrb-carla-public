@@ -106,9 +106,9 @@ Serilog writes the logs, set up in `src/Portal.Host/Observability/`.
 | Request line | One per request: `RequestMethod`, `Endpoint` (route pattern, empty when no route matched), `StatusCode`, `ElapsedMs`. Debug for `/healthz` and `/hc` probes, Error for 5xx or an exception, else Information |
 | Fields on every line in a request | `CorrelationId` (the ASP.NET Core request ID until a correlation header sets it), `UserId` (the `portal_user_id` claim, empty until sign-in exists), trace and span IDs (`@tr`, `@sp` in JSON) |
 | Outbound calls | `Portal.Platform.Observability.OutboundCallTimingHandler` logs dependency, method, host, status and `ElapsedMs` for each call. Attach it to an `HttpClient` with `AddHttpMessageHandler` |
-| Startup failure | Written as a Fatal line in the same format before the host stops |
+| Startup failure | Written as a Fatal line in the same format before the host stops, including a broken settings file |
 
-Personal data rule: log IDs only. Never names, email addresses, licence data, tokens, query strings, headers, bodies or raw paths. The raw `RequestPath` that ASP.NET Core adds is removed from every line.
+Personal data rule: log IDs only. Never names, email addresses, licence data, tokens, query strings, headers, bodies or raw paths. The raw `RequestPath` that ASP.NET Core adds is removed from every line. A request that fails with an exception logs the exception with its message and stack trace, so exception messages also carry IDs only: never put personal data, tokens or full URLs in an exception message.
 
 Check the logs locally:
 
