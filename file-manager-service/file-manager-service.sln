@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AzureBlobStorage", "..\cllc
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AzureBlobStorage.Tests", "..\cllc-interfaces-test\AzureBlobStorage\AzureBlobStorage.Tests.csproj", "{F73B97D0-0C46-0A20-E147-24857641131C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "file-manager-service-test", "..\file-manager-service-test\file-manager-service-test.csproj", "{C110F74E-3D8E-4D6F-BFD2-E649973D1686}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,6 +35,10 @@ Global
 		{F73B97D0-0C46-0A20-E147-24857641131C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F73B97D0-0C46-0A20-E147-24857641131C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F73B97D0-0C46-0A20-E147-24857641131C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C110F74E-3D8E-4D6F-BFD2-E649973D1686}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C110F74E-3D8E-4D6F-BFD2-E649973D1686}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C110F74E-3D8E-4D6F-BFD2-E649973D1686}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C110F74E-3D8E-4D6F-BFD2-E649973D1686}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

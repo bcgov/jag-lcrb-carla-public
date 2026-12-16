@@ -33,4 +33,8 @@
     <ProjectReference Include="..\cllc-interfaces\AzureBlobStorage\AzureBlobStorage.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="FileManagerService.Tests" />
+  </ItemGroup>
+
 </Project>
