@@ -73,7 +73,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
             "UploadFileWithFolderPath - Folder path ensured at: {ServerRelativeUrl}",
             result.ServerRelativeUrl
         );
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         _logger.LogDebug(
             "UploadFileWithFolderPath - Uploading file {FileName} to {ServerRelativeUrl}",
@@ -151,7 +151,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         }
 
         _logger.LogDebug("_ensureFolderPath - Creating SharePointFileManager");
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         var documentListTitle = SharePointConstants.GetDocumentListTitle(request.EntityName);
         var documentTemplateUrlPart = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
@@ -387,7 +387,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
     /// <returns></returns>
     public async Task<FolderItem> _ensureFolderOne(EnsureFolderPathRequest request)
     {
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         var documentTemplateUrlPart = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
         var segment = request.FolderPath[0];
@@ -442,7 +442,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
             return null;
         }
 
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         var segment = request.FolderPath[1];
         var folderName = segment.FolderName;
@@ -493,7 +493,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
             return null;
         }
 
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         var segment = request.FolderPath[2];
         var folderName = segment.FolderName;
@@ -606,7 +606,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
             folderName,
             parentRelativePath
         );
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         var sanitizedFolderName = SharePointUtils.RemoveInvalidCharacters(folderName, entityName);
         _logger.LogDebug("CreateFolder - Sanitized folder name: {SanitizedFolderName}", sanitizedFolderName);
@@ -632,7 +632,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
             folderGuidSegment,
             parentRelativePath
         );
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         var folderName = _buildFolderNameFromSegment(folderNameSegment, folderGuidSegment);
         _logger.LogDebug("CreateFolder (with segments) - Built folder name: {FolderName}", folderName);

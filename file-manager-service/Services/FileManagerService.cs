@@ -27,11 +27,20 @@ public partial class FileManagerService : FileManager.FileManagerBase
     private readonly IConfiguration _configuration;
     private readonly ILogger<FileManagerService> _logger;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly Func<ISharePointFileManager> _sharePointFileManagerFactory;
 
     public FileManagerService(IConfiguration configuration, ILoggerFactory loggerFactory)
+        : this(configuration, loggerFactory, () => SharePointFileManager.Create(configuration, loggerFactory)) { }
+
+    internal FileManagerService(
+        IConfiguration configuration,
+        ILoggerFactory loggerFactory,
+        Func<ISharePointFileManager> sharePointFileManagerFactory
+    )
     {
         _configuration = configuration;
         _loggerFactory = loggerFactory;
+        _sharePointFileManagerFactory = sharePointFileManagerFactory;
         _logger = _loggerFactory.CreateLogger<FileManagerService>();
         _logger.LogDebug(
             "[FileManagerService] Constructor - ILoggerFactory is {LoggerFactoryStatus}",
@@ -57,7 +66,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
 
         var logFolder = request.FolderName;
 
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         var listTitle = SharePointConstants.GetDocumentListTitle(request.EntityName);
         var urlTitle = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
@@ -221,7 +230,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
             return Task.FromResult(result);
         }
 
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         _logger.LogDebug("[FileManagerService] FileExists - Getting file details list");
         List<SharePointFileDetailsList> fileDetailsList = null;
@@ -294,7 +303,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
             "[FileManagerService] CreateDocumentLibraryIfMissing - START - ListTitle: {ListTitle}",
             listTitle
         );
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
         var exists = _sharePointFileManager.DocumentLibraryExists(listTitle).GetAwaiter().GetResult();
         _logger.LogDebug("[FileManagerService] CreateDocumentLibraryIfMissing - Library exists: {Exists}", exists);
         if (!exists)
@@ -326,7 +335,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
 
         var logUrl = request.ServerRelativeUrl;
 
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         _logger.LogDebug("[FileManagerService] DeleteFile - Calling SharePoint delete");
         try
@@ -384,7 +393,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         }
 
         var logUrl = request.ServerRelativeUrl;
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         _logger.LogDebug("[FileManagerService] DownloadFile - Calling SharePoint download");
         try
@@ -451,7 +460,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         var logFileName = request.FileName;
         var logFolderName = request.FolderName;
 
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         var listTitle = SharePointConstants.GetDocumentListTitle(request.EntityName);
         var documentTemplateUrlPart = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
@@ -593,7 +602,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
             documentTemplateUrlPart
         );
         List<SharePointFileDetailsList> fileDetailsList = null;
-        var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+        var _sharePointFileManager = _sharePointFileManagerFactory();
         _logger.LogDebug("[FileManagerService] FolderFiles - SharePointFileManager created");
         try
         {
@@ -762,7 +771,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
 
         try
         {
-            var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
+            var _sharePointFileManager = _sharePointFileManagerFactory();
 
             // Ask SharePoint whether this filename would be truncated upon upload
             var urlTitle = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);

@@ -1,13 +1,10 @@
-﻿using System;
-using System.Net.Http;
-using System.Text;
+﻿using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -18,6 +15,9 @@ using Serilog.Debugging;
 using Serilog.Events;
 using Serilog.Exceptions;
 using Serilog.Sinks.Splunk;
+using System;
+using System.Net.Http;
+using System.Text;
 
 namespace Gov.Lclb.Cllb.Services.FileManager
 {
@@ -34,7 +34,7 @@ namespace Gov.Lclb.Cllb.Services.FileManager
         // For more information on how to configure your application, visit https://go.microsoft.com/fwlink/?LinkID=398940
         public void ConfigureServices(IServiceCollection services)
         {
-            services.AddIdentity<IdentityUser, IdentityRole>().AddDefaultTokenProviders();
+            services.AddAzureBlobStorage(Configuration);
 
             if (!string.IsNullOrEmpty(Configuration["JWT_TOKEN_KEY"]))
                 // Configure JWT authentication
@@ -80,6 +80,8 @@ namespace Gov.Lclb.Cllb.Services.FileManager
             });
 
             services.AddControllers();
+
+            services.AddScoped<FileManagerService>();
 
             // health checks.
             services.AddHealthChecks().AddCheck("file-manager-service", () => HealthCheckResult.Healthy("OK"));

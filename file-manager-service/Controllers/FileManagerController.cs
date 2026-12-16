@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace Gov.Lclb.Cllb.Services.FileManager.Controllers;
@@ -23,19 +22,13 @@ namespace Gov.Lclb.Cllb.Services.FileManager.Controllers;
 [Route("api")]
 public class FileManagerController : ControllerBase
 {
-    private readonly IConfiguration _configuration;
     private readonly ILogger<FileManagerController> _logger;
-    private readonly ILoggerFactory _loggerFactory;
+    private readonly FileManagerService _fileManagerService;
 
-    public FileManagerController(
-        IConfiguration configuration,
-        ILogger<FileManagerController> logger,
-        ILoggerFactory loggerFactory
-    )
+    public FileManagerController(ILogger<FileManagerController> logger, FileManagerService fileManagerService)
     {
-        _configuration = configuration;
         _logger = logger;
-        _loggerFactory = loggerFactory;
+        _fileManagerService = fileManagerService;
     }
 
     [AllowAnonymous]
@@ -43,8 +36,7 @@ public class FileManagerController : ControllerBase
     public async Task<IActionResult> GetToken([FromBody] TokenRequest request)
     {
         _logger.LogDebug("[FileManagerController] GetToken - Request: {Request}", JsonSerializer.Serialize(request));
-        var service = new FileManagerService(_configuration, _loggerFactory);
-        var result = await service.GetToken(request, null);
+        var result = await _fileManagerService.GetToken(request, null);
 
         return Ok(
             new
@@ -63,8 +55,7 @@ public class FileManagerController : ControllerBase
             "[FileManagerController] CreateFolder - Request: {Request}",
             JsonSerializer.Serialize(request)
         );
-        var service = new FileManagerService(_configuration, _loggerFactory);
-        var result = await service.CreateFolder(request, null);
+        var result = await _fileManagerService.CreateFolder(request, null);
 
         return Ok(new { resultStatus = result.ResultStatus.ToString(), errorDetail = result.ErrorDetail });
     }
@@ -73,8 +64,7 @@ public class FileManagerController : ControllerBase
     public async Task<IActionResult> FolderFiles([FromBody] FolderFilesRequest request)
     {
         _logger.LogDebug("[FileManagerController] FolderFiles - Request: {Request}", JsonSerializer.Serialize(request));
-        var service = new FileManagerService(_configuration, _loggerFactory);
-        var result = await service.FolderFiles(request, null);
+        var result = await _fileManagerService.FolderFiles(request, null);
 
         return Ok(result);
     }
@@ -83,8 +73,7 @@ public class FileManagerController : ControllerBase
     public async Task<IActionResult> DeleteFile([FromBody] DeleteFileRequest request)
     {
         _logger.LogDebug("[FileManagerController] DeleteFile - Request: {Request}", JsonSerializer.Serialize(request));
-        var service = new FileManagerService(_configuration, _loggerFactory);
-        var result = await service.DeleteFile(request, null);
+        var result = await _fileManagerService.DeleteFile(request, null);
 
         return Ok(new { resultStatus = result.ResultStatus.ToString(), errorDetail = result.ErrorDetail });
     }
@@ -96,8 +85,7 @@ public class FileManagerController : ControllerBase
             "[FileManagerController] DownloadFile - Request: {Request}",
             JsonSerializer.Serialize(request)
         );
-        var service = new FileManagerService(_configuration, _loggerFactory);
-        var result = await service.DownloadFile(request, null);
+        var result = await _fileManagerService.DownloadFile(request, null);
 
         return Ok(
             new
@@ -113,8 +101,7 @@ public class FileManagerController : ControllerBase
     public async Task<IActionResult> FileExists([FromBody] FileExistsRequest request)
     {
         _logger.LogDebug("[FileManagerController] FileExists - Request: {Request}", JsonSerializer.Serialize(request));
-        var service = new FileManagerService(_configuration, _loggerFactory);
-        var result = await service.FileExists(request, null);
+        var result = await _fileManagerService.FileExists(request, null);
 
         return Ok(new { resultStatus = result.ResultStatus.ToString(), errorDetail = result.ErrorDetail });
     }
@@ -130,8 +117,6 @@ public class FileManagerController : ControllerBase
             dto.ContentType,
             dto.Data?.Length ?? 0
         );
-        var service = new FileManagerService(_configuration, _loggerFactory);
-
         var request = new UploadFileRequest
         {
             EntityName = dto.EntityName,
@@ -141,7 +126,7 @@ public class FileManagerController : ControllerBase
             Data = Google.Protobuf.ByteString.CopyFrom(Convert.FromBase64String(dto.Data)),
         };
 
-        var result = await service.UploadFile(request, null);
+        var result = await _fileManagerService.UploadFile(request, null);
 
         return Ok(
             new
@@ -170,8 +155,7 @@ public class FileManagerController : ControllerBase
             "[FileManagerController] GetTruncatedFilename - Request: {Request}",
             JsonSerializer.Serialize(request)
         );
-        var service = new FileManagerService(_configuration, _loggerFactory);
-        var result = await service.GetTruncatedFilename(request, null);
+        var result = await _fileManagerService.GetTruncatedFilename(request, null);
 
         return Ok(
             new
@@ -190,8 +174,6 @@ public class FileManagerController : ControllerBase
             "[FileManagerController] EnsureFolderPath - Request: {Request}",
             JsonSerializer.Serialize(dto)
         );
-        var service = new FileManagerService(_configuration, _loggerFactory);
-
         var request = new EnsureFolderPathRequest { EntityName = dto.EntityName };
 
         _logger.LogInformation(
@@ -218,7 +200,7 @@ public class FileManagerController : ControllerBase
             }
         }
 
-        var result = await service.EnsureFolderPath(request, null);
+        var result = await _fileManagerService.EnsureFolderPath(request, null);
 
         return Ok(
             new
@@ -255,8 +237,6 @@ public class FileManagerController : ControllerBase
             dto.FolderPath?.Count ?? 0,
             dto.Data?.Length ?? 0
         );
-        var service = new FileManagerService(_configuration, _loggerFactory);
-
         var request = new UploadFileWithFolderPathRequest
         {
             EntityName = dto.EntityName,
@@ -289,7 +269,7 @@ public class FileManagerController : ControllerBase
             }
         }
 
-        var result = await service.UploadFileWithFolderPath(request, null);
+        var result = await _fileManagerService.UploadFileWithFolderPath(request, null);
 
         return Ok(
             new
