@@ -100,7 +100,7 @@ Serilog writes the logs, set up in `src/Portal.Host/Observability/`.
 | Item | Behaviour |
 |---|---|
 | Console format | Plain text in Development; compact JSON in every other environment |
-| Splunk | HTTP Event Collector sink when `SPLUNK_COLLECTOR_URL` and `SPLUNK_TOKEN` are set; TLS certificates are checked |
+| Splunk | HTTP Event Collector sink when `SPLUNK_COLLECTOR_URL` and `SPLUNK_TOKEN` are set; TLS certificates are checked. Delivery errors, such as a rejected token or an unreachable collector, are written to stderr through the Serilog self log, so they show in the pod logs: `oc logs <pod> \| grep -i -E 'splunk\|status code\|emitting'` |
 | Levels | `Serilog:MinimumLevel` in `appsettings.json`: Information, `Microsoft.AspNetCore` at Warning. `appsettings.Development.json` sets `Portal` code to Debug. Override with environment variables such as `Serilog__MinimumLevel__Default=Debug`. `Logging:LogLevel` is not used |
 | Levels for each tier | The current secrets workflow sets `ASPNETCORE_ENVIRONMENT=Production` in every namespace, so the host also loads `appsettings.{DEPLOYMENT_TIER}.json` when `DEPLOYMENT_TIER` is set (`Development`, `Test` or `Production`, from the namespace). It loads after the other appsettings files and before environment variables. A missing file is ignored. A namespace with no `DEPLOYMENT_TIER` uses the default levels |
 | Request line | One per request: `RequestMethod`, `Endpoint` (route pattern, empty when no route matched), `StatusCode`, `ElapsedMs`. Debug for `/healthz` and `/hc` probes, Error for 5xx or an exception, else Information |

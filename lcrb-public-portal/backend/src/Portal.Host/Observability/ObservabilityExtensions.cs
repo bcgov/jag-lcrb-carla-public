@@ -1,5 +1,6 @@
 using Serilog;
 using Serilog.Configuration;
+using Serilog.Debugging;
 using Serilog.Events;
 using Serilog.Formatting.Compact;
 using Serilog.Sinks.Splunk;
@@ -15,6 +16,10 @@ internal static class ObservabilityExtensions
     {
         var isDevelopment = builder.Environment.IsDevelopment();
         var splunk = SplunkSettings.From(builder.Configuration);
+        if (splunk is not null)
+        {
+            ReportSinkErrors(Console.Error);
+        }
 
         builder.Services.AddSerilog(
             (services, logger) =>
@@ -100,7 +105,11 @@ internal static class ObservabilityExtensions
         }
     }
 
-    private static void WriteToSplunk(LoggerSinkConfiguration writeTo, SplunkSettings splunk)
+    // Splunk delivery errors go only to the Serilog self log, so send it to stderr for the pod logs.
+    internal static void ReportSinkErrors(TextWriter writer) =>
+        SelfLog.Enable(TextWriter.Synchronized(writer));
+
+    internal static void WriteToSplunk(LoggerSinkConfiguration writeTo, SplunkSettings splunk)
     {
         if (splunk.Channel is null)
         {
