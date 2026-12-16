@@ -7,6 +7,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { AppState } from '@app/app-state/models/app-state';
 import { Account } from '@models/account.model';
+import { ApplicationLicenseSummary } from '@models/application-license-summary.model';
 import { Store } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { ApplicationDataService } from '@services/application-data.service';
@@ -22,7 +23,9 @@ const applicationDataServiceStub: Partial<ApplicationDataService> = {
 };
 const licenceDataServiceStub: Partial<LicenseDataService> = {
   getAllOperatedLicenses: () => of([]),
-  getAllCurrentLicenses: () => of([])
+  getAllCurrentLicenses: () => of([]),
+  getAllProposedLicenses: () => of([]),
+  getOutstandingBalancePriorInvoices: () => of([])
 };
 const routerStub: Partial<Router> = {};
 const paymentServiceStub: Partial<PaymentDataService> = {};
@@ -67,7 +70,6 @@ describe('LicencesComponent', () => {
   beforeEach(() => {
     fixture = TestBed.createComponent(LicencesComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
   afterEach(() => {
@@ -75,6 +77,34 @@ describe('LicencesComponent', () => {
   });
 
   it('should create', () => {
+    fixture.detectChanges();
     expect(component).toBeTruthy();
+  });
+
+  it('hides outgoing deemed licences and duplicates while retaining other and incoming licences', () => {
+    const licence = (licenseId: string, transferApplicationConclusivelyDeemed = false) =>
+      Object.assign(new ApplicationLicenseSummary(), {
+        licenseId,
+        licenceTypeName: 'Cannabis Retail Store',
+        transferApplicationConclusivelyDeemed
+      });
+    spyOn(TestBed.get(LicenseDataService), 'getAllCurrentLicenses').and.returnValue(
+      of([licence('outgoing', true), licence('not-deemed'), licence('no-transfer')])
+    );
+    spyOn(TestBed.get(LicenseDataService), 'getAllOperatedLicenses').and.returnValue(of([licence('outgoing')]));
+    spyOn(TestBed.get(LicenseDataService), 'getAllProposedLicenses').and.returnValue(
+      of([Object.assign(licence('incoming'), { checklistConclusivelyDeem: true })])
+    );
+
+    fixture.detectChanges();
+
+    expect(component.licenceMappings['Cannabis Retail Store'].map((item) => item.licenseId)).toEqual([
+      'not-deemed',
+      'no-transfer'
+    ]);
+    expect(component.licenceMappings['Operated - Cannabis Retail Store']).toBeUndefined();
+    expect(component.licenceMappings['Deemed - Cannabis Retail Store'].map((item) => item.licenseId)).toEqual([
+      'incoming'
+    ]);
   });
 });
