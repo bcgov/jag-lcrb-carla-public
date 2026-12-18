@@ -352,6 +352,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         => ExecuteAsync<IReadOnlyList<BlobFileDetails>>(nameof(GetFileDetailsListInFolderAsync), async () =>
         {
             await EnsureContainerExistsAsync(cancellationToken).ConfigureAwait(false);
+
             var files = new List<BlobFileDetails>();
             await foreach (var item in _container.GetBlobsByHierarchyAsync(BlobTraits.None, BlobStates.None, "/", key + "/",
                 cancellationToken).ConfigureAwait(false))
@@ -360,17 +361,20 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
                 {
                     continue;
                 }
+
                 var blob = item.Blob;
                 var name = blob.Name[(key.Length + 1)..];
                 if (name.Equals(BlobPathSanitizer.FolderMarker, StringComparison.OrdinalIgnoreCase) || name.Contains('/'))
                 {
                     continue;
                 }
+
                 var type = DocumentType(name);
                 if (!string.IsNullOrEmpty(documentType) && type != documentType)
                 {
                     continue;
                 }
+
                 files.Add(new BlobFileDetails
                 {
                     Name = name,
@@ -382,6 +386,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
                     ServerRelativeUrl = "/" + blob.Name
                 });
             }
+
             return files;
         });
 
