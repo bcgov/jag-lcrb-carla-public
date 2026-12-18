@@ -233,21 +233,13 @@ public partial class FileManagerService : FileManager.FileManagerBase
         );
         var result = new DeleteFileReply();
 
-        if (_configuration["DISABLE_SHAREPOINT_INTEGRATION"] == "true")
-        {
-            _logger.LogDebug("[FileManagerService] DeleteFile - SharePoint integration disabled");
-            result.ResultStatus = ResultStatus.Success;
-            return Task.FromResult(result);
-        }
-
         var logUrl = request.ServerRelativeUrl;
 
-        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         _logger.LogDebug("[FileManagerService] DeleteFile - Calling SharePoint delete");
         try
         {
-            var success = _sharePointFileManager.DeleteFile(request.ServerRelativeUrl).GetAwaiter().GetResult();
+            var success = _fileStorageService.DeleteFileAsync(request.ServerRelativeUrl).GetAwaiter().GetResult();
 
             if (success)
             {
@@ -258,19 +250,6 @@ public partial class FileManagerService : FileManager.FileManagerBase
             {
                 result.ResultStatus = ResultStatus.Fail;
             }
-        }
-        catch (SharePointRestException ex)
-        {
-            result.ResultStatus = ResultStatus.Fail;
-            result.ErrorDetail = $"DeleteFile - ERROR in deleting file {logUrl}";
-            _logger.LogError(
-                ex,
-                "{ErrorDetail} - Status: {StatusCode}, Request: {RequestUri}, Response: {Response}",
-                result.ErrorDetail,
-                ex.Response?.StatusCode,
-                ex.Request?.RequestUri,
-                ex.Response?.Content
-            );
         }
         catch (Exception e)
         {
