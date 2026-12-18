@@ -270,21 +270,12 @@ public partial class FileManagerService : FileManager.FileManagerBase
         );
         var result = new DownloadFileReply();
 
-        if (_configuration["DISABLE_SHAREPOINT_INTEGRATION"] == "true")
-        {
-            _logger.LogDebug("[FileManagerService] DownloadFile - SharePoint integration disabled");
-            result.ResultStatus = ResultStatus.Success;
-            result.Data = ByteString.CopyFrom(new byte[0]);
-            return Task.FromResult(result);
-        }
-
         var logUrl = request.ServerRelativeUrl;
-        var _sharePointFileManager = _sharePointFileManagerFactory();
 
-        _logger.LogDebug("[FileManagerService] DownloadFile - Calling SharePoint download");
+        _logger.LogDebug("[FileManagerService] DownloadFile - Calling storage service download");
         try
         {
-            var data = _sharePointFileManager.DownloadFile(request.ServerRelativeUrl).GetAwaiter().GetResult();
+            var data = _fileStorageService.DownloadFileAsync(request.ServerRelativeUrl).GetAwaiter().GetResult();
 
             if (data != null)
             {
@@ -300,19 +291,6 @@ public partial class FileManagerService : FileManager.FileManagerBase
             {
                 result.ResultStatus = ResultStatus.Fail;
             }
-        }
-        catch (SharePointRestException ex)
-        {
-            result.ResultStatus = ResultStatus.Fail;
-            result.ErrorDetail = $"DownloadFile - ERROR in downloading file {logUrl}";
-            _logger.LogError(
-                ex,
-                "{ErrorDetail} - Status: {StatusCode}, Request: {RequestUri}, Response: {Response}",
-                result.ErrorDetail,
-                ex.Response?.StatusCode,
-                ex.Request?.RequestUri,
-                ex.Response?.Content
-            );
         }
         catch (Exception e)
         {
