@@ -56,11 +56,10 @@ public partial class FileManagerService : FileManager.FileManagerBase
 
         var logFolder = request.FolderName;
 
-        var listTitle = SharePointConstants.GetDocumentListTitle(request.EntityName);
         var urlTitle = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
         _logger.LogDebug(
             "[FileManagerService] CreateFolder - ListTitle: {ListTitle}, UrlTitle: {UrlTitle}",
-            listTitle,
+            request.FolderName,
             urlTitle
         );
 
@@ -69,7 +68,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         try
         {
             var folderExistsResult1 = _fileStorageService
-                .FolderExistsAsync(urlTitle, listTitle)
+                .FolderExistsAsync(urlTitle, request.FolderName)
                 .GetAwaiter()
                 .GetResult();
             if (folderExistsResult1)
@@ -96,7 +95,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
             {
                 _fileStorageService.CreateFolderAsync(urlTitle, request.FolderName).GetAwaiter().GetResult();
                 var folderExistsResult2 = _fileStorageService
-                    .FolderExistsAsync(urlTitle, listTitle)
+                    .FolderExistsAsync(urlTitle, request.FolderName)
                     .GetAwaiter()
                     .GetResult();
                 if (folderExistsResult2)
@@ -105,7 +104,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
                     _logger.LogInformation(
                         "[FileManagerService] CreateFolder - successfully created folder {FolderName} in {ListTitle}",
                         logFolder,
-                        listTitle
+                        request.FolderName
                     );
                 }
             }
