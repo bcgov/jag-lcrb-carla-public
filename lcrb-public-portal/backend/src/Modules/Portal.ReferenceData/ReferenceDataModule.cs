@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Portal.ReferenceData.Endpoints;
 
 namespace Portal.ReferenceData;
 
@@ -10,5 +11,5 @@ public static class ReferenceDataModule
 
     public static IEndpointRouteBuilder MapReferenceDataEndpoints(
         this IEndpointRouteBuilder endpoints
-    ) => endpoints;
+    ) => endpoints.MapCacheEndpoints();
 }
