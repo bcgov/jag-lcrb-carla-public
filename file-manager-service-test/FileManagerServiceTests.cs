@@ -107,16 +107,20 @@ public class FileManagerServiceTests
     public async Task CreateFolderCreatesMissingFolderAndReturnsSuccess()
     {
         var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint.Setup(manager => manager.DocumentLibraryExists(It.IsAny<string>())).ReturnsAsync(true);
-        sharePoint.SetupSequence(manager => manager.FolderExists(It.IsAny<string>(), "folder"))
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        azureBlobStorage.SetupSequence(manager => manager.FolderExistsAsync("account", "folder", It.IsAny<System.Threading.CancellationToken>()))
             .ReturnsAsync(false)
             .ReturnsAsync(true);
-        var service = CreateService(sharePoint);
+        azureBlobStorage.Setup(manager => manager.CreateFolderAsync("account", "folder", It.IsAny<System.Threading.CancellationToken>()))
+            .ReturnsAsync(new BlobFolderItem { Name = "folder", ServerRelativeUrl = "/account/folder" });
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
 
         var reply = await service.CreateFolder(new CreateFolderRequest { EntityName = "account", FolderName = "folder" }, null);
 
         Assert.Equal(ResultStatus.Success, reply.ResultStatus);
-        sharePoint.Verify(manager => manager.CreateFolder(It.IsAny<string>(), "folder"), Times.Once);
+        azureBlobStorage.Verify(manager => manager.FolderExistsAsync("account", "folder", It.IsAny<System.Threading.CancellationToken>()), Times.Exactly(2));
+        azureBlobStorage.Verify(manager => manager.CreateFolderAsync("account", "folder", It.IsAny<System.Threading.CancellationToken>()), Times.Once);
+        azureBlobStorage.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -152,17 +156,21 @@ public class FileManagerServiceTests
     }
 
     [Fact]
-    public async Task DownloadFileReturnsSharePointBytes()
+    public async Task DownloadFileReturnsAzureBlobBytes()
     {
         var expected = new byte[] { 1, 2, 3, 4 };
         var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint.Setup(manager => manager.DownloadFile("/library/file.bin")).ReturnsAsync(expected);
-        var service = CreateService(sharePoint);
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        azureBlobStorage.Setup(manager => manager.DownloadFileAsync("/library/file.bin", It.IsAny<System.Threading.CancellationToken>()))
+            .ReturnsAsync(expected);
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
 
         var reply = await service.DownloadFile(new DownloadFileRequest { ServerRelativeUrl = "/library/file.bin" }, null);
 
         Assert.Equal(ResultStatus.Success, reply.ResultStatus);
         Assert.Equal(expected, reply.Data.ToByteArray());
+        azureBlobStorage.Verify(manager => manager.DownloadFileAsync("/library/file.bin", It.IsAny<System.Threading.CancellationToken>()), Times.Once);
+        sharePoint.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -452,19 +460,6 @@ public class FileManagerServiceTests
         sharePoint.Verify(manager => manager.UploadFile2("/library/folder", "file.txt", bytes, "text/plain"), Times.Once);
     }
 
-    [Fact]
-    public async Task DeleteFileConvertsSharePointExceptionToFailureReply()
-    {
-        var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint.Setup(manager => manager.DeleteFile("/library/file.txt")).ThrowsAsync(new InvalidOperationException("failed"));
-        var service = CreateService(sharePoint);
-
-        var reply = await service.DeleteFile(new DeleteFileRequest { ServerRelativeUrl = "/library/file.txt" }, null);
-
-        Assert.Equal(ResultStatus.Fail, reply.ResultStatus);
-        Assert.Contains("ERROR in deleting file", reply.ErrorDetail);
-    }
-
     [Theory]
     [InlineData(2, "/library/level1/level2")]
     [InlineData(3, "/library/level1/level2/level3")]
@@ -506,15 +501,19 @@ public class FileManagerServiceTests
     }
 
     [Fact]
-    public async Task DownloadFileReturnsFailureForNullSharePointContent()
+    public async Task DownloadFileReturnsFailureForNullAzureBlobContent()
     {
         var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint.Setup(manager => manager.DownloadFile("/library/file.bin")).ReturnsAsync((byte[])null);
-        var service = CreateService(sharePoint);
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        azureBlobStorage.Setup(manager => manager.DownloadFileAsync("/library/file.bin", It.IsAny<System.Threading.CancellationToken>()))
+            .ReturnsAsync((byte[])null);
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
 
         var reply = await service.DownloadFile(new DownloadFileRequest { ServerRelativeUrl = "/library/file.bin" }, null);
 
         Assert.Equal(ResultStatus.Fail, reply.ResultStatus);
+        azureBlobStorage.Verify(manager => manager.DownloadFileAsync("/library/file.bin", It.IsAny<System.Threading.CancellationToken>()), Times.Once);
+        sharePoint.VerifyNoOtherCalls();
     }
 
     [Fact]

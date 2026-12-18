@@ -311,8 +311,9 @@ public class AzureBlobStorageServiceTests
 
         public StorageFixture(bool ensureContainer = false)
         {
+            var containerName = "documents-test";
             var client = new Mock<BlobServiceClient>();
-            client.Setup(c => c.GetBlobContainerClient("documents")).Returns(Container.Object);
+            client.Setup(c => c.GetBlobContainerClient(containerName)).Returns(Container.Object);
             Container.Setup(c => c.GetBlobClient(It.IsAny<string>())).Returns((string name) => Blob(name).Object);
             Container.Setup(c => c.CreateIfNotExistsAsync(It.IsAny<PublicAccessType>(), It.IsAny<IDictionary<string, string>>(),
                 It.IsAny<BlobContainerEncryptionScopeOptions>(), It.IsAny<CancellationToken>()))
@@ -340,6 +341,7 @@ public class AzureBlobStorageServiceTests
                 });
             Service = new AzureBlobStorageService(client.Object, Options.Create(new AzureBlobStorageOptions
             {
+                ContainerName = containerName,
                 ConnectionString = "UseDevelopmentStorage=true", EnsureContainerExists = ensureContainer
             }), NullLogger<AzureBlobStorageService>.Instance);
         }
