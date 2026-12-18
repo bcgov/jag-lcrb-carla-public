@@ -8,7 +8,9 @@ RUN dotnet publish src/Portal.Host/Portal.Host.csproj -c Release -o /app -p:Vers
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
-ENV ASPNETCORE_HTTP_PORTS=8080
-EXPOSE 8080
+# 8081 is the management port: internal endpoints only, never in a Service or route.
+ENV MANAGEMENT_PORT=8081
+ENV ASPNETCORE_HTTP_PORTS=8080;8081
+EXPOSE 8080 8081
 USER app
 ENTRYPOINT ["dotnet", "Portal.Host.dll"]

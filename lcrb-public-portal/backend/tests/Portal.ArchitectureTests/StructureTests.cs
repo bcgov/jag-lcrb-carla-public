@@ -24,6 +24,7 @@ public class StructureTests
             "src/Portal.SharedKernel/Portal.SharedKernel.csproj",
             "src/Portal.Platform/Portal.Platform.csproj",
             "src/Portal.Platform/Observability",
+            "src/Portal.Platform/Data",
             "src/Portal.Host/Portal.Host.csproj",
             "src/Portal.Host/Program.cs",
             "src/Portal.Host/Configuration",
