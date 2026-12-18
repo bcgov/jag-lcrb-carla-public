@@ -1,6 +1,7 @@
 using System.ServiceModel;
 using Microsoft.Extensions.Logging;
 using Microsoft.Xrm.Sdk;
+using Portal.Integrations.Dataverse;
 using Portal.Integrations.Dataverse.Resilience;
 using Portal.Platform.Data;
 using Serilog.Events;
@@ -56,6 +57,33 @@ public class DataverseCallsTests
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
         Assert.Equal("OrganizationServiceFault", entry.Values["ErrorType"]);
+    }
+
+    [Fact]
+    public async Task Failed_connection_logs_the_shared_warning_line()
+    {
+        var logger = new ListLogger<DataverseCalls>();
+        var calls = new DataverseCalls(
+            new DataverseConnection(() => throw new TimeoutException(), new ManualTime()),
+            logger
+        );
+
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            calls.RunAsync(
+                "RetrieveMultiple",
+                "adoxio_licences",
+                (_, _) => Task.FromResult(0),
+                Token
+            )
+        );
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal("dataverse", entry.Values["Dependency"]);
+        Assert.Equal("RetrieveMultiple", entry.Values["Operation"]);
+        Assert.Equal("adoxio_licences", entry.Values["Table"]);
+        Assert.Equal(nameof(TimeoutException), entry.Values["ErrorType"]);
+        Assert.IsType<double>(entry.Values["ElapsedMs"]);
     }
 
     [Fact]

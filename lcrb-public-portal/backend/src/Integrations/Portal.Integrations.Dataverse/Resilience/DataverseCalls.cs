@@ -18,11 +18,11 @@ internal sealed class DataverseCalls(DataverseConnection connection, ILogger<Dat
         CancellationToken cancellationToken
     )
     {
-        var service = connection.Service;
         var start = Stopwatch.GetTimestamp();
         try
         {
-            var result = await call(service, cancellationToken);
+            // Inside the try, so a failed connection is logged and timed like a failed call.
+            var result = await call(connection.Service, cancellationToken);
             logger.LogInformation(
                 "Outbound {Dependency} {Operation} {Table} responded in {ElapsedMs:0.0} ms",
                 Dependency,

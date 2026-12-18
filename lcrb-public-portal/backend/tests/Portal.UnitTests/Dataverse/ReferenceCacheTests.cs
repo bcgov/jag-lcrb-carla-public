@@ -42,4 +42,22 @@ public class ReferenceCacheTests
             await cache.GetAsync("key", () => Task.FromResult(0), CancellationToken.None)
         );
     }
+
+    [Fact]
+    public async Task Shared_load_that_was_cancelled_itself_is_not_kept()
+    {
+        var cache = Cache();
+        await Assert.ThrowsAsync<TaskCanceledException>(() =>
+            cache.GetAsync<int>(
+                "key",
+                () => throw new TaskCanceledException(),
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal(
+            7,
+            await cache.GetAsync("key", () => Task.FromResult(7), CancellationToken.None)
+        );
+    }
 }

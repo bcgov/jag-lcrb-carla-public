@@ -27,7 +27,8 @@ internal sealed class ReferenceCache(IOptions<DataverseOptions> options, TimePro
         {
             return (T)await entry.Value.Value.WaitAsync(cancellationToken);
         }
-        catch (Exception error) when (error is not OperationCanceledException)
+        // Drop a shared load that failed or was cancelled itself; a caller that only stopped waiting keeps it.
+        catch when (entry.Value.Value.IsFaulted || entry.Value.Value.IsCanceled)
         {
             entries.TryRemove(KeyValuePair.Create(key, entry));
             throw;
