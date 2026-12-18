@@ -88,7 +88,8 @@ test('/api is proxied to the backend', async ({ request }) => {
   const response = await request.get('api/healthz');
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('application/json');
-  expect((await response.json()).status).toBe('Healthy');
+  // Degraded when the backend runs without Dataverse settings, as in the local containers.
+  expect(['Healthy', 'Degraded']).toContain((await response.json()).status);
 });
 
 test('every same-origin request on a direct page load stays under the base path', async ({

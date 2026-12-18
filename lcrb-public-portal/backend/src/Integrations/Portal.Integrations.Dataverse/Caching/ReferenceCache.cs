@@ -10,7 +10,12 @@ internal sealed class ReferenceCache(IOptions<DataverseOptions> options, TimePro
 {
     private readonly ConcurrentDictionary<string, Entry> entries = new();
 
-    public async Task<T> GetAsync<T>(string key, Func<Task<T>> load)
+    // The load is shared by all callers of a key, so it gets no caller token; each caller can still stop waiting.
+    public async Task<T> GetAsync<T>(
+        string key,
+        Func<Task<T>> load,
+        CancellationToken cancellationToken
+    )
     {
         var now = time.GetUtcNow();
         var entry = entries.AddOrUpdate(
@@ -20,22 +25,35 @@ internal sealed class ReferenceCache(IOptions<DataverseOptions> options, TimePro
         );
         try
         {
-            return (T)await entry.Value.Value;
+            return (T)await entry.Value.Value.WaitAsync(cancellationToken);
         }
-        catch
+        catch (Exception error) when (error is not OperationCanceledException)
         {
             entries.TryRemove(KeyValuePair.Create(key, entry));
             throw;
         }
 
-        Entry New() =>
-            new(
+        Entry New()
+        {
+            RemoveExpired(now);
+            return new(
                 now.AddMinutes(options.Value.CacheMinutes),
                 new Lazy<Task<object>>(async () => (await load())!)
             );
+        }
     }
 
     public void Clear() => entries.Clear();
+
+    internal int Count => entries.Count;
+
+    private void RemoveExpired(DateTimeOffset now)
+    {
+        foreach (var pair in entries.Where(pair => pair.Value.Expires <= now))
+        {
+            entries.TryRemove(pair);
+        }
+    }
 
     private sealed record Entry(DateTimeOffset Expires, Lazy<Task<object>> Value);
 }

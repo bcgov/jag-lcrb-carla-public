@@ -110,35 +110,40 @@ internal sealed class RecordWrites(DataverseCalls calls, ReferenceCache cache)
         string message,
         string table,
         CancellationToken cancellationToken
-    ) => cache.GetAsync($"message:{message}:{table}", async () =>
-        {
-            var fetch = new XElement(
-                "fetch",
-                new XAttribute("top", 1),
-                new XElement(
-                    "entity",
-                    new XAttribute("name", "sdkmessagefilter"),
-                    new XElement("attribute", new XAttribute("name", "sdkmessagefilterid")),
-                    Filter("primaryobjecttypecode", table),
+    ) =>
+        cache.GetAsync(
+            $"message:{message}:{table}",
+            async () =>
+            {
+                var fetch = new XElement(
+                    "fetch",
+                    new XAttribute("top", 1),
                     new XElement(
-                        "link-entity",
-                        new XAttribute("name", "sdkmessage"),
-                        new XAttribute("from", "sdkmessageid"),
-                        new XAttribute("to", "sdkmessageid"),
-                        new XAttribute("alias", "message"),
-                        Filter("name", message)
+                        "entity",
+                        new XAttribute("name", "sdkmessagefilter"),
+                        new XElement("attribute", new XAttribute("name", "sdkmessagefilterid")),
+                        Filter("primaryobjecttypecode", table),
+                        new XElement(
+                            "link-entity",
+                            new XAttribute("name", "sdkmessage"),
+                            new XAttribute("from", "sdkmessageid"),
+                            new XAttribute("to", "sdkmessageid"),
+                            new XAttribute("alias", "message"),
+                            Filter("name", message)
+                        )
                     )
-                )
-            ).ToString(SaveOptions.DisableFormatting);
-            var result = await calls.RunAsync(
-                "RetrieveMultiple",
-                "sdkmessagefilter",
-                (service, token) =>
-                    service.RetrieveMultipleAsync(new FetchExpression(fetch), token),
-                cancellationToken
-            );
-            return result.Entities.Count > 0;
-        });
+                ).ToString(SaveOptions.DisableFormatting);
+                var result = await calls.RunAsync(
+                    "RetrieveMultiple",
+                    "sdkmessagefilter",
+                    (service, token) =>
+                        service.RetrieveMultipleAsync(new FetchExpression(fetch), token),
+                    CancellationToken.None
+                );
+                return result.Entities.Count > 0;
+            },
+            cancellationToken
+        );
 
     private static XElement Filter(string column, string value) =>
         new(

@@ -1,22 +1,40 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Portal.Platform.Data;
 
 namespace Portal.ReferenceData.Endpoints;
 
 internal static class CacheEndpoints
 {
-    // Not under /api/, so the frontend proxy never passes it; reach it in the cluster only.
     public const string ClearPath = "/internal/reference-data/cache/clear";
 
+    public const string ManagementPortKey = "MANAGEMENT_PORT";
+
+    // Answers only on the management port, which no Service, route or proxy exposes.
     public static IEndpointRouteBuilder MapCacheEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(ClearPath, (IReferenceCache cache) =>
+        var configuration = endpoints.ServiceProvider.GetRequiredService<IConfiguration>();
+        if (!int.TryParse(configuration[ManagementPortKey], out var managementPort))
         {
-            cache.Clear();
-            return Results.NoContent();
-        });
+            return endpoints;
+        }
+
+        endpoints
+            .MapPost(ClearPath, (IReferenceCache cache) =>
+            {
+                cache.Clear();
+                return Results.NoContent();
+            })
+            // The local port of the connection, not the Host header, which a caller can set.
+            .AddEndpointFilter(
+                (context, next) =>
+                    context.HttpContext.Connection.LocalPort == managementPort
+                        ? next(context)
+                        : ValueTask.FromResult<object?>(Results.NotFound())
+            );
         return endpoints;
     }
 }

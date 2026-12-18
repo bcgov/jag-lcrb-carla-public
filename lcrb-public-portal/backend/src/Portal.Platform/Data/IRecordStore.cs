@@ -5,7 +5,7 @@ public interface IRecordStore
 {
     Task<IReadOnlyList<Record>> QueryAsync(RecordQuery query, CancellationToken cancellationToken);
 
-    // Reference data only: rows are kept for the configured cache time.
+    // Fixed reference data queries only: rows are kept for the configured cache time.
     Task<IReadOnlyList<Record>> QueryCachedAsync(
         RecordQuery query,
         CancellationToken cancellationToken

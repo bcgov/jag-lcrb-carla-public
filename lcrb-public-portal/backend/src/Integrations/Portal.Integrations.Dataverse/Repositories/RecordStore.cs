@@ -39,37 +39,48 @@ internal sealed class RecordStore(DataverseCalls calls, ReferenceCache cache, Re
         RecordQuery query,
         CancellationToken cancellationToken
     ) =>
-        cache.GetAsync($"query:{FetchXml.From(query)}", () => QueryAsync(query, cancellationToken));
+        cache.GetAsync(
+            $"query:{FetchXml.From(query)}",
+            () => QueryAsync(query, CancellationToken.None),
+            cancellationToken
+        );
 
     public Task<IReadOnlyList<RecordOption>> GetOptionsAsync(
         string table,
         string column,
         CancellationToken cancellationToken
-    ) => cache.GetAsync<IReadOnlyList<RecordOption>>($"options:{table}.{column}", async () =>
-        {
-            var request = new RetrieveAttributeRequest
+    ) =>
+        cache.GetAsync<IReadOnlyList<RecordOption>>(
+            $"options:{table}.{column}",
+            async () =>
             {
-                EntityLogicalName = table,
-                LogicalName = column,
-            };
-            var response = (RetrieveAttributeResponse)
-                await calls.RunAsync(
-                    "RetrieveAttribute",
-                    table,
-                    (service, token) => service.ExecuteAsync(request, token),
-                    cancellationToken
-                );
-            return response.AttributeMetadata is EnumAttributeMetadata choice
-                ? choice
-                    .OptionSet.Options.Select(option => new RecordOption(
-                        option.Value ?? 0,
-                        option.Label?.UserLocalizedLabel?.Label
-                            ?? option.Label?.LocalizedLabels.FirstOrDefault()?.Label
-                            ?? ""
-                    ))
-                    .ToList()
-                : throw new InvalidOperationException($"{table}.{column} is not a choice column");
-        });
+                var request = new RetrieveAttributeRequest
+                {
+                    EntityLogicalName = table,
+                    LogicalName = column,
+                };
+                var response = (RetrieveAttributeResponse)
+                    await calls.RunAsync(
+                        "RetrieveAttribute",
+                        table,
+                        (service, token) => service.ExecuteAsync(request, token),
+                        CancellationToken.None
+                    );
+                return response.AttributeMetadata is EnumAttributeMetadata choice
+                    ? choice
+                        .OptionSet.Options.Select(option => new RecordOption(
+                            option.Value ?? 0,
+                            option.Label?.UserLocalizedLabel?.Label
+                                ?? option.Label?.LocalizedLabels.FirstOrDefault()?.Label
+                                ?? ""
+                        ))
+                        .ToList()
+                    : throw new InvalidOperationException(
+                        $"{table}.{column} is not a choice column"
+                    );
+            },
+            cancellationToken
+        );
 
     public Task CreateAsync(Record record, CancellationToken cancellationToken) =>
         writes.CreateAsync(record, cancellationToken);

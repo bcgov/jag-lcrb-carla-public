@@ -63,7 +63,8 @@ public class DataverseSetupTests
     private static DataverseConnection Connection(Dictionary<string, string?> settings) =>
         new(
             new ConfigurationBuilder().AddInMemoryCollection(settings).Build(),
-            Options.Create(new DataverseOptions())
+            Options.Create(new DataverseOptions()),
+            TimeProvider.System
         );
 
     private static async Task<HealthStatus> Check(DataverseConnection connection) =>
