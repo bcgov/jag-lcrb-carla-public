@@ -1,15 +1,6 @@
-using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.IdentityModel.Tokens.Jwt;
-using System.Linq;
-using System.Text;
-using System.Text.Json;
-using System.Threading.Tasks;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Gov.Lclb.Cllb.Interfaces;
-using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage;
 using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Services.Interfaces;
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
@@ -17,6 +8,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
+using System;
+using System.Collections.Generic;
+using System.IdentityModel.Tokens.Jwt;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 
 namespace Gov.Lclb.Cllb.Services.FileManager;
 
@@ -28,7 +25,6 @@ public partial class FileManagerService : FileManager.FileManagerBase
 {
     private readonly IConfiguration _configuration;
     private readonly ILogger<FileManagerService> _logger;
-    private readonly ILoggerFactory _loggerFactory;
     private readonly Func<ISharePointFileManager> _sharePointFileManagerFactory;
     private readonly IAzureBlobStorageService _fileStorageService;
 
@@ -36,14 +32,13 @@ public partial class FileManagerService : FileManager.FileManagerBase
         IConfiguration configuration,
         ILoggerFactory loggerFactory,
         Func<ISharePointFileManager> sharePointFileManagerFactory,
-        IAzureBlobStorageService fileStorageService
+        IAzureBlobStorageService fileStorageService 
     )
     {
         _configuration = configuration;
-        _loggerFactory = loggerFactory;
         _sharePointFileManagerFactory = sharePointFileManagerFactory;
         _fileStorageService = fileStorageService;
-        _logger = _loggerFactory.CreateLogger<FileManagerService>();
+        _logger = loggerFactory.CreateLogger<FileManagerService>();
         _logger.LogDebug(
             "[FileManagerService] Constructor - ILoggerFactory is {LoggerFactoryStatus}",
             loggerFactory == null ? "NULL" : "available"
@@ -478,7 +473,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         return Task.FromResult(result);
     }
 
-    public override Task<FolderFilesReply> FolderFiles(FolderFilesRequest request, ServerCallContext context)
+    public override async Task<FolderFilesReply> FolderFiles(FolderFilesRequest request, ServerCallContext context)
     {
         _logger.LogDebug(
             "[FileManagerService] FolderFiles - START - EntityName: {EntityName}, FolderName: {FolderName}, DocumentType: {DocumentType}",
@@ -488,141 +483,50 @@ public partial class FileManagerService : FileManager.FileManagerBase
         );
         var result = new FolderFilesReply();
 
-        if (_configuration["DISABLE_SHAREPOINT_INTEGRATION"] == "true")
-        {
-            _logger.LogDebug("[FileManagerService] FolderFiles - SharePoint integration disabled");
-            result.ResultStatus = ResultStatus.Success;
-            result.Files.Add(
-                new FileSystemItem
-                {
-                    DocumentType = request.DocumentType,
-                    Name = "disable_sharepoint_integration.pdf",
-                    ServerRelativeUrl =
-                        $"/adoxio_application/{request.FolderName}/{request.DocumentType}__disable_sharepoint_integration.pdf",
-                    Size = 10240,
-                    TimeCreated = Timestamp.FromDateTime(DateTime.UtcNow),
-                    TimeLastModified = Timestamp.FromDateTime(DateTime.UtcNow),
-                }
-            );
-            return Task.FromResult(result);
-        }
-
-        // Get the file details list in folder
-        _logger.LogDebug("[FileManagerService] FolderFiles - Getting file details list from SharePoint");
-        var documentTemplateUrlPart = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
-        _logger.LogDebug(
-            "[FileManagerService] FolderFiles - DocumentTemplateUrlPart: {DocumentTemplateUrlPart}",
-            documentTemplateUrlPart
-        );
-        List<SharePointFileDetailsList> fileDetailsList = null;
-        var _sharePointFileManager = _sharePointFileManagerFactory();
-        _logger.LogDebug("[FileManagerService] FolderFiles - SharePointFileManager created");
         try
         {
-            _logger.LogDebug("[FileManagerService] FolderFiles - Calling GetFileDetailsListInFolder");
-            fileDetailsList = _sharePointFileManager
-                .GetFileDetailsListInFolder(documentTemplateUrlPart, request.FolderName, request.DocumentType)
-                .GetAwaiter()
-                .GetResult();
-            _logger.LogDebug(
-                "[FileManagerService] FolderFiles - GetFileDetailsListInFolder returned {Count} items",
-                fileDetailsList?.Count ?? 0
-            );
-            if (fileDetailsList != null)
+            _logger.LogDebug("[FileManagerService] FolderFiles - Getting file details list from Azure Blob Storage");
+            var fileDetailsList = await _fileStorageService.GetFileDetailsListInFolderAsync(request.EntityName, request.FolderName, request.DocumentType);
+            _logger.LogDebug("[FileManagerService] FolderFiles - GetFileDetailsListInFolderAsync returned {Count} items", fileDetailsList.Count);
+
+            foreach (var item in fileDetailsList)
             {
-                _logger.LogDebug(
-                    "[FileManagerService] FolderFiles - Processing {Count} file(s)",
-                    fileDetailsList.Count
-                );
-                // gRPC ensures that the collection has space to accept new data; no need to call a constructor
-                int processedCount = 0;
-                foreach (var item in fileDetailsList)
+                var newItem = new FileSystemItem
                 {
-                    _logger.LogDebug(
-                        "[FileManagerService] FolderFiles - Processing file #{Index}: Name={Name}, DocumentType={DocumentType}, ServerRelativeUrl={ServerRelativeUrl}",
-                        processedCount + 1,
-                        item.Name,
-                        item.DocumentType,
-                        item.ServerRelativeUrl
-                    );
-                    // Sharepoint API responds with dates in UTC format
-                    var utcFormat = DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal;
-                    DateTime parsedCreateDate,
-                        parsedLastModified;
-                    bool createDateParsed = DateTime.TryParse(
-                        item.TimeCreated,
-                        CultureInfo.InvariantCulture,
-                        utcFormat,
-                        out parsedCreateDate
-                    );
-                    bool modifiedDateParsed = DateTime.TryParse(
-                        item.TimeLastModified,
-                        CultureInfo.InvariantCulture,
-                        utcFormat,
-                        out parsedLastModified
-                    );
-                    _logger.LogDebug(
-                        "[FileManagerService] FolderFiles - Date parsing: TimeCreated={TimeCreated} (parsed: {CreateDateParsed}), TimeLastModified={TimeLastModified} (parsed: {ModifiedDateParsed})",
-                        item.TimeCreated,
-                        createDateParsed,
-                        item.TimeLastModified,
-                        modifiedDateParsed
-                    );
-
-                    var newItem = new FileSystemItem
-                    {
-                        DocumentType = item.DocumentType,
-                        Name = item.Name,
-                        ServerRelativeUrl = item.ServerRelativeUrl,
-                        Size = int.Parse(item.Length),
-                        TimeCreated = Timestamp.FromDateTime(parsedCreateDate),
-                        TimeLastModified = Timestamp.FromDateTime(parsedLastModified),
-                    };
-
-                    _logger.LogDebug(
-                        "[FileManagerService] FolderFiles - Created FileSystemItem: Size={Size} bytes",
-                        newItem.Size
-                    );
-                    result.Files.Add(newItem);
-                    processedCount++;
+                    DocumentType = item.DocumentType,
+                    Name = item.Name,
+                    ServerRelativeUrl = item.ServerRelativeUrl,
+                    Size = item.Size,
+                };
+                if (item.TimeCreated.HasValue)
+                {
+                    newItem.TimeCreated = Timestamp.FromDateTimeOffset(item.TimeCreated.Value);
+                }
+                if (item.TimeLastModified.HasValue)
+                {
+                    newItem.TimeLastModified = Timestamp.FromDateTimeOffset(item.TimeLastModified.Value);
                 }
 
-                result.ResultStatus = ResultStatus.Success;
-                _logger.LogInformation(
-                    "[FileManagerService] FolderFiles - successfully retrieved {Count} files from folder {FolderName} in entity {EntityName}",
-                    result.Files.Count,
-                    request.FolderName,
-                    request.EntityName
-                );
+                result.Files.Add(newItem);
             }
-            else
-            {
-                _logger.LogDebug("[FileManagerService] FolderFiles - fileDetailsList is null, no files found");
-                result.ResultStatus = ResultStatus.Success;
-            }
-        }
-        catch (SharePointRestException spre)
-        {
-            result.ResultStatus = ResultStatus.Fail;
-            result.ErrorDetail = "[FileManagerService] FolderFiles - Error getting SharePoint File List";
-            _logger.LogError(
-                spre,
-                "{ErrorDetail} - Status: {StatusCode}, Request: {RequestUri}, Response: {Response}",
-                result.ErrorDetail,
-                spre.Response?.StatusCode,
-                spre.Request?.RequestUri,
-                spre.Response?.Content
+
+            result.ResultStatus = ResultStatus.Success;
+            _logger.LogInformation(
+                "[FileManagerService] FolderFiles - successfully retrieved {Count} files from folder {FolderName} in entity {EntityName}",
+                result.Files.Count,
+                request.FolderName,
+                request.EntityName
             );
         }
         catch (Exception ex)
         {
             result.ResultStatus = ResultStatus.Fail;
-            result.ErrorDetail = "[FileManagerService] FolderFiles - Unexpected error getting SharePoint File List";
+            result.ErrorDetail = "[FileManagerService] FolderFiles - Error getting Azure Blob Storage file list";
             _logger.LogError(ex, "{ErrorDetail}", result.ErrorDetail);
         }
 
         _logger.LogDebug("[FileManagerService] FolderFiles - END - ResultStatus: {ResultStatus}", result.ResultStatus);
-        return Task.FromResult(result);
+        return result;
     }
 
     [AllowAnonymous]
