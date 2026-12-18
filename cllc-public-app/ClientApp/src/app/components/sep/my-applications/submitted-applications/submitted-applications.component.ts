@@ -34,7 +34,7 @@ import { SepApplication } from '@models/sep-application.model';
 import { IndexedDBService } from '@services/indexed-db.service';
 import { PaymentDataService } from '@services/payment-data.service';
 import { SpecialEventsDataService } from '@services/special-events-data.service';
-import { isBefore } from 'date-fns';
+import { isBefore, startOfDay } from 'date-fns';
 import { map } from 'rxjs/operators';
 
 @Component({
@@ -129,7 +129,8 @@ export class SubmittedApplicationsComponent implements OnInit {
    * @memberof SubmittedApplicationsComponent
    */
   isEventPast(eventStartDate: string): boolean {
-    return isBefore(new Date(eventStartDate), new Date());
+    // The start date is saved at noon, so compare from the start of that day
+    return isBefore(startOfDay(new Date(eventStartDate)), new Date());
   }
 
   /**

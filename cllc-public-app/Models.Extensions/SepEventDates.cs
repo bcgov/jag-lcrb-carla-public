@@ -1,4 +1,5 @@
 ﻿extern alias DV;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using DvSchedule = DV::Gov.Lclb.Cllb.Interfaces.adoxio_specialeventschedule;
@@ -23,14 +24,17 @@ namespace Gov.Lclb.Cllb.Public.Models
                 SpecialEventId = sched.adoxio_SpecialEventId?.Id.ToString(),
                 LocationId = sched.adoxio_SpecialEventLocationId?.Id.ToString(),
                 EventDate = sched.adoxio_EventDate,
-                EventStart = sched.adoxio_EventStart,
-                EventEnd = sched.adoxio_EventEnd,
-                ServiceStart = sched.adoxio_ServiceStart,
-                ServiceEnd = sched.adoxio_ServiceEnd,
+                EventStart = AsUtc(sched.adoxio_EventStart),
+                EventEnd = AsUtc(sched.adoxio_EventEnd),
+                ServiceStart = AsUtc(sched.adoxio_ServiceStart),
+                ServiceEnd = AsUtc(sched.adoxio_ServiceEnd),
                 LiquorServiceHoursExtensionReason = sched.adoxio_LiquorServiceHoursExtensionReason,
                 DisturbancePreventionMeasuresDetails = sched.adoxio_DisturbancePreventionMeasuresDetails,
             };
         }
+
+        private static DateTimeOffset? AsUtc(DateTime? date)
+            => date.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(date.Value, DateTimeKind.Utc)) : null;
 
         public static void CopyValues(this DvSchedule to, ViewModels.SepEventDates from)
         {

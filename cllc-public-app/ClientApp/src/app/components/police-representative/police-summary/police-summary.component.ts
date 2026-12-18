@@ -231,7 +231,7 @@ export class PoliceSummaryComponent extends FormBase implements OnInit {
           const formatterdDates = [];
           loc.eventDates.forEach((ed) => {
             ed = Object.assign(new SepSchedule(null), ed);
-            formatterdDates.push({ ed, ...ed.toEventFormValue() });
+            formatterdDates.push({ ed, ...ed.toEventFormValue(this.sepApplication.sepCity?.timeZoneOffset) });
           });
           loc.eventDates = formatterdDates;
         }
@@ -469,11 +469,30 @@ export class PoliceSummaryComponent extends FormBase implements OnInit {
       .subscribe(
         () => {
           this.snackBar.open('Set City.', 'Success', { duration: 3500, panelClass: ['green-snackbar'] });
+          this.refreshApplication();
         },
         () => {
           this.snackBar.open('Error setting city', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
           console.error('Error setting city');
         }
       );
+  }
+
+  // Changing the city also changes the saved event times, so reload what is displayed.
+  private refreshApplication(): void {
+    this.busy = this.specialEventsDataService.getSpecialEventPolice(this.specialEventId).subscribe(
+      (application) => {
+        if (application) {
+          this.sepApplication = application;
+          this.formatEventDatesForDisplay();
+        }
+      },
+      () => {
+        this.snackBar.open('City set, but the page could not be refreshed. Please reload.', 'Fail', {
+          duration: 3500,
+          panelClass: ['red-snackbar']
+        });
+      }
+    );
   }
 }

@@ -67,7 +67,8 @@ export class AppComponent extends FormBase implements OnInit, OnDestroy {
   dueDiligenceFeatureOn: boolean;
   isEligibilityDialogOpen: boolean;
   showNavbar = true;
-  isOnSepDashboard = false;
+  // ice chat (retired): gated the "Chat with us" button to the SEP dashboard.
+  // isOnSepDashboard = false;
   testAPIResult = '';
   mockSchema: any;
   mockValues: Record<string, any> = {};
@@ -105,7 +106,7 @@ export class AppComponent extends FormBase implements OnInit, OnDestroy {
     this.isDevMode = isDevMode();
     this.router.events.pipe(takeWhile(() => this.componentActive)).subscribe((event) => {
       if (event instanceof NavigationEnd) {
-        this.isOnSepDashboard = event.url.includes('sep/dashboard');
+        // ice chat (retired): this.isOnSepDashboard = event.url.includes('sep/dashboard');
         if (event.url.search('federal-reporting') >= 0) {
           this.showMessageCenterContent = false;
         } else if (event.url.search('application') >= 0 || event.url.search('event') >= 0) {
@@ -266,17 +267,19 @@ export class AppComponent extends FormBase implements OnInit, OnDestroy {
     return result;
   }
 
-  openChat(lang, destinationId) {
-    // console.log("Button clicked");
-    // [alternative] var baseSite = "https://bclcbr.icescape.com/iceMessaging/";
-    var baseSite = 'https://16012.icescape.com/iceMessaging/';
-    var imHref = baseSite + 'Login.html?dId=' + encodeURIComponent(destinationId) + '&lang=' + encodeURIComponent(lang);
-    var imWindow = window.open('', 'iceIM', 'width=490, height=760, resizable=yes, scrollbars=yes');
-    if (imWindow && imWindow.location.href === 'about:blank') {
-      imWindow.location.href = imHref;
-    }
-    imWindow.focus();
-  }
+  // ice chat (retired): opened the icescape iceMessaging live-chat popup for the
+  // "Chat with us" button in app.component.html. Uncomment both to bring it back.
+  //
+  // openChat(lang, destinationId) {
+  //   // [alternative] var baseSite = "https://bclcbr.icescape.com/iceMessaging/";
+  //   var baseSite = 'https://16012.icescape.com/iceMessaging/';
+  //   var imHref = baseSite + 'Login.html?dId=' + encodeURIComponent(destinationId) + '&lang=' + encodeURIComponent(lang);
+  //   var imWindow = window.open('', 'iceIM', 'width=490, height=760, resizable=yes, scrollbars=yes');
+  //   if (imWindow && imWindow.location.href === 'about:blank') {
+  //     imWindow.location.href = imHref;
+  //   }
+  //   imWindow.focus();
+  // }
 
   navigateTo(path: string | any[], params?: any) {
     if (Array.isArray(path)) {

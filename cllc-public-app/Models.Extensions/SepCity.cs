@@ -23,6 +23,8 @@ namespace Gov.Lclb.Cllb.Public.Models
                 IsPreview = city.adoxio_IsPreview,
                 PoliceJurisdictionName = city.adoxio_PoliceJurisdictionId?.Name,
                 LGINName = city.adoxio_LGINId?.Name,
+                TimeZoneLabel = city.adoxio_TimeZoneLabel,
+                TimeZoneOffset = city.adoxio_TimeZoneOffset,
             };
         }
     }

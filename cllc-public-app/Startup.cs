@@ -8,7 +8,6 @@ using DataverseClient = DV::Gov.Lclb.Cllb.Interfaces.DataverseClient;
 using Gov.Lclb.Cllb.Interfaces;
 using Gov.Lclb.Cllb.Public.Authentication;
 using Gov.Lclb.Cllb.Public.Authorization;
-using Gov.Lclb.Cllb.Public.Contexts;
 using Gov.Lclb.Cllb.Public.Middleware;
 using Gov.Lclb.Cllb.Public.Models;
 using Gov.Lclb.Cllb.Services.FileManager;
@@ -45,15 +44,14 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Mime;
-using StackExchange.Redis;
 using static Gov.Lclb.Cllb.Services.FileManager.FileManager;
 using Gov.Lclb.Cllb.Public.Repositories;
+using Gov.Lclb.Cllb.Public.Services;
 
 namespace Gov.Lclb.Cllb.Public
 {
     public class Startup
     {
-
         public Startup(IConfiguration configuration, IWebHostEnvironment env)
         {
             _configuration = configuration;
@@ -63,6 +61,8 @@ namespace Gov.Lclb.Cllb.Public
         readonly string MyAllowSpecificOrigins = "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://apis.google.com https://maxcdn.bootstrapcdn.com https://cdnjs.cloudflare.com https://code.jquery.com https://stackpath.bootstrapcdn.com https://fonts.googleapis.com";
 
         public IConfiguration _configuration { get; }
+
+        private const string ConsoleOutputTemplate = "[{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}";
 
         public IWebHostEnvironment _env { get; }
 
@@ -85,12 +85,20 @@ namespace Gov.Lclb.Cllb.Public
             // Add repository classes, from /Repositories/*
             services.AddScoped<TiedHouseConnectionsRepository>();
 
+            services.AddOptions<FileCompressionOptions>()
+                .Bind(_configuration.GetSection("FileCompression"))
+                .Validate(options => options.PdfMaxImageDpi > 0, "FileCompression:MaxImageDpi must be positive.")
+                .Validate(options => options.PdfJpegQuality >= 1 && options.PdfJpegQuality <= 100,
+                    "FileCompression:JpegQuality must be between 1 and 100.")
+                .Validate(options => Enum.IsDefined(options.PdfCompressionEffort), "FileCompression:Compression must be a defined effort.")
+                .ValidateOnStart();
+            services.AddScoped<IFileCompressionService, FileCompressionService>();
+
             // determine if we wire up Dynamics.
             if (!string.IsNullOrEmpty(_configuration["DYNAMICS_ODATA_URI"]))
             {
                 SetupServices(services);
             }
-
 
             // Add a memory cache
             services.AddMemoryCache();
@@ -210,7 +218,6 @@ namespace Gov.Lclb.Cllb.Public
             var orgBook = new OrgBookClient(new HttpClient());
             orgBook.ReadResponseAsString = true;
             services.AddTransient(_ => (IOrgBookClient)orgBook);
-
 
             if (redisConfiguration != null)
             {
@@ -396,10 +403,6 @@ namespace Gov.Lclb.Cllb.Public
         {
             var log = loggerFactory.CreateLogger("Startup");
 
-            string connectionString = "unknown.";
-
-
-
             string pathBase = _configuration["BASE_PATH"];
 
             if (!string.IsNullOrEmpty(pathBase))
@@ -466,8 +469,6 @@ namespace Gov.Lclb.Cllb.Public
                 Predicate = _ => false
             });
 
-
-
             app.UseXContentTypeOptions();
             app.UseXfo(xfo => xfo.Deny());
 
@@ -507,7 +508,12 @@ namespace Gov.Lclb.Cllb.Public
                 });
             }
 
-            app.UseSpaStaticFiles(staticFileOptions);
+            // In Development, the Angular dev server supplies the frontend assets; a leftover ClientApp/dist build would otherwise shadow them.
+            if (!env.IsDevelopment())
+            {
+                app.UseSpaStaticFiles(staticFileOptions);
+            }
+
             app.UseXXssProtection(options => options.EnabledWithBlockMode());
             app.UseNoCacheHttpHeaders();
             // IMPORTANT: This session call MUST go before UseMvc()
@@ -527,15 +533,11 @@ namespace Gov.Lclb.Cllb.Public
                     template: "{controller}/{action=Index}/{id?}");
             });
 
-
-
-
             // enable Splunk logger using Serilog
             if (!string.IsNullOrEmpty(_configuration["SPLUNK_COLLECTOR_URL"]) &&
                 !string.IsNullOrEmpty(_configuration["SPLUNK_TOKEN"])
                 )
             {
-
                 Serilog.Sinks.Splunk.CustomFields fields = new Serilog.Sinks.Splunk.CustomFields();
                 if (!string.IsNullOrEmpty(_configuration["SPLUNK_CHANNEL"]))
                 {
@@ -544,13 +546,10 @@ namespace Gov.Lclb.Cllb.Public
                 var splunkUri = new Uri(_configuration["SPLUNK_COLLECTOR_URL"]);
                 var upperSplunkHost = splunkUri.Host?.ToUpperInvariant() ?? string.Empty;
 
-                // Fix for bad SSL issues
-
-
                 Log.Logger = new LoggerConfiguration()
                     .Enrich.FromLogContext()
                     .Enrich.WithExceptionDetails()
-                    .WriteTo.Console()
+                    .WriteTo.Console(outputTemplate: ConsoleOutputTemplate)
                     .WriteTo.EventCollector(splunkHost: _configuration["SPLUNK_COLLECTOR_URL"],
                        sourceType: "portal", eventCollectorToken: _configuration["SPLUNK_TOKEN"],
                        restrictedToMinimumLevel: Serilog.Events.LogEventLevel.Information,
@@ -574,7 +573,7 @@ namespace Gov.Lclb.Cllb.Public
                     .MinimumLevel.Debug()
                     .Enrich.FromLogContext()
                     .Enrich.WithExceptionDetails()
-                    .WriteTo.Console()
+                    .WriteTo.Console(outputTemplate: ConsoleOutputTemplate)
                     .CreateLogger();
             }
 
@@ -599,8 +598,6 @@ namespace Gov.Lclb.Cllb.Public
             {
                 Log.Logger.Information("Not enabling single page application hosting from Dotnet - using externally hosted static content.");
             }
-
         }
-
     }
 }

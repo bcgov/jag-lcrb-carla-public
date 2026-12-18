@@ -5,6 +5,7 @@ import { FileSystemItem } from '@models/file-system-item.model';
 import { ApplicationDataService } from '@services/application-data.service';
 import { FileSystemDirectoryEntry, FileSystemFileEntry, NgxFileDropEntry } from 'ngx-file-drop';
 import { Subscription } from 'rxjs';
+import { MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_ERROR } from '../../file-upload.constants';
 
 export interface DropdownOption {
   id: string;
@@ -144,7 +145,12 @@ export class FileUploaderComponent implements OnInit, OnDestroy {
     input.value = '';
   }
 
-  uploadFile(file, count) {
+  uploadFile(file: File, count: number) {
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      this.snackBar.open(MAX_FILE_SIZE_ERROR, 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
+      return;
+    }
+
     const validExt = this.extensions.filter((ex) => file.name.toLowerCase().endsWith(ex)).length > 0;
     if (!validExt) {
       this.snackBar.open('File type not supported.', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
@@ -174,7 +180,11 @@ export class FileUploaderComponent implements OnInit, OnDestroy {
         this.getUploadedFileData();
       },
       (err) => {
-        this.snackBar.open('Failed to upload file', 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
+        const message =
+          err.status === 413 && err.error?.detail === MAX_FILE_SIZE_ERROR
+            ? MAX_FILE_SIZE_ERROR
+            : 'Failed to upload file';
+        this.snackBar.open(message, 'Fail', { duration: 3500, panelClass: ['red-snackbar'] });
         this.fileReqOngoing = false;
       }
     );

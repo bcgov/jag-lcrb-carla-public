@@ -121,15 +121,24 @@
       </main>
     </div>
 
-    <!-- Chat With Us and AI sidebar buttons -->
+    <!-- Floating sidebar buttons -->
     <div tabindex="3">
       <div class="chat-button-container app-widgets">
+        <!--
+          The ice ("Chat with us") live-chat button is retired. It opened a popup onto the
+          icescape iceMessaging site and, latterly, was shown only on the SEP dashboard.
+
+          To bring it back: uncomment the button below and the pieces marked "ice chat" in
+          app.component.ts (the isOnSepDashboard field, its assignment in the NavigationEnd
+          handler, and openChat()) and the .chat-button rule in app.component.scss.
+
         <button
           *ngIf="isOnSepDashboard"
           class="chat-button btn btn-primary btn-sm"
           (click)="openChat('en-CA', 'main')">
           <strong>Chat with us</strong>
         </button>
+        -->
         <!--
           The due diligence assistant, behind the AIAssistant flag (FEATURE_AI_ASSISTANT in
           OpenShift), reused from the retired AI Assistant sidebar.

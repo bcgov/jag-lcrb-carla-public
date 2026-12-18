@@ -206,4 +206,6 @@ export class AutoCompleteItem {
   name: string;
   policeJurisdictionName: string;
   lGINName: string;
+  timeZoneLabel: string;
+  timeZoneOffset: number;
 }
