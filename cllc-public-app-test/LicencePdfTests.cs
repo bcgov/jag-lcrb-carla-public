@@ -437,6 +437,19 @@ namespace Gov.Lclb.Cllb.Public.Test
 
         [Fact]
         [Trait("Behaviour", "Updated")]
+        public async Task ServiceAreas_WhenTheInitialEndorsementAreaLookupFails_DoesNotGenerateAnIncompleteLicence()
+        {
+            var scenario = new LicencePdfScenario { FailInitialEndorsementServiceAreaLookup = true };
+            scenario.AddServiceArea("Licence Area", 60);
+            scenario.AddEndorsement(Lounge);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => scenario.RenderAsync());
+
+            Assert.Null(scenario.Parameters);
+        }
+
+        [Fact]
+        [Trait("Behaviour", "Updated")]
         public async Task ServiceAreas_AttachedToBothLicenceAndEndorsement_ArePrintedOnce()
         {
             var scenario = new LicencePdfScenario();

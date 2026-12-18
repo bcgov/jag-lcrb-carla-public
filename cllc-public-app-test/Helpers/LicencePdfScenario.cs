@@ -38,6 +38,7 @@ namespace Gov.Lclb.Cllb.Public.Test.Helpers
         public string LicenceTypeName { get; set; } = "Test Licence Type";
         public bool LicenceExists { get; set; } = true;
         public bool FailEndorsementServiceAreaLookup { get; set; }
+        public bool FailInitialEndorsementServiceAreaLookup { get; set; }
         public string SubCategoryName { get; set; }
         public string ThirdPartyOperatorName { get; set; }
         public DateTime? EffectiveDate { get; set; } = new DateTime(2024, 1, 15);
@@ -250,8 +251,13 @@ namespace Gov.Lclb.Cllb.Public.Test.Helpers
             dataverse.Setup(c => c.GetServiceAreasByEndorsementIdAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((string endorsementId, bool activeOnly, CancellationToken ct) =>
                 {
-                    // The licence view model also looks up endorsement areas (all, not just active) and swallows failures,
-                    // so only the controller's active-only lookup is failed.
+                    // The licence view model first looks up all endorsement areas; the controller then looks up active ones.
+                    // Each lookup can be failed independently.
+                    if (FailInitialEndorsementServiceAreaLookup && !activeOnly)
+                    {
+                        throw new InvalidOperationException("Initial endorsement service area lookup failed.");
+                    }
+
                     if (FailEndorsementServiceAreaLookup && activeOnly)
                     {
                         throw new InvalidOperationException("Endorsement service area lookup failed.");

@@ -54,35 +54,26 @@ namespace Gov.Lclb.Cllb.Public.Models
 
         public static async Task<List<ViewModels.Endorsement>> GetEndorsementsAsync(string licenceId, IDataverseClient dataverse)
         {
-            var endorsementsList = new List<ViewModels.Endorsement>();
-            try
+            var endorsements = await dataverse.GetEndorsementsByLicenceIdAsync(licenceId);
+            var endorsementTasks = endorsements.Select(async item =>
             {
-                var endorsements = await dataverse.GetEndorsementsByLicenceIdAsync(licenceId);
-                var endorsementTasks = endorsements.Select(async item =>
+                var endorsementId = item.adoxio_endorsementId?.ToString();
+                var hoursOfServiceTask = GetHoursOfServiceListAsync(endorsementId, dataverse);
+                var areaCapacityTask = GetAreaCapacityAsync(endorsementId, dataverse);
+                await Task.WhenAll(hoursOfServiceTask, areaCapacityTask);
+                return new ViewModels.Endorsement
                 {
-                    var endorsementId = item.adoxio_endorsementId?.ToString();
-                    var hoursOfServiceTask = GetHoursOfServiceListAsync(endorsementId, dataverse);
-                    var areaCapacityTask = GetAreaCapacityAsync(endorsementId, dataverse);
-                    await Task.WhenAll(hoursOfServiceTask, areaCapacityTask);
-                    return new ViewModels.Endorsement
-                    {
-                        ApplicationTypeId = item.adoxio_ApplicationType?.Id.ToString(),
-                        ApplicationTypeName = item.adoxio_ApplicationType?.Name,
-                        EndorsementId = endorsementId,
-                        EndorsementName = item.adoxio_name,
-                        IsActive = item.statecode == adoxio_endorsement_statecode.Active &&
-                                   item.statuscode == adoxio_endorsement_statuscode.Active,
-                        HoursOfServiceList = hoursOfServiceTask.Result,
-                        AreaCapacity = areaCapacityTask.Result
-                    };
-                });
-                endorsementsList.AddRange(await Task.WhenAll(endorsementTasks));
-            }
-            catch (Exception ex)
-            {
-                Log.Logger.Error(ex, $"Error getting endorsements for licence {licenceId}");
-            }
-            return endorsementsList;
+                    ApplicationTypeId = item.adoxio_ApplicationType?.Id.ToString(),
+                    ApplicationTypeName = item.adoxio_ApplicationType?.Name,
+                    EndorsementId = endorsementId,
+                    EndorsementName = item.adoxio_name,
+                    IsActive = item.statecode == adoxio_endorsement_statecode.Active &&
+                               item.statuscode == adoxio_endorsement_statuscode.Active,
+                    HoursOfServiceList = hoursOfServiceTask.Result,
+                    AreaCapacity = areaCapacityTask.Result
+                };
+            });
+            return (await Task.WhenAll(endorsementTasks)).ToList();
         }
 
         private static async Task<List<HoursOfService>> GetHoursOfServiceListAsync(string endorsementId, IDataverseClient dataverse)
@@ -432,15 +423,26 @@ namespace Gov.Lclb.Cllb.Public.Models
         // them must remove the corresponding cache entry - see LicensesController/ApplicationsController.
         private static readonly TimeSpan Phase2CacheDuration = TimeSpan.FromMinutes(2);
 
+        // A failure is logged and yields no endorsements (not cached), so one licence can't break the summary list.
         public static async Task<List<ViewModels.Endorsement>> GetCachedEndorsementsAsync(string licenceId, IDataverseClient dataverse, IMemoryCache cache)
         {
-            if (cache == null) return await GetEndorsementsAsync(licenceId, dataverse);
             string key = CacheKeys.EndorsementsByLicencePrefix + licenceId;
-            if (!cache.TryGetValue(key, out List<ViewModels.Endorsement> result))
+            if (cache != null && cache.TryGetValue(key, out List<ViewModels.Endorsement> result))
+            {
+                return result;
+            }
+
+            try
             {
                 result = await GetEndorsementsAsync(licenceId, dataverse);
-                cache.Set(key, result, new MemoryCacheEntryOptions().SetSlidingExpiration(Phase2CacheDuration));
             }
+            catch (Exception ex)
+            {
+                Log.Logger.Error(ex, $"Error getting endorsements for licence {licenceId}");
+                return new List<ViewModels.Endorsement>();
+            }
+
+            cache?.Set(key, result, new MemoryCacheEntryOptions().SetSlidingExpiration(Phase2CacheDuration));
             return result;
         }
 
