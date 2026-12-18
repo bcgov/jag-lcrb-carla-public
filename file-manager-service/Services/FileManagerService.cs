@@ -69,7 +69,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         try
         {
             var folderExistsResult1 = _fileStorageService
-                .FolderExistsAsync(request.EntityName, request.FolderName)
+                .FolderExistsAsync(urlTitle, listTitle)
                 .GetAwaiter()
                 .GetResult();
             if (folderExistsResult1)
@@ -94,9 +94,9 @@ public partial class FileManagerService : FileManager.FileManagerBase
             _logger.LogDebug("[FileManagerService] CreateFolder - Folder does not exist, attempting to create");
             try
             {
-                _fileStorageService.CreateFolderAsync(request.EntityName, request.FolderName).GetAwaiter().GetResult();
+                _fileStorageService.CreateFolderAsync(urlTitle, request.FolderName).GetAwaiter().GetResult();
                 var folderExistsResult2 = _fileStorageService
-                    .FolderExistsAsync(request.EntityName, request.FolderName)
+                    .FolderExistsAsync(urlTitle, listTitle)
                     .GetAwaiter()
                     .GetResult();
                 if (folderExistsResult2)
