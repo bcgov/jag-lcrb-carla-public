@@ -72,6 +72,8 @@ public class FileManagerController : ControllerBase
     [HttpPost("delete-file")]
     public async Task<IActionResult> DeleteFile([FromBody] DeleteFileRequest request)
     {
+        // Idempotent endpoint, if file not found, returns 200
+
         _logger.LogDebug("[FileManagerController] DeleteFile - Request: {Request}", JsonSerializer.Serialize(request));
         var result = await _fileManagerService.DeleteFile(request, null);
 
