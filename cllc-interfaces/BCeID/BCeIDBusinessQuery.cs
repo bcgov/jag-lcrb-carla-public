@@ -1,6 +1,7 @@
 ﻿using System;
 using System.ServiceModel;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 
 namespace Gov.Lclb.Cllb.Interfaces
 {
@@ -10,15 +11,17 @@ namespace Gov.Lclb.Cllb.Interfaces
         private string user;
         private string password;
         private string url;
+        private readonly ILogger logger;
 
         //private static readonly HttpClient client = new HttpClient();
 
-        public BCeIDBusinessQuery(string svcid, string user, string password, string url)
+        public BCeIDBusinessQuery(string svcid, string user, string password, string url, ILogger logger = null)
         {
             this.svcid = svcid;
             this.user = user;
             this.password = password;
             this.url = url;
+            this.logger = logger;
         }
 
         public string NormalizeGuid(string guid)
@@ -88,10 +91,13 @@ namespace Gov.Lclb.Cllb.Interfaces
 
                     return business;
                 }
+
+                logger?.LogInformation("BCeID {Query} lookup did not succeed: response code {ResponseCode}.", nameof(ProcessBusinessQuery), response.code);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // ignore errors and just return null
+                logger?.LogWarning(ex, "BCeID {Query} lookup failed.", nameof(ProcessBusinessQuery));
             }
 
             return null;
@@ -160,10 +166,13 @@ namespace Gov.Lclb.Cllb.Interfaces
 
                     return basic;
                 }
+
+                logger?.LogInformation("BCeID {Query} lookup did not succeed: response code {ResponseCode}.", nameof(ProcessBasicQuery), response.code);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // ignore errors and just return null
+                logger?.LogWarning(ex, "BCeID {Query} lookup failed.", nameof(ProcessBasicQuery));
             }
 
             return null;
