@@ -295,7 +295,17 @@ public partial class FileManagerService : FileManager.FileManagerBase
             listTitle
         );
         var _sharePointFileManager = SharePointFileManager.Create(_configuration, _loggerFactory);
-        var exists = _sharePointFileManager.DocumentLibraryExists(listTitle).GetAwaiter().GetResult();
+        // Prefer the internal name (ex: "adoxio_event"). The display name of a library can differ between environments.
+        var exists =
+            !string.IsNullOrEmpty(documentTemplateUrl)
+            && _sharePointFileManager.DocumentLibraryExists(documentTemplateUrl).GetAwaiter().GetResult();
+
+        if (!exists)
+        {
+            // Fallback to the display name
+            exists = _sharePointFileManager.DocumentLibraryExists(listTitle).GetAwaiter().GetResult();
+        }
+
         _logger.LogDebug("[FileManagerService] CreateDocumentLibraryIfMissing - Library exists: {Exists}", exists);
         if (!exists)
         {
