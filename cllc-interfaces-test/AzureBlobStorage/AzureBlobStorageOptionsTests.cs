@@ -54,7 +54,8 @@ public class AzureBlobStorageOptionsTests
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["AzureBlobStorage:ServiceUri"] = "https://example.blob.core.windows.net/"
+            ["AzureBlobStorage:ServiceUri"] = "https://example.blob.core.windows.net/",
+            ["AzureBlobStorage:ContainerName"] = "test-documents"
         }).Build();
         var services = new ServiceCollection().AddAzureBlobStorage(config);
         using var provider = services.BuildServiceProvider();
