@@ -32,7 +32,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
     private readonly Func<ISharePointFileManager> _sharePointFileManagerFactory;
     private readonly IAzureBlobStorageService _fileStorageService;
 
-    internal FileManagerService(
+    public FileManagerService(
         IConfiguration configuration,
         ILoggerFactory loggerFactory,
         Func<ISharePointFileManager> sharePointFileManagerFactory,
