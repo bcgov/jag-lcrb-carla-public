@@ -54,33 +54,21 @@ public partial class FileManagerService : FileManager.FileManagerBase
         );
         var result = new CreateFolderReply();
 
-        if (_configuration["DISABLE_SHAREPOINT_INTEGRATION"] == "true")
-        {
-            _logger.LogDebug("[FileManagerService] CreateFolder - SharePoint integration disabled");
-            result.ResultStatus = ResultStatus.Success;
-            return Task.FromResult(result);
-        }
-
         var logFolder = request.FolderName;
 
-        var _sharePointFileManager = _sharePointFileManagerFactory();
-
-        var listTitle = SharePointConstants.GetDocumentListTitle(request.EntityName);
         var urlTitle = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
         _logger.LogDebug(
             "[FileManagerService] CreateFolder - ListTitle: {ListTitle}, UrlTitle: {UrlTitle}",
-            listTitle,
+            request.FolderName,
             urlTitle
         );
-
-        CreateDocumentLibraryIfMissing(listTitle, urlTitle);
 
         _logger.LogDebug("[FileManagerService] CreateFolder - Checking if folder exists");
         var folderExists = false;
         try
         {
-            var folderExistsResult1 = _sharePointFileManager
-                .FolderExists(urlTitle, request.FolderName)
+            var folderExistsResult1 = _fileStorageService
+                .FolderExistsAsync(urlTitle, request.FolderName)
                 .GetAwaiter()
                 .GetResult();
             if (folderExistsResult1)
@@ -89,20 +77,9 @@ public partial class FileManagerService : FileManager.FileManagerBase
                 folderExists = true;
             }
         }
-        catch (SharePointRestException ex)
-        {
-            _logger.LogError(
-                ex,
-                "[FileManagerService] CreateFolder - SharePointRestException creating sharepoint folder - Status: {StatusCode}, Request: {RequestUri}, Response: {Response}",
-                ex.Response?.StatusCode,
-                ex.Request?.RequestUri,
-                ex.Response?.Content
-            );
-            folderExists = false;
-        }
         catch (Exception e)
         {
-            _logger.LogError(e, "[FileManagerService] CreateFolder - Generic Exception creating sharepoint folder");
+            _logger.LogError(e, "[FileManagerService] CreateFolder - Generic Exception creating azure blob storage folder");
             folderExists = false;
         }
 
@@ -116,9 +93,9 @@ public partial class FileManagerService : FileManager.FileManagerBase
             _logger.LogDebug("[FileManagerService] CreateFolder - Folder does not exist, attempting to create");
             try
             {
-                _sharePointFileManager.CreateFolder(urlTitle, request.FolderName).GetAwaiter().GetResult();
-                var folderExistsResult2 = _sharePointFileManager
-                    .FolderExists(urlTitle, request.FolderName)
+                _fileStorageService.CreateFolderAsync(urlTitle, request.FolderName).GetAwaiter().GetResult();
+                var folderExistsResult2 = _fileStorageService
+                    .FolderExistsAsync(urlTitle, request.FolderName)
                     .GetAwaiter()
                     .GetResult();
                 if (folderExistsResult2)
@@ -127,76 +104,9 @@ public partial class FileManagerService : FileManager.FileManagerBase
                     _logger.LogInformation(
                         "[FileManagerService] CreateFolder - successfully created folder {FolderName} in {ListTitle}",
                         logFolder,
-                        listTitle
+                        request.FolderName
                     );
                 }
-            }
-            catch (SharePointRestException ex) when (ex.Response?.StatusCode == System.Net.HttpStatusCode.Forbidden)
-            {
-                // Forbidden could mean folder already exists (race condition)
-                // Verify if folder actually exists
-                Log.Warning(
-                    ex,
-                    $"[FileManagerService] CreateFolder - Received Forbidden when creating folder {logFolder}, verifying existence - Status: {ex.Response?.StatusCode}, Request: {ex.Request?.RequestUri}"
-                );
-                try
-                {
-                    var folderExistsResult3 = _sharePointFileManager
-                        .FolderExists(urlTitle, request.FolderName)
-                        .GetAwaiter()
-                        .GetResult();
-                    if (folderExistsResult3)
-                    {
-                        result.ResultStatus = ResultStatus.Success;
-                        _logger.LogInformation(
-                            "[FileManagerService] CreateFolder - folder {FolderName} verified to exist after Forbidden error in {ListTitle}",
-                            logFolder,
-                            listTitle
-                        );
-                    }
-                    else
-                    {
-                        // Folder doesn't exist and we can't create it
-                        result.ResultStatus = ResultStatus.Fail;
-                        result.ErrorDetail =
-                            $"[FileManagerService] CreateFolder - ERROR: Access denied creating folder {logFolder}";
-                        _logger.LogError(
-                            ex,
-                            "{ErrorDetail} - Status: {StatusCode}, Request: {RequestUri}, Response: {Response}",
-                            result.ErrorDetail,
-                            ex.Response?.StatusCode,
-                            ex.Request?.RequestUri,
-                            ex.Response?.Content
-                        );
-                    }
-                }
-                catch (Exception verifyEx)
-                {
-                    // Verification failed - log original error
-                    result.ResultStatus = ResultStatus.Fail;
-                    result.ErrorDetail = $"[FileManagerService] CreateFolder - ERROR in creating folder {logFolder}";
-                    _logger.LogError(
-                        ex,
-                        "{ErrorDetail} - Status: {StatusCode}, Request: {RequestUri}, Response: {Response}",
-                        result.ErrorDetail,
-                        ex.Response?.StatusCode,
-                        ex.Request?.RequestUri,
-                        ex.Response?.Content
-                    );
-                }
-            }
-            catch (SharePointRestException ex)
-            {
-                result.ResultStatus = ResultStatus.Fail;
-                result.ErrorDetail = $"[FileManagerService] CreateFolder - ERROR in creating folder {logFolder}";
-                _logger.LogError(
-                    ex,
-                    "{ErrorDetail} - Status: {StatusCode}, Request: {RequestUri}, Response: {Response}",
-                    result.ErrorDetail,
-                    ex.Response?.StatusCode,
-                    ex.Request?.RequestUri,
-                    ex.Response?.Content
-                );
             }
             catch (Exception e)
             {
