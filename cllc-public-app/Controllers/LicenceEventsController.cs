@@ -441,14 +441,26 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     try
                     {
                         var hash = await _pdfClient.GetPdfHash(parameters, pdfType);
-                        var entityName = "event";
+                        const string entityName = "event";
                         var folderName = await _dataverse.GetFolderNameAsync(entityName, eventId);
-                        var documentType = "EventAuthorization";
+                        const string documentType = "EventAuthorization";
+
+                        // Sanitize up front so the Dataverse document location matches the SharePoint folder created by the upload.
+                        folderName = SharePointUtils.FixFoldername(folderName, SharePointConstants.EventFolderInternalName);
+                        if (string.IsNullOrWhiteSpace(folderName))
+                        {
+                            throw new InvalidOperationException("The event's SharePoint folder could not be resolved.");
+                        }
+
                         _fileManagerClient.UploadPdfIfChanged(_logger, entityName, eventId, folderName, documentType, data, hash);
+
+                        // Without a document location the PDF lands in SharePoint but never shows in the Event's Documents.
+                        // Only link once the folder exists, so a failed upload doesn't leave a location pointing at nothing.
+                        await _dataverse.CreateEntitySharePointDocumentLocationAsync(entityName, eventId, folderName, folderName);
                     }
                     catch (Exception e)
                     {
-                        _logger.LogError(e, "Error uploading PDF");
+                        _logger.LogError(e, "Error saving authorization PDF for event {EventId}", eventId);
                     }
 
                     return File(data, "application/pdf", "authorization.pdf");
