@@ -29,40 +29,19 @@ public partial class FileManagerService : FileManager.FileManagerBase
     private readonly ILogger<FileManagerService> _logger;
     private readonly ILoggerFactory _loggerFactory;
     private readonly Func<ISharePointFileManager> _sharePointFileManagerFactory;
-    private readonly Func<IAzureBlobStorageService> _fileManagerFactory;
-
-    public FileManagerService(
-        IConfiguration configuration,
-        ILoggerFactory loggerFactory,
-        IAzureBlobStorageService fileManager
-    )
-        : this(
-            configuration,
-            loggerFactory,
-            () => SharePointFileManager.Create(configuration, loggerFactory),
-            () => fileManager
-        ) { }
-
-    internal FileManagerService(
-        IConfiguration configuration,
-        ILoggerFactory loggerFactory,
-        Func<ISharePointFileManager> sharePointFileManagerFactory
-    )
-        : this(configuration, loggerFactory, sharePointFileManagerFactory, () => throw new InvalidOperationException(
-            "Azure Blob Storage is not configured for this test."
-        )) { }
+    private readonly IAzureBlobStorageService _fileStorageService;
 
     internal FileManagerService(
         IConfiguration configuration,
         ILoggerFactory loggerFactory,
         Func<ISharePointFileManager> sharePointFileManagerFactory,
-        Func<IAzureBlobStorageService> fileManagerFactory
+        IAzureBlobStorageService fileStorageService
     )
     {
         _configuration = configuration;
         _loggerFactory = loggerFactory;
         _sharePointFileManagerFactory = sharePointFileManagerFactory;
-        _fileManagerFactory = fileManagerFactory;
+        _fileStorageService = fileStorageService;
         _logger = _loggerFactory.CreateLogger<FileManagerService>();
         _logger.LogDebug(
             "[FileManagerService] Constructor - ILoggerFactory is {LoggerFactoryStatus}",
@@ -88,8 +67,6 @@ public partial class FileManagerService : FileManager.FileManagerBase
 
         var logFolder = request.FolderName;
 
-        var _fileManager = _fileManagerFactory();
-
         var listTitle = SharePointConstants.GetDocumentListTitle(request.EntityName);
         var urlTitle = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
         _logger.LogDebug(
@@ -102,7 +79,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         var folderExists = false;
         try
         {
-            var folderExistsResult1 = _fileManager
+            var folderExistsResult1 = _fileStorageService
                 .FolderExistsAsync(request.EntityName, request.FolderName)
                 .GetAwaiter()
                 .GetResult();
@@ -139,8 +116,8 @@ public partial class FileManagerService : FileManager.FileManagerBase
             _logger.LogDebug("[FileManagerService] CreateFolder - Folder does not exist, attempting to create");
             try
             {
-                _fileManager.CreateFolderAsync(request.EntityName, request.FolderName).GetAwaiter().GetResult();
-                var folderExistsResult2 = _fileManager
+                _fileStorageService.CreateFolderAsync(request.EntityName, request.FolderName).GetAwaiter().GetResult();
+                var folderExistsResult2 = _fileStorageService
                     .FolderExistsAsync(request.EntityName, request.FolderName)
                     .GetAwaiter()
                     .GetResult();
@@ -164,7 +141,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
                 );
                 try
                 {
-                    var folderExistsResult3 = _fileManager
+                    var folderExistsResult3 = _fileStorageService
                         .FolderExistsAsync(request.EntityName, request.FolderName)
                         .GetAwaiter()
                         .GetResult();
