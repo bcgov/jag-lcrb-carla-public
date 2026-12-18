@@ -23,14 +23,33 @@ public class RecordWritesTests
         );
 
     [Fact]
-    public async Task Repeat_of_a_create_succeeds()
+    public async Task Repeat_of_a_create_succeeds_when_the_row_exists()
     {
         var store = new Store();
         store.Service.OnCreate = _ => throw Fault(RecordWrites.DuplicateRecord);
 
         await store.Records.CreateAsync(Row(), Token);
 
-        Assert.IsType<Entity>(Assert.Single(store.Service.Calls));
+        Assert.Equal(2, store.Service.Calls.Count);
+        Assert.IsType<Entity>(store.Service.Calls[0]);
+        Assert.Empty(
+            Assert.IsType<Microsoft.Xrm.Sdk.Query.ColumnSet>(store.Service.Calls[1]).Columns
+        );
+    }
+
+    [Fact]
+    public async Task Duplicate_fault_without_the_row_is_thrown()
+    {
+        var store = new Store();
+        var duplicate = Fault(RecordWrites.DuplicateRecord);
+        store.Service.OnCreate = _ => throw duplicate;
+        store.Service.OnRetrieve = (_, _) => throw Fault(RecordWrites.ObjectDoesNotExist);
+
+        var thrown = await Assert.ThrowsAsync<FaultException<OrganizationServiceFault>>(() =>
+            store.Records.CreateAsync(Row(), Token)
+        );
+
+        Assert.Same(duplicate, thrown);
     }
 
     [Fact]

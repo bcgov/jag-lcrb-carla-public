@@ -16,6 +16,9 @@ internal sealed class FakeOrganizationService : IOrganizationServiceAsync2
 
     public Func<Entity, Guid> OnCreate { get; set; } = entity => entity.Id;
 
+    public Func<string, Guid, Entity> OnRetrieve { get; set; } =
+        (table, id) => new Entity(table, id);
+
     public Task<EntityCollection> RetrieveMultipleAsync(
         QueryBase query,
         CancellationToken cancellationToken
@@ -67,7 +70,11 @@ internal sealed class FakeOrganizationService : IOrganizationServiceAsync2
         Guid id,
         ColumnSet columnSet,
         CancellationToken cancellationToken
-    ) => throw new NotSupportedException();
+    )
+    {
+        Calls.Add(columnSet);
+        return Task.FromResult(OnRetrieve(entityName, id));
+    }
 
     public Task UpdateAsync(Entity entity, CancellationToken cancellationToken) =>
         throw new NotSupportedException();

@@ -15,6 +15,9 @@ internal sealed class RecordWrites(DataverseCalls calls, ReferenceCache cache)
     // Dataverse error code for a create with an ID that already exists.
     internal const int DuplicateRecord = unchecked((int)0x80040237);
 
+    // Dataverse error code for a read of a row that does not exist.
+    internal const int ObjectDoesNotExist = unchecked((int)0x80040217);
+
     // Dataverse limit for one bulk or transaction request.
     internal const int BatchSize = 1000;
 
@@ -37,7 +40,31 @@ internal sealed class RecordWrites(DataverseCalls calls, ReferenceCache cache)
         catch (FaultException<OrganizationServiceFault> fault)
             when (fault.Detail.ErrorCode == DuplicateRecord)
         {
-            // A repeat of a create that already succeeded.
+            // The same code comes from other unique keys, so only a saved row with this ID is a repeat.
+            if (!await ExistsAsync(record, cancellationToken))
+            {
+                throw;
+            }
+        }
+    }
+
+    private async Task<bool> ExistsAsync(Record record, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await calls.RunAsync(
+                "Retrieve",
+                record.Table,
+                (service, token) =>
+                    service.RetrieveAsync(record.Table, record.Id, new ColumnSet(), token),
+                cancellationToken
+            );
+            return true;
+        }
+        catch (FaultException<OrganizationServiceFault> fault)
+            when (fault.Detail.ErrorCode == ObjectDoesNotExist)
+        {
+            return false;
         }
     }
 
