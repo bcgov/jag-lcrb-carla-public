@@ -85,11 +85,23 @@ internal static class FetchXml
             null => throw new ArgumentException("Use Condition.Null for a null value"),
             bool flag => flag ? "1" : "0",
             Guid id => id.ToString("D"),
-            DateTime time => time.ToString("yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture),
+            DateTime time => Utc(time)
+                .ToString("yyyy-MM-ddTHH:mm:ss'Z'", CultureInfo.InvariantCulture),
             RecordLink link => link.Id.ToString("D"),
             OptionValue option => option.Value.ToString(CultureInfo.InvariantCulture),
             MoneyValue money => money.Amount.ToString(CultureInfo.InvariantCulture),
             IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
             _ => value.ToString() ?? "",
+        };
+
+    // Dataverse date and time columns hold whole seconds; every value goes as UTC.
+    private static DateTime Utc(DateTime time) =>
+        time.Kind switch
+        {
+            DateTimeKind.Utc => time,
+            DateTimeKind.Local => time.ToUniversalTime(),
+            _ => throw new ArgumentException(
+                "Give a UTC or local DateTime, not an unspecified one"
+            ),
         };
 }

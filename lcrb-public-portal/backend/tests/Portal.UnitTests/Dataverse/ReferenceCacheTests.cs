@@ -60,4 +60,22 @@ public class ReferenceCacheTests
             await cache.GetAsync("key", () => Task.FromResult(7), CancellationToken.None)
         );
     }
+
+    [Fact]
+    public async Task Load_that_failed_after_its_caller_stopped_waiting_is_not_served()
+    {
+        var cache = Cache();
+        var load = new TaskCompletionSource<int>();
+        using var stop = new CancellationTokenSource();
+        var wait = cache.GetAsync("key", () => load.Task, stop.Token);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => wait);
+
+        load.SetException(new TimeoutException());
+
+        Assert.Equal(
+            7,
+            await cache.GetAsync("key", () => Task.FromResult(7), CancellationToken.None)
+        );
+    }
 }

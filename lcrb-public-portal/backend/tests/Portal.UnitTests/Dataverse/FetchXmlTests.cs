@@ -65,4 +65,28 @@ public class FetchXmlTests
         Assert.Throws<ArgumentException>(() =>
             FetchXml.From(new RecordQuery("account", "name").Where("name", Condition.Equal, [null]))
         );
+
+    [Fact]
+    public void Dates_go_as_utc_whole_seconds()
+    {
+        var local = new DateTime(2026, 6, 1, 8, 30, 15, 900, DateTimeKind.Local);
+
+        var xml = FetchXml.From(
+            new RecordQuery("account", "name").Where("createdon", Condition.Equal, local)
+        );
+
+        Assert.Contains($"value=\"{local.ToUniversalTime():yyyy-MM-ddTHH:mm:ss}Z\"", xml);
+    }
+
+    [Fact]
+    public void Unspecified_date_fails() =>
+        Assert.Throws<ArgumentException>(() =>
+            FetchXml.From(
+                new RecordQuery("account", "name").Where(
+                    "createdon",
+                    Condition.Equal,
+                    new DateTime(2026, 6, 1)
+                )
+            )
+        );
 }

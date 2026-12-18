@@ -21,7 +21,7 @@ internal sealed class ReferenceCache(IOptions<DataverseOptions> options, TimePro
         var entry = entries.AddOrUpdate(
             key,
             _ => New(),
-            (_, current) => current.Expires > now ? current : New()
+            (_, current) => current.Expires > now && !Failed(current) ? current : New()
         );
         try
         {
@@ -55,6 +55,11 @@ internal sealed class ReferenceCache(IOptions<DataverseOptions> options, TimePro
             entries.TryRemove(pair);
         }
     }
+
+    // A load that ended in failure while no caller waited is replaced, not served.
+    private static bool Failed(Entry entry) =>
+        entry.Value.IsValueCreated
+        && entry.Value.Value is { IsFaulted: true } or { IsCanceled: true };
 
     private sealed record Entry(DateTimeOffset Expires, Lazy<Task<object>> Value);
 }
