@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using IDataverseClient = DV::Gov.Lclb.Cllb.Interfaces.IDataverseClient;
-using adoxio_servicearea_adoxio_areacategory = DV::Gov.Lclb.Cllb.Interfaces.adoxio_servicearea_adoxio_areacategory;
 
 namespace Gov.Lclb.Cllb.Public.ViewModels
 {
@@ -23,13 +22,23 @@ namespace Gov.Lclb.Cllb.Public.ViewModels
         public string ApplicationTypeName { get; set; }
         public List<HoursOfService> HoursOfServiceList { get; set; }
         public int AreaCapacity { get; set; }
+        public bool IsActive { get; set; }
 
-        public string SimpleHeader()
+        /// <summary>
+        /// Returns a simple HTML header indicating the endorsement has been approved.
+        /// </summary>
+        /// <returns>A string containing the HTML header.</returns>
+        public string HeaderSimpleHtml()
         {
             return $@"<h3>{EndorsementName} Approved</h3>";
         }
 
-        public async Task<string> ToHtmlAsync(IDataverseClient _dataverse)
+        /// <summary>
+        /// Returns an HTML representation of the endorsement's hours of sale.
+        /// </summary>
+        /// <param name="_dataverse">The Dataverse client used to retrieve hours of sale.</param>
+        /// <returns>A string containing the HTML representation of the endorsement's hours of sale.</returns>
+        public async Task<string> HeaderWithHoursOfSaleHtmlAsync(IDataverseClient _dataverse)
         {
             string htmlVal = "";
 
@@ -70,43 +79,6 @@ namespace Gov.Lclb.Cllb.Public.ViewModels
                                     <td class='hours'>{StoreHoursUtility.ConvertOpenHoursToString((int?)hoursVal.adoxio_SundayClose)}</td>
                                 </tr>
                             </table>";
-            }
-
-            var allServiceAreas = await _dataverse.GetServiceAreasByEndorsementIdAsync(EndorsementId, activeOnly: true);
-            if (allServiceAreas.Count > 0)
-            {
-                var serviceAreas = allServiceAreas
-                    .Where(area => area.adoxio_areacategory != adoxio_servicearea_adoxio_areacategory.No)
-                    .OrderBy(area => area.adoxio_areanumber);
-
-                if (serviceAreas.Any())
-                {
-                    htmlVal += $@"<h3 style=""text-align: center;"">MAXIMUM CAPACITY {EndorsementName.ToUpper()}</h3>";
-
-                    htmlVal += @"<table style='border: black 0px; padding:2px; border-collapse: separate; border-spacing: 2px;'>
-                                    <tr>";
-
-                    var cells = 0;
-                    var leftover = 0;
-
-                    foreach (var area in serviceAreas)
-                    {
-                        cells++;
-                        htmlVal += $@"<td class='area'><table style='padding:0px; margin: 0px; width:100%; border: 0px solid white;'><tr><td>{area.adoxio_arealocation}</td><td>{area.adoxio_capacity}</td></tr></table></td>";
-                        leftover = cells % 4;
-                        if (leftover == 0)
-                        {
-                            htmlVal += "</tr><tr>";
-                        }
-                    }
-
-                    for (int i = 0; i < leftover; i++)
-                    {
-                        htmlVal += "<td class='space'>&nbsp;</td>";
-                    }
-
-                    htmlVal += "</tr></table>";
-                }
             }
 
             return htmlVal;
