@@ -1,11 +1,12 @@
-name: CI - SANDBOX - file-manager-service-gha
-run-name: "CI SANDBOX file-manager-service-gha → ${{ github.ref_name }}"
+name: CI+TEST - SANDBOX - file-manager-service-gha
+run-name: "CI+TEST SANDBOX file-manager-service-gha → ${{ github.ref_name }}"
 
 on:
   push:
     branches: [p2-sharepoint-azure]
     paths:
       - 'file-manager-service/**'
+      - 'file-manager-service-test/**'
       - 'cllc-interfaces/AzureBlobStorage/**'
       - '.github/workflows/sandbox/ci-file-manager-service-gha.yml'
   workflow_dispatch:
@@ -23,6 +24,14 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run file manager tests
+        run: dotnet test file-manager-service-test --configuration Release
 
       - name: Set environment tag
         id: env-tag
@@ -44,6 +53,8 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+
 
       - name: Build and push image
         uses: docker/build-push-action@48aba3b46d1b1fec4febb7c5d0c644b249a11355 # v6.10.0
