@@ -303,7 +303,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         return Task.FromResult(result);
     }
 
-    public override Task<UploadFileReply> UploadFile(UploadFileRequest request, ServerCallContext context)
+    public override async Task<UploadFileReply> UploadFile(UploadFileRequest request, ServerCallContext context)
     {
         _logger.LogDebug(
             "[FileManagerService] UploadFile - START - EntityName: {EntityName}, FolderName: {FolderName}, FileName: {FileName}",
@@ -311,88 +311,22 @@ public partial class FileManagerService : FileManager.FileManagerBase
             request.FolderName,
             request.FileName
         );
+
         var result = new UploadFileReply();
-
-        if (_configuration["DISABLE_SHAREPOINT_INTEGRATION"] == "true")
-        {
-            _logger.LogDebug("[FileManagerService] UploadFile - SharePoint integration disabled");
-            result.ResultStatus = ResultStatus.Success;
-            result.FileName = request.FileName;
-            return Task.FromResult(result);
-        }
-
-        var logFileName = request.FileName;
-        var logFolderName = request.FolderName;
-
-        var _sharePointFileManager = _sharePointFileManagerFactory();
-
-        var listTitle = SharePointConstants.GetDocumentListTitle(request.EntityName);
-        var documentTemplateUrlPart = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
-
-        _logger.LogInformation(
-            "[FileManagerService] UploadFile - Uploading file {FileName} to entity {EntityName}, folder {FolderName}",
-            logFileName,
-            request.EntityName,
-            logFolderName
-        );
-
-        CreateDocumentLibraryIfMissing(listTitle, documentTemplateUrlPart);
 
         try
         {
-            // Create intermediate folders by calling EnsureFolderPath if the path contains multiple segments
-            if (!string.IsNullOrEmpty(request.FolderName) && request.FolderName.Contains("/"))
-            {
-                _logger.LogDebug(
-                    "[FileManagerService] UploadFile - Multi-level folder path detected, ensuring folder structure"
-                );
+            _logger.LogDebug("[FileManagerService] UploadFile - Calling Azure Blob Storage upload");
 
-                var ensureRequest = new EnsureFolderPathRequest { EntityName = request.EntityName };
-
-                // Split the folder path and create segments
-                var pathSegments = request.FolderName.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                _logger.LogDebug("[FileManagerService] UploadFile - Split into {Count} segments", pathSegments.Length);
-
-                foreach (var segment in pathSegments)
-                {
-                    ensureRequest.FolderPath.Add(new FolderSegment { FolderName = segment });
-                }
-
-                // Call EnsureFolderPath to create all intermediate folders
-                var ensureResult = EnsureFolderPath(ensureRequest, context).GetAwaiter().GetResult();
-                if (ensureResult.ResultStatus != ResultStatus.Success)
-                {
-                    throw new Exception($"Failed to ensure folder path: {ensureResult.ErrorDetail}");
-                }
-
-                _logger.LogDebug("[FileManagerService] UploadFile - Folder structure ensured successfully");
-            }
-            else if (!string.IsNullOrEmpty(request.FolderName))
-            {
-                _logger.LogDebug(
-                    "[FileManagerService] UploadFile - Single-level folder path, AddFile will handle creation if needed"
-                );
-            }
-            else
-            {
-                _logger.LogDebug(
-                    "[FileManagerService] UploadFile - No folder specified, uploading to root of document library"
-                );
-            }
-
-            // Upload the file (AddFile will handle single-level folder creation if needed)
-            _logger.LogDebug("[FileManagerService] UploadFile - Calling AddFile to upload file");
-
-            var fileName = _sharePointFileManager
-                .AddFile(
-                    documentTemplateUrlPart,
-                    request.FolderName,
-                    request.FileName,
-                    request.Data.ToByteArray(),
-                    request.ContentType
-                )
-                .GetAwaiter()
-                .GetResult();
+            var fileName = await _fileStorageService.UploadFileAsync(
+                request.EntityName,
+                request.FolderName,
+                request.FileName,
+                request.Data.ToByteArray(),
+                request.ContentType,
+                GenerateBlobMetadata(request),
+                context?.CancellationToken ?? default
+            );
 
             result.FileName = fileName;
             result.ResultStatus = ResultStatus.Success;
@@ -401,32 +335,20 @@ public partial class FileManagerService : FileManager.FileManagerBase
                 "[FileManagerService] UploadFile - successfully uploaded file {FileName} to entity {EntityName}, folder {FolderName}",
                 fileName,
                 request.EntityName,
-                logFolderName
-            );
-        }
-        catch (SharePointRestException ex)
-        {
-            result.ResultStatus = ResultStatus.Fail;
-            result.ErrorDetail = $"UploadFile - ERROR in uploading file {logFileName} to folder {logFolderName}";
-            _logger.LogError(
-                ex,
-                "{ErrorDetail} - Status: {StatusCode}, Request: {RequestUri}, Response: {Response}",
-                result.ErrorDetail,
-                ex.Response?.StatusCode,
-                ex.Request?.RequestUri,
-                ex.Response?.Content
+                request.FolderName
             );
         }
         catch (Exception e)
         {
             result.ResultStatus = ResultStatus.Fail;
             result.ErrorDetail =
-                $"[FileManagerService] UploadFile - ERROR in uploading file {logFileName} to folder {logFolderName}";
+                $"[FileManagerService] UploadFile - ERROR in uploading file {request.FileName} to folder {request.FolderName}";
             _logger.LogError(e, "{ErrorDetail}", result.ErrorDetail);
         }
 
         _logger.LogDebug("[FileManagerService] UploadFile - END - ResultStatus: {ResultStatus}", result.ResultStatus);
-        return Task.FromResult(result);
+
+        return result;
     }
 
     public override async Task<FolderFilesReply> FolderFiles(FolderFilesRequest request, ServerCallContext context)
@@ -581,5 +503,32 @@ public partial class FileManagerService : FileManager.FileManagerBase
             result.ResultStatus
         );
         return Task.FromResult(result);
+    }
+
+    private static Dictionary<string, string> GenerateBlobMetadata(UploadFileRequest request)
+    {
+        var metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        AddMetadata("entity_name", request.EntityName);
+        AddMetadata("original_file_name", request.FileName);
+
+        if (!string.IsNullOrWhiteSpace(request.FolderName))
+        {
+            var relativePath = request.FolderName.StartsWith('/') ? request.FolderName[1..] : request.FolderName;
+            var firstSegment = relativePath.Split('/', 2)[0];
+            if (Guid.TryParse(firstSegment, out var recordId))
+            {
+                AddMetadata("record_id", recordId.ToString("D"));
+            }
+        }
+
+        return metadata;
+
+        void AddMetadata(string key, string value)
+        {
+            if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(value))
+            {
+                metadata.Add(key, value);
+            }
+        }
     }
 }
