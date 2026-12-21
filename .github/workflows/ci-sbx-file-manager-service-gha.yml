@@ -8,7 +8,7 @@ on:
       - 'file-manager-service/**'
       - 'file-manager-service-test/**'
       - 'cllc-interfaces/AzureBlobStorage/**'
-      - '.github/workflows/sandbox/ci-file-manager-service-gha.yml'
+      - '.github/workflows/ci-sbx-file-manager-service-gha.yml'
   workflow_dispatch:
 
 env:
