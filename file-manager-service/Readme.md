@@ -32,7 +32,7 @@ Azure Blob Storage is being introduced as the replacement for SharePoint. Locall
 Only the blob service is needed. From any terminal:
 
 ```powershell
-docker run --name Azurite -p 10000:10000 -v azurite-data:/data mcr.microsoft.com/azure-storage/azurite azurite-blob --blobHost 0.0.0.0 --blobPort 10000 -l /data
+docker run --name Azurite -p 127.0.0.1:10000:10000 -v azurite-data:/data mcr.microsoft.com/azure-storage/azurite azurite-blob --blobHost 0.0.0.0 --blobPort 10000 -l /data
 ```
 
 - `azurite-data` is a Docker named volume, so no host folder has to be created first. If you prefer a host folder (e.g. `-v c:/azurite:/data`), create it beforehand if Docker reports that it cannot mount it.
@@ -66,10 +66,11 @@ The service expects the container named in `AzureBlobStorage:ContainerName` (`do
 
 ```powershell
 cd file-manager-service
-dotnet run
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet run --no-launch-profile --urls "https://localhost:49711;http://localhost:49712"
 ```
 
-The `file-manager-service` launch profile uses `ASPNETCORE_ENVIRONMENT=Development` and listens on `https://localhost:49711` and `http://localhost:49712`.
+`Properties/launchSettings.json` is git-ignored and not present on a clean checkout, so the environment and URLs are set explicitly above. This runs in `Development` and listens on `https://localhost:49711` and `http://localhost:49712`.
 
 When the service is up, the console shows `Now listening on: https://localhost:49711` and `Application started. Press Ctrl+C to shut down.`. You can also open `http://localhost:49712/hc/live` (should return `200`) or `https://localhost:49711/hc/ready`.
 
@@ -85,7 +86,7 @@ Use the **https** URL for gRPC. The plain `http` endpoint only speaks HTTP/1.1, 
 
 The HTTP wrapper (`Controllers/FileManagerController.cs`) exposes the same operations as `POST /api/<method>` (for example `POST /api/token`, `POST /api/create-folder`) if you prefer a regular REST request. These require the same Bearer token, except `/api/token`.
 
-A ready-made Postman collection for the HTTP wrapper is in `postman/FileManager.postman_collection.json` (currently `Get Token` and `File Exists`). Import it, set the `jwtSecret` collection variable to your `JWT_TOKEN_KEY`, run `Get Token` (it stores the token in the `token` variable), then run `File Exists`. The collection uses `http://localhost:49712`, so it does not need the dev certificate.
+A ready-made Postman collection for the HTTP wrapper is in `postman/FileManager.postman_collection.json` (currently `Get Token` and `File Exists`). Import it, set the `jwtSecret` collection variable to your `JWT_TOKEN_KEY`, run `Get Token` (it stores the token in the `token` variable), set `serverRelativeUrl` to the blob path you want to check (copy it from a `FolderFiles` response or Storage Explorer), then run `File Exists`. The collection uses `http://localhost:49712`, so it does not need the dev certificate.
 
 ## Troubleshooting
 

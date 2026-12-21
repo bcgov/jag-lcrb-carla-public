@@ -51,14 +51,14 @@
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"entityName\": \"{{entityName}}\",\n  \"folderName\": \"{{folderName}}\",\n  \"documentType\": \"{{documentType}}\",\n  \"serverRelativeUrl\": \"/{{entityName}}/{{folderName}}/{{documentType}}__{{fileName}}\"\n}"
+          "raw": "{\n  \"entityName\": \"{{entityName}}\",\n  \"folderName\": \"{{folderName}}\",\n  \"documentType\": \"{{documentType}}\",\n  \"serverRelativeUrl\": \"{{serverRelativeUrl}}\"\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/api/file-exists",
           "host": ["{{baseUrl}}"],
           "path": ["api", "file-exists"]
         },
-        "description": "Checks whether a blob exists in the given folder. Returns `Exist`, `NotExist` or `Error`. The blob key is `<entityName>/<folderName>/<documentType>__<fileName>`; upload a matching blob with Storage Explorer to get `Exist`."
+        "description": "Checks whether a blob exists in the given folder. Returns `Exist`, `NotExist` or `Error`. Set `serverRelativeUrl` to the full blob path (copy it from a `FolderFiles` response or Storage Explorer); entity names may be resolved to aliases by the storage layer, so do not assume it equals `entityName`."
       }
     }
   ],
@@ -69,6 +69,6 @@
     { "key": "entityName", "value": "account" },
     { "key": "folderName", "value": "test-folder" },
     { "key": "documentType", "value": "type" },
-    { "key": "fileName", "value": "sample.pdf" }
+    { "key": "serverRelativeUrl", "value": "/account/test-folder/type__sample.pdf" }
   ]
 }

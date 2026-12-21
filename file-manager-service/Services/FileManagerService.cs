@@ -120,8 +120,9 @@ public partial class FileManagerService : FileManager.FileManagerBase
         return Task.FromResult(result);
     }
 
-    public override Task<FileExistsReply> FileExists(FileExistsRequest request, ServerCallContext context)
+    public override async Task<FileExistsReply> FileExists(FileExistsRequest request, ServerCallContext context)
     {
+        var cancellationToken = context?.CancellationToken ?? default;
         _logger.LogDebug(
             "[FileManagerService] FileExists - START - EntityName: {EntityName}, FolderName: {FolderName}, ServerRelativeUrl: {ServerRelativeUrl}",
             request.EntityName,
@@ -133,15 +134,13 @@ public partial class FileManagerService : FileManager.FileManagerBase
         _logger.LogDebug("[FileManagerService] FileExists - Checking Azure Blob Storage");
         try
         {
-            var exists = _fileStorageService
-                .FileExistsInFolderAsync(
-                    SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName),
-                    request.FolderName,
-                    request.DocumentType,
-                    request.ServerRelativeUrl
-                )
-                .GetAwaiter()
-                .GetResult();
+            var exists = await _fileStorageService.FileExistsInFolderAsync(
+                SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName),
+                request.FolderName,
+                request.DocumentType,
+                request.ServerRelativeUrl,
+                cancellationToken
+            );
 
             result.ResultStatus = exists ? FileExistStatus.Exist : FileExistStatus.NotExist;
             _logger.LogDebug(
@@ -149,6 +148,10 @@ public partial class FileManagerService : FileManager.FileManagerBase
                 exists ? "exists" : "does not exist",
                 request.ServerRelativeUrl
             );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -158,7 +161,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         }
 
         _logger.LogDebug("[FileManagerService] FileExists - END - ResultStatus: {ResultStatus}", result.ResultStatus);
-        return Task.FromResult(result);
+        return result;
     }
 
     private void CreateDocumentLibraryIfMissing(string listTitle, string documentTemplateUrl = null)

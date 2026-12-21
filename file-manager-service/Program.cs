@@ -22,6 +22,20 @@ namespace Gov.Lclb.Cllb.Services.FileManager
             host.Run();
         }
 
+        private static HttpClientHandler CreateSplunkMessageHandler(bool isDevelopment)
+        {
+            var handler = new HttpClientHandler();
+
+            // Certificate validation is only bypassed in Development (e.g. self-signed local collectors).
+            // Elsewhere the collector's certificate must be trusted by the host.
+            if (isDevelopment)
+            {
+                handler.ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => true;
+            }
+
+            return handler;
+        }
+
         public static IHostBuilder CreateHostBuilder(string[] args)
         {
             return Host
@@ -63,12 +77,9 @@ namespace Gov.Lclb.Cllb.Services.FileManager
                                     eventCollectorToken: configuration["SPLUNK_TOKEN"],
                                     restrictedToMinimumLevel: LogEventLevel.Information,
 #pragma warning disable CA2000 // Dispose objects before losing scope
-                                    messageHandler: new HttpClientHandler
-                                    {
-                                        // Fix for bad SSL issues
-                                        ServerCertificateCustomValidationCallback = (message, cert, chain, errors) =>
-                                            true
-                                    }
+                                    messageHandler: CreateSplunkMessageHandler(
+                                        hostingContext.HostingEnvironment.IsDevelopment()
+                                    )
 #pragma warning restore CA2000 // Dispose objects before losing scope
                                 );
 
@@ -76,7 +87,13 @@ namespace Gov.Lclb.Cllb.Services.FileManager
                         }
                         else
                         {
-                            loggerConfiguration.MinimumLevel.Debug().WriteTo.Console();
+                            loggerConfiguration
+                                .MinimumLevel.Is(
+                                    hostingContext.HostingEnvironment.IsDevelopment()
+                                        ? LogEventLevel.Debug
+                                        : LogEventLevel.Information
+                                )
+                                .WriteTo.Console();
                         }
                     }
                 )
