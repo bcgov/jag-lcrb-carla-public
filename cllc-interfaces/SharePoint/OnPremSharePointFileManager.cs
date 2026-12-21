@@ -261,6 +261,20 @@ public partial class OnPremSharePointFileManager : ISharePointFileManager
     }
 
     /// <summary>
+    /// Escapes a string for use in a SharePoint URL, leaving RFC 3986 reserved characters (including '/')
+    /// intact. Replaces the obsolete Uri.EscapeUriString with identical output.
+    /// </summary>
+    private static string EscapeUri(string value)
+    {
+        var escaped = Uri.EscapeDataString(value);
+        foreach (var reserved in "!#$&'()*+,/:;=?@[]")
+        {
+            escaped = escaped.Replace(Uri.EscapeDataString(reserved.ToString()), reserved.ToString());
+        }
+        return escaped;
+    }
+
+    /// <summary>
     /// Get file details list from SharePoint filtered by folder name and document type
     /// </summary>
     /// <param name="listTitle"></param>
@@ -288,10 +302,10 @@ public partial class OnPremSharePointFileManager : ISharePointFileManager
             serverRelativeUrl += $"{WebName}/";
         }
 
-        serverRelativeUrl += Uri.EscapeUriString(listTitle);
+        serverRelativeUrl += EscapeUri(listTitle);
         if (!string.IsNullOrEmpty(folderName))
         {
-            serverRelativeUrl += "/" + Uri.EscapeUriString(folderName);
+            serverRelativeUrl += "/" + EscapeUri(folderName);
         }
 
         string _responseContent = null;
@@ -341,9 +355,9 @@ public partial class OnPremSharePointFileManager : ISharePointFileManager
         {
             responseObject = JObject.Parse(_responseContent);
         }
-        catch (JsonReaderException jre)
+        catch (JsonReaderException)
         {
-            throw jre;
+            throw;
         }
         // get JSON response objects into a list
         List<JToken> responseResults = responseObject["value"].Children().ToList();
@@ -1107,7 +1121,7 @@ public partial class OnPremSharePointFileManager : ISharePointFileManager
         }
 
         Object result = null;
-        string title = Uri.EscapeUriString(listTitle);
+        string title = EscapeUri(listTitle);
         string query = $"web/lists/GetByTitle('{title}')";
 
         HttpRequestMessage endpointRequest = new HttpRequestMessage
@@ -1142,7 +1156,7 @@ public partial class OnPremSharePointFileManager : ISharePointFileManager
         }
 
         List<FolderItem> folderList = new List<FolderItem>();
-        string title = Uri.EscapeUriString(listTitle);
+        string title = EscapeUri(listTitle);
         // Get folders from the rootFolder to exclude system folders
         string query = $"web/lists/GetByTitle('{title}')/rootFolder/folders";
 
@@ -1175,9 +1189,9 @@ public partial class OnPremSharePointFileManager : ISharePointFileManager
                     }
                 }
             }
-            catch (JsonReaderException jre)
+            catch (JsonReaderException)
             {
-                throw jre;
+                throw;
             }
         }
 
@@ -1201,7 +1215,7 @@ public partial class OnPremSharePointFileManager : ISharePointFileManager
         }
 
         List<FolderItem> folderList = new List<FolderItem>();
-        string title = Uri.EscapeUriString(listTitle);
+        string title = EscapeUri(listTitle);
         // Get folders from the rootFolder to exclude system folders
         string query =
             $"web/lists/GetByTitle('{title}')/rootFolder/folders?$select=Name,ServerRelativeUrl,TimeCreated,TimeLastModified&$filter=TimeLastModified gt datetime'{afterDate:yyyy-MM-ddTHH:mm:ssZ}'";
@@ -1235,9 +1249,9 @@ public partial class OnPremSharePointFileManager : ISharePointFileManager
                     }
                 }
             }
-            catch (JsonReaderException jre)
+            catch (JsonReaderException)
             {
-                throw jre;
+                throw;
             }
         }
 
@@ -1301,7 +1315,7 @@ public partial class OnPremSharePointFileManager : ISharePointFileManager
         }
 
         List<FolderItem> folderList = new List<FolderItem>();
-        string title = Uri.EscapeUriString(internalTitle);
+        string title = EscapeUri(internalTitle);
 
         // Use OData filter to search on server side for better performance with large folder counts
         // substringof is used for SharePoint compatibility (older OData syntax)
@@ -1361,7 +1375,7 @@ public partial class OnPremSharePointFileManager : ISharePointFileManager
                     "SearchFoldersInDocumentLibrary - JSON parsing error: {ErrorMessage}",
                     jre.Message
                 );
-                throw jre;
+                throw;
             }
         }
         else
@@ -1482,7 +1496,7 @@ public partial class OnPremSharePointFileManager : ISharePointFileManager
             serverRelativeUrl += $"{WebName}/";
         }
 
-        serverRelativeUrl += Uri.EscapeUriString(listTitle) + "/" + Uri.EscapeUriString(folderName);
+        serverRelativeUrl += EscapeUri(listTitle) + "/" + EscapeUri(folderName);
 
         return serverRelativeUrl;
     }

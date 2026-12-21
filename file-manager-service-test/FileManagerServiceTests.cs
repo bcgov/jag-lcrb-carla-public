@@ -498,7 +498,7 @@ public class FileManagerServiceTests
     private static Gov.Lclb.Cllb.Services.FileManager.FileManagerService CreateService(
         Mock<ISharePointFileManager> sharePoint,
         bool disabled = false,
-        Mock<IAzureBlobStorageService>? azureBlobStorage = null
+        Mock<IAzureBlobStorageService> azureBlobStorage = null
     )
     {
         var configuration = new ConfigurationBuilder()

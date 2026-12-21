@@ -10,48 +10,48 @@ namespace Gov.Lclb.Cllb.Interfaces;
 /// </summary>
 public partial class CloudSharePointFileManager : ISharePointFileManager
 {
-    public async Task<List<FolderItem>> GetFoldersInDocumentLibraryAfterDate(
+    public Task<List<FolderItem>> GetFoldersInDocumentLibraryAfterDate(
         string listTitle,
         DateTime afterDate
     )
     {
-        throw new NotImplementedException();
+        return Task.FromException<List<FolderItem>>(new NotImplementedException());
     }
 
-    public async Task<List<FolderItem>> FindFolderOne(string entityName, string folderGuidSegment)
+    public Task<List<FolderItem>> FindFolderOne(string entityName, string folderGuidSegment)
     {
-        throw new NotImplementedException();
+        return Task.FromException<List<FolderItem>>(new NotImplementedException());
     }
 
-    public async Task<List<FolderItem>> FindFolderTwo(
+    public Task<List<FolderItem>> FindFolderTwo(
         string parentRelativePath,
         string rawFolderName
     )
     {
-        throw new NotImplementedException();
+        return Task.FromException<List<FolderItem>>(new NotImplementedException());
     }
 
-    public async Task<List<FolderItem>> FindFolderThree(
+    public Task<List<FolderItem>> FindFolderThree(
         string parentRelativePath,
         string rawFolderNameSegment,
         string rawFolderGuidSegment
     )
     {
-        throw new NotImplementedException();
+        return Task.FromException<List<FolderItem>>(new NotImplementedException());
     }
 
-    public async Task<FolderItem> CreateFolder2(string relativeUrl)
+    public Task<FolderItem> CreateFolder2(string relativeUrl)
     {
-        throw new NotImplementedException();
+        return Task.FromException<FolderItem>(new NotImplementedException());
     }
 
-    public async Task<string> UploadFile2(
+    public Task<string> UploadFile2(
         string serverRelativeUrl,
         string fileName,
         byte[] fileData,
         string contentType
     )
     {
-        throw new NotImplementedException();
+        return Task.FromException<string>(new NotImplementedException());
     }
 }
