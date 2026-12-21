@@ -1,9 +1,15 @@
+using System;
+using System.Net.Http;
 using System.Reflection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
+using Serilog.Debugging;
+using Serilog.Events;
+using Serilog.Exceptions;
+using Serilog.Sinks.Splunk;
 
 namespace Gov.Lclb.Cllb.Services.FileManager
 {
@@ -11,7 +17,9 @@ namespace Gov.Lclb.Cllb.Services.FileManager
     {
         public static void Main(string[] args)
         {
-            CreateHostBuilder(args).Build().Run();
+            var host = CreateHostBuilder(args).Build();
+            Log.Logger.Information("File Manager Service Container Started");
+            host.Run();
         }
 
         public static IHostBuilder CreateHostBuilder(string[] args)
@@ -34,7 +42,44 @@ namespace Gov.Lclb.Cllb.Services.FileManager
                         logging.AddEventSourceLogger();
                     }
                 )
-                .UseSerilog()
+                .UseSerilog(
+                    (hostingContext, loggerConfiguration) =>
+                    {
+                        // Configured at host build time (not in Startup.Configure) so that startup logs such as
+                        // "Now listening on..." are written.
+                        var configuration = hostingContext.Configuration;
+                        loggerConfiguration.Enrich.FromLogContext().Enrich.WithExceptionDetails();
+
+                        if (
+                            !string.IsNullOrEmpty(configuration["SPLUNK_COLLECTOR_URL"])
+                            && !string.IsNullOrEmpty(configuration["SPLUNK_TOKEN"])
+                        )
+                        {
+                            loggerConfiguration
+                                .WriteTo.Console()
+                                .WriteTo.EventCollector(
+                                    configuration["SPLUNK_COLLECTOR_URL"],
+                                    sourceType: "filemanagerservice",
+                                    eventCollectorToken: configuration["SPLUNK_TOKEN"],
+                                    restrictedToMinimumLevel: LogEventLevel.Information,
+#pragma warning disable CA2000 // Dispose objects before losing scope
+                                    messageHandler: new HttpClientHandler
+                                    {
+                                        // Fix for bad SSL issues
+                                        ServerCertificateCustomValidationCallback = (message, cert, chain, errors) =>
+                                            true
+                                    }
+#pragma warning restore CA2000 // Dispose objects before losing scope
+                                );
+
+                            SelfLog.Enable(Console.Error);
+                        }
+                        else
+                        {
+                            loggerConfiguration.MinimumLevel.Debug().WriteTo.Console();
+                        }
+                    }
+                )
                 .ConfigureWebHostDefaults(webBuilder =>
                 {
                     webBuilder
