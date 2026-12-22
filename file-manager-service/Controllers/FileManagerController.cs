@@ -18,6 +18,7 @@ namespace Gov.Lclb.Cllb.Services.FileManager.Controllers;
 /// routing through the File Manager Service. Dynamics was unable to make gRPC calls, so this controller was added to
 /// provide a RESTful API that Dynamics can call.
 /// </remarks>
+[Authorize]
 [ApiController]
 [Route("api")]
 public class FileManagerController : ControllerBase
@@ -35,7 +36,8 @@ public class FileManagerController : ControllerBase
     [HttpPost("token")]
     public async Task<IActionResult> GetToken([FromBody] TokenRequest request)
     {
-        _logger.LogDebug("[FileManagerController] GetToken - Request: {Request}", JsonSerializer.Serialize(request));
+        // Do not log the request: it contains the JWT signing secret.
+        _logger.LogDebug("[FileManagerController] GetToken - Request received");
         var result = await _fileManagerService.GetToken(request, null);
 
         return Ok(
