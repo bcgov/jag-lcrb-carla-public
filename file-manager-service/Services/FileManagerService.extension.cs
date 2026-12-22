@@ -71,30 +71,19 @@ public partial class FileManagerService : FileManager.FileManagerBase
             "UploadFileWithFolderPath - Folder path ensured at: {ServerRelativeUrl}",
             result.ServerRelativeUrl
         );
-        var _sharePointFileManager = _sharePointFileManagerFactory();
 
         _logger.LogDebug(
             "UploadFileWithFolderPath - Uploading file {FileName} to {ServerRelativeUrl}",
             request.FileName,
             result.ServerRelativeUrl
         );
-        var fileName = _sharePointFileManager
-            .UploadFile2(result.ServerRelativeUrl, request.FileName, request.Data.ToByteArray(), request.ContentType)
-            .GetAwaiter()
-            .GetResult();
 
-        var response = new UploadFileReply();
-
-        response.FileName = fileName;
-        response.ServerRelativeUrl = result.ServerRelativeUrl;
-        response.ResultStatus = ResultStatus.Success;
-
-        _logger.LogInformation(
-            "UploadFileWithFolderPath - END - Successfully uploaded file {FileName} to {ServerRelativeUrl}",
-            fileName,
-            result.ServerRelativeUrl
-        );
-        return response;
+        //var _sharePointFileManager = _sharePointFileManagerFactory();
+        //var fileName = _sharePointFileManager
+        //    .UploadFile2(result.ServerRelativeUrl, request.FileName, request.Data.ToByteArray(), request.ContentType)
+        //    .GetAwaiter()
+        //    .GetResult();
+        throw new NotImplementedException();
     }
 
     public async Task<EnsureFolderPathReply> _ensureFolderPath(EnsureFolderPathRequest request)
