@@ -50,6 +50,36 @@ public class AzureBlobStorageOptionsTests
     }
 
     [Fact]
+    public void BlobContainerNameOverridesSectionConfiguration()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AzureBlobStorage:ServiceUri"] = "https://example.blob.core.windows.net/",
+            ["AzureBlobStorage:ContainerName"] = "section-container",
+            ["BLOB_CONTAINER_NAME"] = "environment-container"
+        }).Build();
+        using var provider = new ServiceCollection().AddAzureBlobStorage(config).BuildServiceProvider();
+
+        Assert.Equal("environment-container", provider.GetRequiredService<IOptions<AzureBlobStorageOptions>>().Value.ContainerName);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Invalid_Name")]
+    public void InvalidBlobContainerNameOverrideFailsValidation(string containerName)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AzureBlobStorage:ServiceUri"] = "https://example.blob.core.windows.net/",
+            ["AzureBlobStorage:ContainerName"] = "section-container",
+            ["BLOB_CONTAINER_NAME"] = containerName
+        }).Build();
+        using var provider = new ServiceCollection().AddAzureBlobStorage(config).BuildServiceProvider();
+
+        Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<AzureBlobStorageOptions>>().Value);
+    }
+
+    [Fact]
     public void ServiceUriUsesIdentityWithoutAcquiringATokenAtResolution()
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
