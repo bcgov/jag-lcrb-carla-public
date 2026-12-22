@@ -32,7 +32,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         IConfiguration configuration,
         ILoggerFactory loggerFactory,
         Func<ISharePointFileManager> sharePointFileManagerFactory,
-        IAzureBlobStorageService fileStorageService 
+        IAzureBlobStorageService fileStorageService
     )
     {
         _configuration = configuration;
@@ -120,8 +120,9 @@ public partial class FileManagerService : FileManager.FileManagerBase
         return Task.FromResult(result);
     }
 
-    public override Task<FileExistsReply> FileExists(FileExistsRequest request, ServerCallContext context)
+    public override async Task<FileExistsReply> FileExists(FileExistsRequest request, ServerCallContext context)
     {
+        var cancellationToken = context?.CancellationToken ?? default;
         _logger.LogDebug(
             "[FileManagerService] FileExists - START - EntityName: {EntityName}, FolderName: {FolderName}, ServerRelativeUrl: {ServerRelativeUrl}",
             request.EntityName,
@@ -130,68 +131,27 @@ public partial class FileManagerService : FileManager.FileManagerBase
         );
         var result = new FileExistsReply();
 
-        if (_configuration["DISABLE_SHAREPOINT_INTEGRATION"] == "true")
-        {
-            _logger.LogDebug("[FileManagerService] FileExists - SharePoint integration disabled");
-            result.ResultStatus = FileExistStatus.Exist;
-            return Task.FromResult(result);
-        }
-
-        var _sharePointFileManager = _sharePointFileManagerFactory();
-
-        _logger.LogDebug("[FileManagerService] FileExists - Getting file details list");
-        List<SharePointFileDetailsList> fileDetailsList = null;
+        _logger.LogDebug("[FileManagerService] FileExists - Checking Azure Blob Storage");
         try
         {
-            fileDetailsList = _sharePointFileManager
-                .GetFileDetailsListInFolder(
-                    SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName),
-                    request.FolderName,
-                    request.DocumentType
-                )
-                .GetAwaiter()
-                .GetResult();
-            if (fileDetailsList != null)
-            {
-                // f.ServerRelativeUrl comes from Uri.AbsolutePath on Graph's webUrl, which is
-                // URL-encoded (spaces as %20, etc). request.ServerRelativeUrl arrives as the raw,
-                // already-decoded path. An exact string comparison between an encoded and a
-                // decoded value never matches once the path has spaces or special characters —
-                // decode both sides before comparing so encoding differences don't matter.
-                var requestedUrl = Uri.UnescapeDataString(request.ServerRelativeUrl ?? string.Empty);
-                var hasFile = fileDetailsList.Any(f =>
-                    Uri.UnescapeDataString(f.ServerRelativeUrl ?? string.Empty) == requestedUrl);
-
-                if (hasFile)
-                {
-                    result.ResultStatus = FileExistStatus.Exist;
-                    _logger.LogDebug(
-                        "[FileManagerService] FileExists - file exists at {ServerRelativeUrl}",
-                        request.ServerRelativeUrl
-                    );
-                }
-                else
-                {
-                    result.ResultStatus = FileExistStatus.NotExist;
-                    _logger.LogDebug(
-                        "[FileManagerService] FileExists - file does not exist at {ServerRelativeUrl}",
-                        request.ServerRelativeUrl
-                    );
-                }
-            }
-        }
-        catch (SharePointRestException spre)
-        {
-            result.ResultStatus = FileExistStatus.Error;
-            result.ErrorDetail = "FileExists - Error determining if file exists";
-            _logger.LogError(
-                spre,
-                "{ErrorDetail} - Status: {StatusCode}, Request: {RequestUri}, Response: {Response}",
-                result.ErrorDetail,
-                spre.Response?.StatusCode,
-                spre.Request?.RequestUri,
-                spre.Response?.Content
+            var exists = await _fileStorageService.FileExistsInFolderAsync(
+                SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName),
+                request.FolderName,
+                request.DocumentType,
+                request.ServerRelativeUrl,
+                cancellationToken
             );
+
+            result.ResultStatus = exists ? FileExistStatus.Exist : FileExistStatus.NotExist;
+            _logger.LogDebug(
+                "[FileManagerService] FileExists - file {Outcome} at {ServerRelativeUrl}",
+                exists ? "exists" : "does not exist",
+                request.ServerRelativeUrl
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -201,7 +161,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         }
 
         _logger.LogDebug("[FileManagerService] FileExists - END - ResultStatus: {ResultStatus}", result.ResultStatus);
-        return Task.FromResult(result);
+        return result;
     }
 
     private void CreateDocumentLibraryIfMissing(string listTitle, string documentTemplateUrl = null)

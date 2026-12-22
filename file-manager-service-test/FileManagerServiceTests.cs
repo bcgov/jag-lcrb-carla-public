@@ -43,24 +43,26 @@ public class FileManagerServiceTests
         azureBlobStorage.VerifyNoOtherCalls();
     }
 
-    [Fact]
-    public async Task FileExistsMatchesEncodedSharePointUrlToDecodedRequest()
+    [Theory]
+    [InlineData(true, FileExistStatus.Exist)]
+    [InlineData(false, FileExistStatus.NotExist)]
+    public async Task FileExistsReturnsAzureBlobResult(bool exists, FileExistStatus expected)
     {
         var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint
-            .Setup(manager => manager.GetFileDetailsListInFolder(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
-            .ReturnsAsync(new List<SharePointFileDetailsList>
-            {
-                new() { ServerRelativeUrl = "/library/folder/a%20b.pdf" },
-            });
-        var service = CreateService(sharePoint);
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        azureBlobStorage
+            .Setup(manager => manager.FileExistsInFolderAsync("account", "folder", "type", "/account/folder/type__a b.pdf", It.IsAny<System.Threading.CancellationToken>()))
+            .ReturnsAsync(exists);
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
 
         var reply = await service.FileExists(
-            new FileExistsRequest { EntityName = "account", FolderName = "folder", ServerRelativeUrl = "/library/folder/a b.pdf" },
+            new FileExistsRequest { EntityName = "account", FolderName = "folder", DocumentType = "type", ServerRelativeUrl = "/account/folder/type__a b.pdf" },
             null
         );
 
-        Assert.Equal(FileExistStatus.Exist, reply.ResultStatus);
+        Assert.Equal(expected, reply.ResultStatus);
+        azureBlobStorage.Verify(manager => manager.FileExistsInFolderAsync("account", "folder", "type", "/account/folder/type__a b.pdf", It.IsAny<System.Threading.CancellationToken>()), Times.Once);
+        sharePoint.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -524,17 +526,20 @@ public class FileManagerServiceTests
     }
 
     [Fact]
-    public async Task FileExistsConvertsSharePointFailureToErrorReply()
+    public async Task FileExistsConvertsAzureBlobFailureToErrorReply()
     {
         var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint.Setup(manager => manager.GetFileDetailsListInFolder(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        azureBlobStorage
+            .Setup(manager => manager.FileExistsInFolderAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("failed"));
-        var service = CreateService(sharePoint);
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
 
         var reply = await service.FileExists(new FileExistsRequest { EntityName = "account" }, null);
 
         Assert.Equal(FileExistStatus.Error, reply.ResultStatus);
         Assert.Contains("Error determining if file exists", reply.ErrorDetail);
+        sharePoint.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -619,7 +624,7 @@ public class FileManagerServiceTests
     private static Gov.Lclb.Cllb.Services.FileManager.FileManagerService CreateService(
         Mock<ISharePointFileManager> sharePoint,
         bool disabled = false,
-        Mock<IAzureBlobStorageService>? azureBlobStorage = null
+        Mock<IAzureBlobStorageService> azureBlobStorage = null
     )
     {
         var configuration = new ConfigurationBuilder()

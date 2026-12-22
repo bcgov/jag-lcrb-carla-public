@@ -1,0 +1,74 @@
+{
+  "info": {
+    "name": "File Manager Service (local)",
+    "description": "Requests for the File Manager Service HTTP API (wrapper around the gRPC service). Defaults target a local run with Azurite. Set the `jwtSecret` collection variable to the JWT_TOKEN_KEY from your user secrets, run `Get Token` first, then any other request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Token issued', function () {", "    pm.response.to.have.status(200);", "    const body = pm.response.json();", "    pm.expect(body.resultStatus).to.eql('Success');", "    pm.collectionVariables.set('token', body.token);", "});"]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"secret\": \"{{jwtSecret}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/token",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "token"]
+        },
+        "description": "Exchanges the JWT_TOKEN_KEY secret for a bearer token and stores it in the `token` collection variable."
+      }
+    },
+    {
+      "name": "File Exists",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Status is 200', function () {", "    pm.response.to.have.status(200);", "});", "pm.test('Result is Exist or NotExist', function () {", "    pm.expect(pm.response.json().resultStatus).to.be.oneOf(['Exist', 'NotExist']);", "});"]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+        },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"entityName\": \"{{entityName}}\",\n  \"folderName\": \"{{folderName}}\",\n  \"documentType\": \"{{documentType}}\",\n  \"serverRelativeUrl\": \"{{serverRelativeUrl}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/file-exists",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "file-exists"]
+        },
+        "description": "Checks whether a blob exists in the given folder. Returns `Exist`, `NotExist` or `Error`. Set `serverRelativeUrl` to the full blob path (copy it from a `FolderFiles` response or Storage Explorer); entity names may be resolved to aliases by the storage layer, so do not assume it equals `entityName`."
+      }
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:49712" },
+    { "key": "jwtSecret", "value": "" },
+    { "key": "token", "value": "" },
+    { "key": "entityName", "value": "account" },
+    { "key": "folderName", "value": "test-folder" },
+    { "key": "documentType", "value": "type" },
+    { "key": "serverRelativeUrl", "value": "/account/test-folder/type__sample.pdf" }
+  ]
+}
