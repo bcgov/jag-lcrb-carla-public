@@ -1,4 +1,4 @@
-﻿using Gov.Lclb.Cllb.Interfaces;
+using Gov.Lclb.Cllb.Interfaces;
 using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -11,13 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
-using Serilog;
-using Serilog.Debugging;
-using Serilog.Events;
-using Serilog.Exceptions;
-using Serilog.Sinks.Splunk;
 using System;
-using System.Net.Http;
 using System.Text;
 
 namespace Gov.Lclb.Cllb.Services.FileManager
@@ -140,58 +134,6 @@ namespace Gov.Lclb.Cllb.Services.FileManager
                     }
                 );
             });
-
-            // enable Splunk logger using Serilog
-            if (
-                !string.IsNullOrEmpty(Configuration["SPLUNK_COLLECTOR_URL"])
-                && !string.IsNullOrEmpty(Configuration["SPLUNK_TOKEN"])
-            )
-            {
-                var fields = new CustomFields();
-                if (!string.IsNullOrEmpty(Configuration["SPLUNK_CHANNEL"]))
-                {
-                    fields.CustomFieldList.Add(new CustomField("channel", Configuration["SPLUNK_CHANNEL"]));
-                }
-                var splunkUri = new Uri(Configuration["SPLUNK_COLLECTOR_URL"]);
-                var upperSplunkHost = splunkUri.Host?.ToUpperInvariant() ?? string.Empty;
-
-                // Fix for bad SSL issues
-
-
-                Log.Logger = new LoggerConfiguration()
-                    .Enrich.FromLogContext()
-                    .Enrich.WithExceptionDetails()
-                    .WriteTo.Console()
-                    .WriteTo.EventCollector(
-                        Configuration["SPLUNK_COLLECTOR_URL"],
-                        sourceType: "filemanagerservice",
-                        eventCollectorToken: Configuration["SPLUNK_TOKEN"],
-                        restrictedToMinimumLevel: LogEventLevel.Information,
-#pragma warning disable CA2000 // Dispose objects before losing scope
-                        messageHandler: new HttpClientHandler
-                        {
-                            ServerCertificateCustomValidationCallback = (message, cert, chain, errors) =>
-                            {
-                                return true;
-                            }
-                        }
-#pragma warning restore CA2000 // Dispose objects before losing scope
-                    )
-                    .CreateLogger();
-
-                SelfLog.Enable(Console.Error);
-
-                Log.Logger.Information("File Manager Service Container Started");
-            }
-            else
-            {
-                Log.Logger = new LoggerConfiguration()
-                    .MinimumLevel.Debug()
-                    .Enrich.FromLogContext()
-                    .Enrich.WithExceptionDetails()
-                    .WriteTo.Console()
-                    .CreateLogger();
-            }
         }
     }
 }
