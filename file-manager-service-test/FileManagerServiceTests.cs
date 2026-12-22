@@ -99,11 +99,20 @@ public class FileManagerServiceTests
     public async Task UploadFileForwardsContentAndReturnsCreatedFilename()
     {
         var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint.Setup(manager => manager.DocumentLibraryExists(It.IsAny<string>())).ReturnsAsync(true);
-        sharePoint.Setup(manager => manager.AddFile(It.IsAny<string>(), It.IsAny<string>(), "original.txt", It.IsAny<byte[]>(), "text/plain"))
-            .ReturnsAsync("stored.txt");
-        var service = CreateService(sharePoint);
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
         var bytes = Encoding.UTF8.GetBytes("file content");
+        azureBlobStorage
+            .Setup(manager => manager.UploadFileAsync(
+                "account",
+                "",
+                "original.txt",
+                bytes,
+                "text/plain",
+                It.Is<Dictionary<string, string>>(metadata => metadata["entity_name"] == "account"),
+                It.IsAny<System.Threading.CancellationToken>()
+            ))
+            .ReturnsAsync("stored.txt");
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
 
         var reply = await service.UploadFile(
             new UploadFileRequest
@@ -118,21 +127,38 @@ public class FileManagerServiceTests
 
         Assert.Equal(ResultStatus.Success, reply.ResultStatus);
         Assert.Equal("stored.txt", reply.FileName);
-        sharePoint.Verify(manager => manager.AddFile(It.IsAny<string>(), "", "original.txt", bytes, "text/plain"), Times.Once);
+        azureBlobStorage.Verify(manager => manager.UploadFileAsync(
+            "account",
+            "",
+            "original.txt",
+            bytes,
+            "text/plain",
+            It.Is<Dictionary<string, string>>(metadata => metadata.Count == 2
+                && metadata["entity_name"] == "account"
+                && metadata["original_file_name"] == "original.txt"),
+            It.IsAny<System.Threading.CancellationToken>()
+        ), Times.Once);
+        sharePoint.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task UploadFileEnsuresMultiLevelPathBeforeAddingFile()
+    public async Task UploadFileUploadsToMultiLevelFolderWithBlobStorage()
     {
         var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint.Setup(manager => manager.DocumentLibraryExists(It.IsAny<string>())).ReturnsAsync(true);
-        sharePoint.Setup(manager => manager.FindFolderOne("account", It.IsAny<string>()))
-            .ReturnsAsync(new List<FolderItem> { new() { ServerRelativeUrl = "/library/one" } });
-        sharePoint.Setup(manager => manager.FindFolderTwo("/library/one", "two"))
-            .ReturnsAsync(new List<FolderItem> { new() { ServerRelativeUrl = "/library/one/two" } });
-        sharePoint.Setup(manager => manager.AddFile(It.IsAny<string>(), "one/two", "file.txt", It.IsAny<byte[]>(), "text/plain"))
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        var bytes = Encoding.UTF8.GetBytes("content");
+        azureBlobStorage
+            .Setup(manager => manager.UploadFileAsync(
+                "account",
+                "one/two",
+                "file.txt",
+                bytes,
+                "text/plain",
+                It.Is<Dictionary<string, string>>(metadata => metadata["entity_name"] == "account"),
+                It.IsAny<System.Threading.CancellationToken>()
+            ))
             .ReturnsAsync("file.txt");
-        var service = CreateService(sharePoint);
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
 
         var reply = await service.UploadFile(
             new UploadFileRequest
@@ -141,15 +167,106 @@ public class FileManagerServiceTests
                 FolderName = "one/two",
                 FileName = "file.txt",
                 ContentType = "text/plain",
-                Data = ByteString.CopyFromUtf8("content"),
+                Data = ByteString.CopyFrom(bytes),
             },
             null
         );
 
         Assert.Equal(ResultStatus.Success, reply.ResultStatus);
         Assert.Equal("file.txt", reply.FileName);
-        sharePoint.Verify(manager => manager.FindFolderTwo("/library/one", "two"), Times.Once);
-        sharePoint.Verify(manager => manager.AddFile(It.IsAny<string>(), "one/two", "file.txt", It.IsAny<byte[]>(), "text/plain"), Times.Once);
+        azureBlobStorage.Verify(manager => manager.UploadFileAsync(
+            "account",
+            "one/two",
+            "file.txt",
+            bytes,
+            "text/plain",
+            It.Is<Dictionary<string, string>>(metadata => metadata.Count == 2
+                && metadata["entity_name"] == "account"
+                && metadata["original_file_name"] == "file.txt"
+                && !metadata.ContainsKey("record_id")),
+            It.IsAny<System.Threading.CancellationToken>()
+        ), Times.Once);
+        sharePoint.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("account", "file.txt", "folder", "account", "file.txt", null)]
+    [InlineData("", "file.txt", "folder", null, "file.txt", null)]
+    [InlineData(" \t", "file.txt", "folder", null, "file.txt", null)]
+    [InlineData("account", "", "folder", "account", null, null)]
+    [InlineData("account", " \t", "folder", "account", null, null)]
+    [InlineData("account", "file.txt", "", "account", "file.txt", null)]
+    [InlineData("account", "file.txt", " \t", "account", "file.txt", null)]
+    [InlineData("", "", "", null, null, null)]
+    [InlineData(" \t", " \t", " \t", null, null, null)]
+    [InlineData(" account ", " file.txt ", " folder ", " account ", " file.txt ", null)]
+    [InlineData("account", "file.txt", "686773fd-5655-f111-bec7-7ced8d0504da", "account", "file.txt", "686773fd-5655-f111-bec7-7ced8d0504da")]
+    [InlineData("account", "file.txt", "686773fd-5655-f111-bec7-7ced8d0504da/child/file.pdf", "account", "file.txt", "686773fd-5655-f111-bec7-7ced8d0504da")]
+    [InlineData("account", "file.txt", "/686773fd-5655-f111-bec7-7ced8d0504da/child/file.pdf", "account", "file.txt", "686773fd-5655-f111-bec7-7ced8d0504da")]
+    [InlineData("account", "file.txt", "686773fd-5655-f111-bec7-7ced8d0504da/", "account", "file.txt", "686773fd-5655-f111-bec7-7ced8d0504da")]
+    [InlineData("account", "file.txt", "/686773fd-5655-f111-bec7-7ced8d0504da", "account", "file.txt", "686773fd-5655-f111-bec7-7ced8d0504da")]
+    [InlineData("account", "file.txt", "686773FD-5655-F111-BEC7-7CED8D0504DA/path", "account", "file.txt", "686773fd-5655-f111-bec7-7ced8d0504da")]
+    [InlineData("account", "file.txt", "686773fd5655f111bec77ced8d0504da/path", "account", "file.txt", "686773fd-5655-f111-bec7-7ced8d0504da")]
+    [InlineData("account", "file.txt", "/", "account", "file.txt", null)]
+    [InlineData("account", "file.txt", "686773fd-5655-f111-bec7-not-a-guid/path", "account", "file.txt", null)]
+    [InlineData("account", "file.txt", "not-a-guid/686773fd-5655-f111-bec7-7ced8d0504da/file.pdf", "account", "file.txt", null)]
+    [InlineData("account", "file.txt", "//686773fd-5655-f111-bec7-7ced8d0504da/path", "account", "file.txt", null)]
+    [InlineData("account", "file.txt", "account/686773fd-5655-f111-bec7-7ced8d0504da/path", "account", "file.txt", null)]
+    [InlineData("account", "file.txt", "https://example.invalid/686773fd-5655-f111-bec7-7ced8d0504da/path", "account", "file.txt", null)]
+    public async Task UploadFileIncludesOnlyValidMetadataWithoutChangingRequest(
+        string entityName, string fileName, string folderName,
+        string expectedEntityName, string expectedFileName, string expectedRecordId)
+    {
+        var sharePoint = new Mock<ISharePointFileManager>();
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        var bytes = Encoding.UTF8.GetBytes("content");
+        Dictionary<string, string> capturedMetadata = null;
+        azureBlobStorage
+            .Setup(manager => manager.UploadFileAsync(
+                entityName, folderName, fileName, bytes, "text/plain",
+                It.IsAny<Dictionary<string, string>>(), It.IsAny<System.Threading.CancellationToken>()))
+            .Callback<string, string, string, byte[], string, Dictionary<string, string>, System.Threading.CancellationToken>(
+                (_, _, _, _, _, metadata, _) => capturedMetadata = metadata)
+            .ReturnsAsync("stored.txt");
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
+        var request = new UploadFileRequest
+        {
+            EntityName = entityName,
+            FileName = fileName,
+            FolderName = folderName,
+            ContentType = "text/plain",
+            Data = ByteString.CopyFrom(bytes),
+        };
+        var expectedMetadata = new Dictionary<string, string>();
+        if (expectedEntityName != null) expectedMetadata.Add("entity_name", expectedEntityName);
+        if (expectedFileName != null) expectedMetadata.Add("original_file_name", expectedFileName);
+        if (expectedRecordId != null) expectedMetadata.Add("record_id", expectedRecordId);
+
+        var reply = await service.UploadFile(request, null);
+
+        Assert.Equal(ResultStatus.Success, reply.ResultStatus);
+        Assert.Equal("stored.txt", reply.FileName);
+        Assert.NotNull(capturedMetadata);
+        Assert.Equal(expectedMetadata.Count, capturedMetadata.Count);
+        foreach (var entry in expectedMetadata)
+        {
+            Assert.True(capturedMetadata.TryGetValue(entry.Key, out var value));
+            Assert.Equal(entry.Value, value);
+        }
+        Assert.All(capturedMetadata, entry =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(entry.Key));
+            Assert.False(string.IsNullOrWhiteSpace(entry.Value));
+        });
+        Assert.Equal(entityName, request.EntityName);
+        Assert.Equal(fileName, request.FileName);
+        Assert.Equal(folderName, request.FolderName);
+        Assert.Equal("text/plain", request.ContentType);
+        Assert.Equal(bytes, request.Data.ToByteArray());
+        azureBlobStorage.Verify(manager => manager.UploadFileAsync(
+            entityName, folderName, fileName, bytes, "text/plain",
+            It.IsAny<Dictionary<string, string>>(), It.IsAny<System.Threading.CancellationToken>()), Times.Once);
+        sharePoint.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -442,13 +559,22 @@ public class FileManagerServiceTests
     }
 
     [Fact]
-    public async Task UploadFileConvertsSharePointFailureToFailureReply()
+    public async Task UploadFileConvertsStorageFailureToFailureReply()
     {
         var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint.Setup(manager => manager.DocumentLibraryExists(It.IsAny<string>())).ReturnsAsync(true);
-        sharePoint.Setup(manager => manager.AddFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<string>()))
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        azureBlobStorage
+            .Setup(manager => manager.UploadFileAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<Dictionary<string, string>>(),
+                It.IsAny<System.Threading.CancellationToken>()
+            ))
             .ThrowsAsync(new InvalidOperationException("failed"));
-        var service = CreateService(sharePoint);
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
 
         var reply = await service.UploadFile(
             new UploadFileRequest { EntityName = "account", FileName = "file.txt", Data = ByteString.CopyFromUtf8("content") },
