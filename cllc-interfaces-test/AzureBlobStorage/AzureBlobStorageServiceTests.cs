@@ -390,23 +390,6 @@ public class AzureBlobStorageServiceTests
         Assert.Empty(fixture.Data);
     }
 
-    //[Fact]
-    //public async Task NestedUploadHonors160CharacterBudgetAndReturnsFolderUrl()
-    //{
-    //    using var fixture = new StorageFixture();
-    //    var segments = new[]
-    //    {
-    //        new BlobFolderSegment { FolderName = "Company" },
-    //        new BlobFolderSegment { FolderName = "Documents" },
-    //        new BlobFolderSegment { FolderNameSegment = new string('x', 120), FolderGuidSegment = GuidText }
-    //    };
-    //    var result = await fixture.Service.UploadFileWithFolderPathAsync("account", segments, new string('f', 100) + ".pdf", new byte[] { 7 }, "application/pdf");
-    //    Assert.Equal(160, (result.ServerRelativeUrl + "/" + result.FileName).Length);
-    //    Assert.EndsWith("_" + GuidSuffix, result.ServerRelativeUrl);
-    //    Assert.EndsWith(".pdf", result.FileName);
-    //    Assert.Equal(new byte[] { 7 }, await fixture.Service.DownloadFileAsync(result.ServerRelativeUrl + "/" + result.FileName));
-    //}
-
     [Fact]
     public async Task InvalidFolderRequestsFailBeforeWriting()
     {

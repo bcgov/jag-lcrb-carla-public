@@ -231,22 +231,6 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         return UploadToFolderAsync(parent, name, data, contentType, cancellationToken);
     }
 
-    //public async Task<(string FileName, string ServerRelativeUrl)> UploadFileWithFolderPathAsync(string entityName,
-    //    IReadOnlyList<BlobFolderSegment> folderPath, string fileName, byte[] data, string contentType,
-    //    CancellationToken cancellationToken = default)
-    //{
-    //    ArgumentNullException.ThrowIfNull(data);
-    //    ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
-    //    BlobPathSanitizer.FixFileName(fileName, _maxSegmentLength);
-    //    var relativeUrl = await EnsureFolderPathAsync(entityName, folderPath, cancellationToken).ConfigureAwait(false);
-    //    var parent = ParseKey(relativeUrl);
-    //    var totalLength = folderPath.Count == 3 ? Math.Min(_maxTotalLength, BlobPathSanitizer.NestedPathLimit) : _maxTotalLength;
-    //    var name = BlobPathSanitizer.FixFileName(fileName, Math.Min(_maxSegmentLength, totalLength - parent.Length - 2));
-    //    using var stream = new MemoryStream(data, writable: false);
-    //    await UploadToFolderAsync(parent, name, stream, contentType, cancellationToken).ConfigureAwait(false);
-    //    // The existing UploadFileWithFolderPath contract returns the folder URL, not the file URL.
-    //    return (name, relativeUrl);
-    //}
 
     public Task<byte[]> DownloadFileAsync(string serverRelativeUrl, CancellationToken cancellationToken = default)
     {
