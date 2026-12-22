@@ -5,6 +5,7 @@ using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Services;
 using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Services.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -15,13 +16,82 @@ namespace AzureBlobStorage.Tests;
 public class AzureBlobStorageOptionsTests
 {
     [Fact]
-    public void RegistrationIsLazyWhenAzureIsNotConfigured()
+    public void ResolutionFailsWhenAzureIsNotConfigured()
     {
         var services = new ServiceCollection();
         services.AddSingleton<ILogger<AzureBlobStorageService>>(NullLogger<AzureBlobStorageService>.Instance);
         services.AddAzureBlobStorage(new ConfigurationBuilder().Build());
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
         Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<BlobServiceClient>());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("Invalid-Name")]
+    public async Task HostFailsToStartWhenContainerNameIsMissingOrInvalid(string? containerName)
+    {
+        using var host = CreateHost(new Dictionary<string, string?>
+        {
+            ["AzureBlobStorage:ContainerName"] = containerName,
+            ["AzureBlobStorage:ConnectionString"] = "UseDevelopmentStorage=true"
+        });
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync());
+
+        Assert.Contains(exception.Failures, failure => failure.Contains("AzureBlobStorage:ContainerName"));
+    }
+
+    [Fact]
+    public async Task HostFailsToStartWhenAzureEndpointIsMissing()
+    {
+        using var host = CreateHost(new Dictionary<string, string?>
+        {
+            ["AzureBlobStorage:ContainerName"] = "documents"
+        });
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync());
+
+        Assert.Contains(exception.Failures, failure => failure.Contains("ConnectionString or an HTTPS ServiceUri"));
+    }
+
+    [Fact]
+    public async Task HostFailsToStartWhenOptionalSettingIsInvalid()
+    {
+        using var host = CreateHost(new Dictionary<string, string?>
+        {
+            ["AzureBlobStorage:ContainerName"] = "documents",
+            ["AzureBlobStorage:ConnectionString"] = "UseDevelopmentStorage=true",
+            ["AzureBlobStorage:MaxRetries"] = "-1"
+        });
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync());
+
+        Assert.Contains(exception.Failures, failure => failure.Contains("AzureBlobStorage:MaxRetries"));
+    }
+
+    [Theory]
+    [InlineData("AzureBlobStorage:ConnectionString", "UseDevelopmentStorage=true")]
+    [InlineData("AzureBlobStorage:ServiceUri", "https://example.blob.core.windows.net/")]
+    public async Task HostStartsWithValidAzureConfiguration(string key, string value)
+    {
+        using var host = CreateHost(new Dictionary<string, string?>
+        {
+            ["AzureBlobStorage:ContainerName"] = "documents",
+            [key] = value
+        });
+
+        await host.StartAsync();
+        await host.StopAsync();
+    }
+
+    private static IHost CreateHost(Dictionary<string, string?> settings)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        return Host.CreateDefaultBuilder()
+            .ConfigureServices(services => services.AddAzureBlobStorage(configuration))
+            .Build();
     }
 
     [Fact]

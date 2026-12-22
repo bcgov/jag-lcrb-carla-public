@@ -189,6 +189,32 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         return "/" + parent;
     }
 
+    /// <inheritdoc />
+    public async Task<string> EnsureBlobFolderPathAsync(string entityName, IReadOnlyList<BlobFolderSegment> folderPath,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(folderPath);
+        if (folderPath.Count is < 1 or > 3)
+        {
+            throw new ArgumentException("Between one and three folder segments are required.", nameof(folderPath));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var segments = new List<string> { FolderKey(entityName, string.Empty) };
+        foreach (var segment in folderPath)
+        {
+            ArgumentNullException.ThrowIfNull(segment);
+            segments.Add(!string.IsNullOrWhiteSpace(segment.FolderName)
+                ? BlobPathSanitizer.Truncate(BlobPathSanitizer.FixSegment(segment.FolderName, entityName), _maxSegmentLength)
+                : BlobPathSanitizer.BuildFolderNameFromSegment(segment.FolderNameSegment!, segment.FolderGuidSegment!,
+                    _maxSegmentLength, entityName));
+        }
+        var key = string.Join("/", segments);
+        ValidateKey(key);
+        // A single leaf marker makes the entire virtual folder hierarchy exist.
+        var folder = await CreateFolderByKeyAsync(key, cancellationToken).ConfigureAwait(false);
+        return folder.ServerRelativeUrl;
+    }
+
     public async Task<string> UploadFileAsync(string entityName, string folderName, string fileName, byte[] data,
         string contentType, CancellationToken cancellationToken = default)
     {
@@ -205,22 +231,22 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         return UploadToFolderAsync(parent, name, data, contentType, cancellationToken);
     }
 
-    public async Task<(string FileName, string ServerRelativeUrl)> UploadFileWithFolderPathAsync(string entityName,
-        IReadOnlyList<BlobFolderSegment> folderPath, string fileName, byte[] data, string contentType,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(data);
-        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
-        BlobPathSanitizer.FixFileName(fileName, _maxSegmentLength);
-        var relativeUrl = await EnsureFolderPathAsync(entityName, folderPath, cancellationToken).ConfigureAwait(false);
-        var parent = ParseKey(relativeUrl);
-        var totalLength = folderPath.Count == 3 ? Math.Min(_maxTotalLength, BlobPathSanitizer.NestedPathLimit) : _maxTotalLength;
-        var name = BlobPathSanitizer.FixFileName(fileName, Math.Min(_maxSegmentLength, totalLength - parent.Length - 2));
-        using var stream = new MemoryStream(data, writable: false);
-        await UploadToFolderAsync(parent, name, stream, contentType, cancellationToken).ConfigureAwait(false);
-        // The existing UploadFileWithFolderPath contract returns the folder URL, not the file URL.
-        return (name, relativeUrl);
-    }
+    //public async Task<(string FileName, string ServerRelativeUrl)> UploadFileWithFolderPathAsync(string entityName,
+    //    IReadOnlyList<BlobFolderSegment> folderPath, string fileName, byte[] data, string contentType,
+    //    CancellationToken cancellationToken = default)
+    //{
+    //    ArgumentNullException.ThrowIfNull(data);
+    //    ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+    //    BlobPathSanitizer.FixFileName(fileName, _maxSegmentLength);
+    //    var relativeUrl = await EnsureFolderPathAsync(entityName, folderPath, cancellationToken).ConfigureAwait(false);
+    //    var parent = ParseKey(relativeUrl);
+    //    var totalLength = folderPath.Count == 3 ? Math.Min(_maxTotalLength, BlobPathSanitizer.NestedPathLimit) : _maxTotalLength;
+    //    var name = BlobPathSanitizer.FixFileName(fileName, Math.Min(_maxSegmentLength, totalLength - parent.Length - 2));
+    //    using var stream = new MemoryStream(data, writable: false);
+    //    await UploadToFolderAsync(parent, name, stream, contentType, cancellationToken).ConfigureAwait(false);
+    //    // The existing UploadFileWithFolderPath contract returns the folder URL, not the file URL.
+    //    return (name, relativeUrl);
+    //}
 
     public Task<byte[]> DownloadFileAsync(string serverRelativeUrl, CancellationToken cancellationToken = default)
     {

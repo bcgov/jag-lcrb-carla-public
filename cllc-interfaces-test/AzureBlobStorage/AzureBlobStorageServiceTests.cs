@@ -256,22 +256,156 @@ public class AzureBlobStorageServiceTests
         Assert.Equal(levels, fixture.Data.Count);
     }
 
-    [Fact]
-    public async Task NestedUploadHonors160CharacterBudgetAndReturnsFolderUrl()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task EnsureBlobFolderPathCreatesOnlyLeafMarkerWithoutSearching(int levels)
     {
         using var fixture = new StorageFixture();
         var segments = new[]
         {
-            new BlobFolderSegment { FolderName = "Company" },
+            new BlobFolderSegment { FolderNameSegment = "Company", FolderGuidSegment = GuidText },
+            new BlobFolderSegment { FolderName = "Documents" },
+            new BlobFolderSegment { FolderNameSegment = "Case", FolderGuidSegment = GuidText }
+        }.Take(levels).ToArray();
+        var expected = "/account/Company_" + GuidSuffix;
+        if (levels > 1) expected += "/Documents";
+        if (levels > 2) expected += "/Case_" + GuidSuffix;
+
+        Assert.Equal(expected, await fixture.Service.EnsureBlobFolderPathAsync("account", segments));
+
+        Assert.Equal(expected.TrimStart('/') + "/.folder", Assert.Single(fixture.Data).Key);
+        fixture.Container.Verify(c => c.GetBlobClient(expected.TrimStart('/') + "/.folder"), Times.Once);
+        fixture.Container.VerifyNoOtherCalls();
+        Assert.True(await fixture.Service.FolderExistsAsync("account", "Company_" + GuidSuffix));
+        if (levels > 1) Assert.True(await fixture.Service.FolderExistsAsync("account", "Company_" + GuidSuffix + "/Documents"));
+        Assert.True(await fixture.Service.FolderExistsAsync("account", expected["/account/".Length..]));
+    }
+
+    [Fact]
+    public async Task EnsureBlobFolderPathPreservesExistingMarkerAndFilesOnRepeatedCalls()
+    {
+        using var fixture = new StorageFixture();
+        fixture.Put("account/Parent/Child/.folder", new byte[] { 9 });
+        fixture.Put("account/Parent/Child/file.pdf", new byte[] { 1, 2 });
+        var marker = fixture.Data["account/Parent/Child/.folder"];
+        var file = fixture.Data["account/Parent/Child/file.pdf"];
+        var segments = new[] { new BlobFolderSegment { FolderName = "Parent" }, new BlobFolderSegment { FolderName = "Child" } };
+
+        Assert.Equal("/account/Parent/Child", await fixture.Service.EnsureBlobFolderPathAsync("account", segments));
+        Assert.Equal("/account/Parent/Child", await fixture.Service.EnsureBlobFolderPathAsync("account", segments));
+
+        Assert.Equal(2, fixture.Data.Count);
+        Assert.Same(marker, fixture.Data["account/Parent/Child/.folder"]);
+        Assert.Same(file, fixture.Data["account/Parent/Child/file.pdf"]);
+    }
+
+    [Fact]
+    public async Task EnsureBlobFolderPathUsesSuppliedNameRatherThanSearchingForGuidMatches()
+    {
+        using var fixture = new StorageFixture();
+        fixture.Put($"account/Old_{GuidSuffix}/.folder");
+        var segments = new[] { new BlobFolderSegment { FolderNameSegment = "New", FolderGuidSegment = GuidText } };
+
+        Assert.Equal($"/account/New_{GuidSuffix}", await fixture.Service.EnsureBlobFolderPathAsync("account", segments));
+
+        Assert.Equal(2, fixture.Data.Count);
+        Assert.True(fixture.Data.ContainsKey($"account/Old_{GuidSuffix}/.folder"));
+        Assert.True(fixture.Data.ContainsKey($"account/New_{GuidSuffix}/.folder"));
+    }
+
+    [Fact]
+    public async Task EnsureBlobFolderPathUsesConfiguredLimitsWithoutThirdLevelSharePointBudget()
+    {
+        using var fixture = new StorageFixture();
+        var segments = new[]
+        {
+            new BlobFolderSegment { FolderName = "Parent" },
             new BlobFolderSegment { FolderName = "Documents" },
             new BlobFolderSegment { FolderNameSegment = new string('x', 120), FolderGuidSegment = GuidText }
         };
-        var result = await fixture.Service.UploadFileWithFolderPathAsync("account", segments, new string('f', 100) + ".pdf", new byte[] { 7 }, "application/pdf");
-        Assert.Equal(160, (result.ServerRelativeUrl + "/" + result.FileName).Length);
-        Assert.EndsWith("_" + GuidSuffix, result.ServerRelativeUrl);
-        Assert.EndsWith(".pdf", result.FileName);
-        Assert.Equal(new byte[] { 7 }, await fixture.Service.DownloadFileAsync(result.ServerRelativeUrl + "/" + result.FileName));
+        var expected = "/account/Parent/Documents/" + new string('x', 95) + "_" + GuidSuffix;
+
+        Assert.Equal(expected, await fixture.Service.EnsureBlobFolderPathAsync("account", segments));
+
+        Assert.Equal(expected.TrimStart('/') + "/.folder", Assert.Single(fixture.Data).Key);
     }
+
+    [Fact]
+    public async Task EnsureBlobFolderPathValidatesEntirePathBeforeWriting()
+    {
+        using var fixture = new StorageFixture();
+        await Assert.ThrowsAsync<ArgumentNullException>(() => fixture.Service.EnsureBlobFolderPathAsync("account", null!));
+        await Assert.ThrowsAsync<ArgumentException>(() => fixture.Service.EnsureBlobFolderPathAsync("account", Array.Empty<BlobFolderSegment>()));
+        await Assert.ThrowsAsync<ArgumentException>(() => fixture.Service.EnsureBlobFolderPathAsync("account",
+            Enumerable.Repeat(new BlobFolderSegment { FolderName = "Folder" }, 4).ToArray()));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => fixture.Service.EnsureBlobFolderPathAsync("account", new[]
+        {
+            new BlobFolderSegment { FolderName = "Valid" }, new BlobFolderSegment { FolderNameSegment = "Missing guid" }
+        }));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => fixture.Service.EnsureBlobFolderPathAsync("account", new BlobFolderSegment[]
+        {
+            new() { FolderName = "Valid" }, null!
+        }));
+        await Assert.ThrowsAsync<ArgumentException>(() => fixture.Service.EnsureBlobFolderPathAsync("account", new[]
+        {
+            new BlobFolderSegment { FolderName = "Valid" }, new BlobFolderSegment { FolderName = ".." }
+        }));
+        await Assert.ThrowsAsync<ArgumentException>(() => fixture.Service.EnsureBlobFolderPathAsync("account",
+            Enumerable.Repeat(new BlobFolderSegment { FolderName = new string('x', 128) }, 3).ToArray()));
+
+        Assert.Empty(fixture.Data);
+        fixture.Container.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task EnsureBlobFolderPathPropagatesCancellationWithoutWriting()
+    {
+        using var fixture = new StorageFixture();
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.EnsureBlobFolderPathAsync("account",
+            new[] { new BlobFolderSegment { FolderName = "Folder" } }, source.Token));
+
+        Assert.Empty(fixture.Data);
+        fixture.Container.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(403, "AuthorizationPermissionMismatch")]
+    [InlineData(409, "LeaseIdMissing")]
+    [InlineData(500, "InternalError")]
+    public async Task EnsureBlobFolderPathPropagatesStorageFailures(int status, string code)
+    {
+        using var fixture = new StorageFixture();
+        fixture.Blob("account/Folder/.folder").Setup(b => b.UploadAsync(It.IsAny<Stream>(), It.IsAny<BlobUploadOptions>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(StorageError(status, code));
+
+        var error = await Assert.ThrowsAsync<AzureBlobStorageException>(() => fixture.Service.EnsureBlobFolderPathAsync("account",
+            new[] { new BlobFolderSegment { FolderName = "Folder" } }));
+
+        Assert.Equal(status, error.Status);
+        Assert.Equal(code, error.ErrorCode);
+        Assert.Empty(fixture.Data);
+    }
+
+    //[Fact]
+    //public async Task NestedUploadHonors160CharacterBudgetAndReturnsFolderUrl()
+    //{
+    //    using var fixture = new StorageFixture();
+    //    var segments = new[]
+    //    {
+    //        new BlobFolderSegment { FolderName = "Company" },
+    //        new BlobFolderSegment { FolderName = "Documents" },
+    //        new BlobFolderSegment { FolderNameSegment = new string('x', 120), FolderGuidSegment = GuidText }
+    //    };
+    //    var result = await fixture.Service.UploadFileWithFolderPathAsync("account", segments, new string('f', 100) + ".pdf", new byte[] { 7 }, "application/pdf");
+    //    Assert.Equal(160, (result.ServerRelativeUrl + "/" + result.FileName).Length);
+    //    Assert.EndsWith("_" + GuidSuffix, result.ServerRelativeUrl);
+    //    Assert.EndsWith(".pdf", result.FileName);
+    //    Assert.Equal(new byte[] { 7 }, await fixture.Service.DownloadFileAsync(result.ServerRelativeUrl + "/" + result.FileName));
+    //}
 
     [Fact]
     public async Task InvalidFolderRequestsFailBeforeWriting()

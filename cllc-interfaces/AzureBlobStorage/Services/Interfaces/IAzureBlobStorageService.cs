@@ -16,7 +16,7 @@ public interface IAzureBlobStorageService
     Task<IReadOnlyList<BlobFolderItem>> FindFoldersAsync(string entityName, string? searchString = null, string? searchGuid = null, CancellationToken cancellationToken = default);
     Task<string> UploadFileAsync(string entityName, string folderName, string fileName, byte[] data, string contentType, CancellationToken cancellationToken = default);
     Task<string> UploadFileAsync(string entityName, string folderName, string fileName, Stream data, string contentType, CancellationToken cancellationToken = default);
-    Task<(string FileName, string ServerRelativeUrl)> UploadFileWithFolderPathAsync(string entityName, IReadOnlyList<BlobFolderSegment> folderPath, string fileName, byte[] data, string contentType, CancellationToken cancellationToken = default);
+    //Task<(string FileName, string ServerRelativeUrl)> UploadFileWithFolderPathAsync(string entityName, IReadOnlyList<BlobFolderSegment> folderPath, string fileName, byte[] data, string contentType, CancellationToken cancellationToken = default);
     Task<byte[]> DownloadFileAsync(string serverRelativeUrl, CancellationToken cancellationToken = default);
     Task<bool> DeleteFileAsync(string serverRelativeUrl, CancellationToken cancellationToken = default);
     Task<bool> DeleteFileAsync(string entityName, string folderName, string fileName, CancellationToken cancellationToken = default);
