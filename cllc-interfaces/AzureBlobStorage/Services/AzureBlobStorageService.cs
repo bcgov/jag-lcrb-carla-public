@@ -217,18 +217,37 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
 
     public async Task<string> UploadFileAsync(string entityName, string folderName, string fileName, byte[] data,
         string contentType, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(data);
-        using var stream = new MemoryStream(data, writable: false);
-        return await UploadFileAsync(entityName, folderName, fileName, stream, contentType, cancellationToken).ConfigureAwait(false);
-    }
+        => UploadFileAsync<IReadOnlyDictionary<string, string>>(entityName, folderName, fileName, data, contentType, null, cancellationToken);
 
     public Task<string> UploadFileAsync(string entityName, string folderName, string fileName, Stream data,
         string contentType, CancellationToken cancellationToken = default)
+        => UploadFileAsync<IReadOnlyDictionary<string, string>>(entityName, folderName, fileName, data, contentType, null, cancellationToken);
+
+    public async Task<string> UploadFileAsync<TMetadata>(string entityName, string folderName, string fileName, byte[] data,
+        string contentType, TMetadata? metadata, CancellationToken cancellationToken = default)
+        where TMetadata : class, IReadOnlyDictionary<string, string>
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        using var stream = new MemoryStream(data, writable: false);
+
+        return await UploadFileAsync(entityName, folderName, fileName, stream, contentType, metadata, cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<string> UploadFileAsync<TMetadata>(string entityName, string folderName, string fileName, Stream data,
+        string contentType, TMetadata? metadata, CancellationToken cancellationToken = default)
+        where TMetadata : class, IReadOnlyDictionary<string, string>
     {
         var parent = FolderKey(entityName, folderName);
         var name = GetTruncatedFileName(fileName, entityName, folderName);
-        return UploadToFolderAsync(parent, name, data, contentType, cancellationToken);
+        var suppliedMetadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (metadata != null)
+        {
+            foreach (var entry in metadata)
+            {
+                suppliedMetadata.Add(entry.Key, entry.Value);
+            }
+        }
+        return UploadToFolderAsync(parent, name, data, contentType, cancellationToken, suppliedMetadata);
     }
 
 
@@ -298,21 +317,46 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
     public string GetTruncatedFileName(string fileName, string entityName, string folderName)
         => BlobPathSanitizer.GetTruncatedFileName(fileName, entityName, folderName, _maxSegmentLength, _maxTotalLength);
 
-    private Task<string> UploadToFolderAsync(string parent, string name, Stream data, string contentType, CancellationToken cancellationToken)
+    private Task<string> UploadToFolderAsync(string parent, string name, Stream data, string contentType,
+        CancellationToken cancellationToken, IReadOnlyDictionary<string, string>? metadata = null)
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+
         if (!data.CanRead)
         {
             throw new ArgumentException("The upload stream must be readable.", nameof(data));
         }
+
         return ExecuteAsync(nameof(UploadFileAsync), async () =>
         {
             await CreateFolderByKeyAsync(parent, cancellationToken).ConfigureAwait(false);
-            await _container.GetBlobClient(parent + "/" + name).UploadAsync(data, new BlobUploadOptions
+
+            var blob = _container.GetBlobClient(parent + "/" + name);
+            var options = new BlobUploadOptions { HttpHeaders = new BlobHttpHeaders { ContentType = contentType } };
+            if (metadata != null)
             {
-                HttpHeaders = new BlobHttpHeaders { ContentType = contentType }
-            }, cancellationToken).ConfigureAwait(false);
+                var mergedMetadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    var properties = (await blob.GetPropertiesAsync(cancellationToken: cancellationToken).ConfigureAwait(false)).Value;
+                    foreach (var entry in properties.Metadata)
+                    {
+                        mergedMetadata.Add(entry.Key, entry.Value);
+                    }
+                    options.Conditions = new BlobRequestConditions { IfMatch = properties.ETag };
+                }
+                catch (RequestFailedException ex) when (IsMissingBlob(ex))
+                {
+                    options.Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All };
+                }
+                foreach (var entry in metadata)
+                {
+                    mergedMetadata[entry.Key] = entry.Value;
+                }
+                options.Metadata = mergedMetadata;
+            }
+            await blob.UploadAsync(data, options, cancellationToken).ConfigureAwait(false);
             return name;
         });
     }

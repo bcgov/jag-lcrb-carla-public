@@ -13,7 +13,7 @@ using Xunit;
 
 namespace AzureBlobStorage.Tests;
 
-public class AzureBlobStorageServiceTests
+public partial class AzureBlobStorageServiceTests
 {
     private const string GuidText = "12345678-90ab-cdef-1234-567890abcdef";
     private const string GuidSuffix = "1234567890ABCDEF1234567890ABCDEF";
@@ -420,9 +420,11 @@ public class AzureBlobStorageServiceTests
     private sealed class StorageFixture : IDisposable
     {
         public static readonly DateTimeOffset Created = new(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        public sealed record StoredBlob(byte[] Bytes, string ContentType);
+        public sealed record StoredBlob(byte[] Bytes, string ContentType, Dictionary<string, string> Metadata, ETag ETag);
         public Dictionary<string, StoredBlob> Data { get; } = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Mock<BlobClient>> _blobs = new(StringComparer.Ordinal);
+        private int _version;
+        public Action<string>? BeforeUpload { get; set; }
         public Mock<BlobContainerClient> Container { get; } = new();
         public AzureBlobStorageService Service { get; }
 
@@ -463,7 +465,11 @@ public class AzureBlobStorageServiceTests
             }), NullLogger<AzureBlobStorageService>.Instance);
         }
 
-        public void Put(string name, byte[]? bytes = null) => Data[name] = new StoredBlob(bytes ?? Array.Empty<byte>(), "application/pdf");
+        public void Put(string name, byte[]? bytes = null, IDictionary<string, string>? metadata = null)
+            => Data[name] = new StoredBlob(bytes ?? Array.Empty<byte>(), "application/pdf",
+                new Dictionary<string, string>(metadata ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase), NextETag());
+
+        private ETag NextETag() => new($"\"{++_version}\"");
 
         public Mock<BlobClient> Blob(string name)
         {
@@ -473,10 +479,14 @@ public class AzureBlobStorageServiceTests
                 .Returns(async (Stream data, BlobUploadOptions options, CancellationToken token) =>
                 {
                     token.ThrowIfCancellationRequested();
+                    BeforeUpload?.Invoke(name);
                     if (options.Conditions?.IfNoneMatch == ETag.All && Data.ContainsKey(name)) throw StorageError(412, "ConditionNotMet");
+                    if (options.Conditions?.IfMatch is ETag expected && (!Data.TryGetValue(name, out var current) || current.ETag != expected))
+                        throw StorageError(412, "ConditionNotMet");
                     using var copy = new MemoryStream();
                     await data.CopyToAsync(copy, token);
-                    Data[name] = new StoredBlob(copy.ToArray(), options.HttpHeaders.ContentType);
+                    Data[name] = new StoredBlob(copy.ToArray(), options.HttpHeaders.ContentType,
+                        new Dictionary<string, string>(options.Metadata ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase), NextETag());
                     return Response.FromValue<BlobContentInfo>(null!, Mock.Of<Response>());
                 });
             blob.Setup(b => b.GetPropertiesAsync(It.IsAny<BlobRequestConditions>(), It.IsAny<CancellationToken>()))
@@ -485,7 +495,8 @@ public class AzureBlobStorageServiceTests
                     token.ThrowIfCancellationRequested();
                     if (!Data.TryGetValue(name, out var stored)) throw StorageError(404, "BlobNotFound");
                     return Task.FromResult(Response.FromValue(BlobsModelFactory.BlobProperties(contentLength: stored.Bytes.LongLength,
-                        contentType: stored.ContentType, createdOn: Created, lastModified: Created), Mock.Of<Response>()));
+                        contentType: stored.ContentType, createdOn: Created, lastModified: Created, eTag: stored.ETag,
+                        metadata: new Dictionary<string, string>(stored.Metadata, StringComparer.OrdinalIgnoreCase)), Mock.Of<Response>()));
                 });
             blob.Setup(b => b.DownloadContentAsync(It.IsAny<CancellationToken>()))
                 .Returns((CancellationToken token) =>
