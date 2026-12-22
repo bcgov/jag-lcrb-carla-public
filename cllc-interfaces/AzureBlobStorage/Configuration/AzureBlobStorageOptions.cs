@@ -4,7 +4,7 @@ public sealed class AzureBlobStorageOptions
 {
     public const string SectionName = "AzureBlobStorage";
 
-    public string? ContainerName { get; set; }
+    public string? ContainerName { get; set; } = "documents";
     public string? ServiceUri { get; set; }
     public string? ConnectionString { get; set; }
     public bool EnsureContainerExists { get; set; }
