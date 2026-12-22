@@ -393,14 +393,6 @@ public partial class FileManagerService : FileManager.FileManagerBase
         );
         var result = new TruncatedFilenameReply();
 
-        if (_configuration["DISABLE_SHAREPOINT_INTEGRATION"] == "true")
-        {
-            _logger.LogDebug("[FileManagerService] GetTruncatedFilename - SharePoint integration disabled");
-            result.ResultStatus = ResultStatus.Success;
-            result.FileName = request.FileName;
-            return Task.FromResult(result);
-        }
-
         var logFileName = request.FileName;
         var logFolderName = request.FolderName;
 

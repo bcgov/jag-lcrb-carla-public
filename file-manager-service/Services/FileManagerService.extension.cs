@@ -212,17 +212,19 @@ public partial class FileManagerService : FileManager.FileManagerBase
 
         if (string.IsNullOrEmpty(folderName))
         {
-            if (string.IsNullOrEmpty(folderGuidSegment))
+            if (string.IsNullOrEmpty(folderNameSegment) || string.IsNullOrEmpty(folderGuidSegment))
             {
-                _logger.LogWarning(
-                    "EnsureFolderPath: Invalid request - Segment {Index} has no FolderName and also no FolderGuidSegment. FolderNameSegment: {FolderNameSegment}, FolderGuidSegment: {FolderGuidSegment}",
-                    segmentIndex,
-                    folderNameSegment ?? "null",
-                    folderGuidSegment ?? "null"
-                );
+                _logger.LogWarning("EnsureFolderPath: Invalid request - Segment {Index} requires both FolderNameSegment and FolderGuidSegment", segmentIndex + 1);
                 result.ResultStatus = ResultStatus.Fail;
                 result.ErrorDetail =
                     $"Invalid folder path: Segment {segmentIndex + 1} must have either FolderName or both FolderNameSegment and FolderGuidSegment";
+                return result;
+            }
+            if (!Guid.TryParse(folderGuidSegment, out _))
+            {
+                _logger.LogWarning("EnsureFolderPath: Invalid request - Segment {Index} has an invalid FolderGuidSegment", segmentIndex + 1);
+                result.ResultStatus = ResultStatus.Fail;
+                result.ErrorDetail = $"Invalid folder path: Segment {segmentIndex + 1} must have a valid FolderGuidSegment";
                 return result;
             }
         }

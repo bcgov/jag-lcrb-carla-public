@@ -551,26 +551,75 @@ public class FileManagerServiceTests
         IReadOnlyList<BlobFolderSegment> forwardedSegments = null;
         azureBlobStorage.Setup(manager => manager.EnsureFolderPathAsync("account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), It.IsAny<System.Threading.CancellationToken>()))
             .Callback<string, IReadOnlyList<BlobFolderSegment>, System.Threading.CancellationToken>((_, segments, _) => forwardedSegments = segments)
-            .ReturnsAsync("/account/company_1234/documents");
+            .ReturnsAsync("/account/company_1234567890ABCDEF1234567890ABCDEF/documents");
         var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
         var request = new EnsureFolderPathRequest
         {
             EntityName = "account",
-            FolderPath = { new FolderSegment { FolderNameSegment = "company", FolderGuidSegment = "1234" }, new FolderSegment { FolderName = "documents" } }
+            FolderPath = { new FolderSegment { FolderNameSegment = "company", FolderGuidSegment = "12345678-90ab-cdef-1234-567890abcdef" }, new FolderSegment { FolderName = "documents" } }
         };
 
         var reply = await service.EnsureFolderPath(request, null);
 
         Assert.Equal(ResultStatus.Success, reply.ResultStatus);
-        Assert.Equal("/account/company_1234/documents", reply.ServerRelativeUrl);
+        Assert.Equal("/account/company_1234567890ABCDEF1234567890ABCDEF/documents", reply.ServerRelativeUrl);
         Assert.NotNull(forwardedSegments);
         Assert.Equal(2, forwardedSegments.Count);
         Assert.Equal("company", forwardedSegments[0].FolderNameSegment);
-        Assert.Equal("1234", forwardedSegments[0].FolderGuidSegment);
+        Assert.Equal("12345678-90ab-cdef-1234-567890abcdef", forwardedSegments[0].FolderGuidSegment);
         Assert.Equal("", forwardedSegments[0].FolderName);
         Assert.Equal("documents", forwardedSegments[1].FolderName);
         azureBlobStorage.Verify(manager => manager.EnsureFolderPathAsync("account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), It.IsAny<System.Threading.CancellationToken>()), Times.Once);
         azureBlobStorage.VerifyNoOtherCalls();
+        sharePoint.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("", "12345678-90ab-cdef-1234-567890abcdef", "both FolderNameSegment and FolderGuidSegment")]
+    [InlineData("   ", "12345678-90ab-cdef-1234-567890abcdef", "both FolderNameSegment and FolderGuidSegment")]
+    [InlineData("company", "", "both FolderNameSegment and FolderGuidSegment")]
+    [InlineData("company", "   ", "both FolderNameSegment and FolderGuidSegment")]
+    [InlineData("company", "1234", "valid FolderGuidSegment")]
+    [InlineData("company", "not-a-guid", "valid FolderGuidSegment")]
+    public async Task EnsureFolderPathRejectsInvalidNameGuidPairsBeforeStorage(string name, string guid, string expectedError)
+    {
+        var sharePoint = new Mock<ISharePointFileManager>();
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
+        var request = new EnsureFolderPathRequest
+        {
+            EntityName = "account",
+            FolderPath = { new FolderSegment { FolderName = "parent" }, new FolderSegment { FolderNameSegment = name, FolderGuidSegment = guid } }
+        };
+
+        var reply = await service.EnsureFolderPath(request, null);
+
+        Assert.Equal(ResultStatus.Fail, reply.ResultStatus);
+        Assert.Contains("Segment 2", reply.ErrorDetail);
+        Assert.Contains(expectedError, reply.ErrorDetail);
+        azureBlobStorage.VerifyNoOtherCalls();
+        sharePoint.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task EnsureFolderPathUsesFolderNameWithoutValidatingUnusedGuid()
+    {
+        var sharePoint = new Mock<ISharePointFileManager>();
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        azureBlobStorage.Setup(manager => manager.EnsureFolderPathAsync("account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), It.IsAny<System.Threading.CancellationToken>()))
+            .ReturnsAsync("/account/folder");
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
+
+        var reply = await service.EnsureFolderPath(new EnsureFolderPathRequest
+        {
+            EntityName = "account",
+            FolderPath = { new FolderSegment { FolderName = "folder", FolderGuidSegment = "not-a-guid" } }
+        }, null);
+
+        Assert.Equal(ResultStatus.Success, reply.ResultStatus);
+        Assert.Equal("/account/folder", reply.ServerRelativeUrl);
+        azureBlobStorage.Verify(manager => manager.EnsureFolderPathAsync("account", It.Is<IReadOnlyList<BlobFolderSegment>>(segments =>
+            segments.Count == 1 && segments[0].FolderName == "folder"), It.IsAny<System.Threading.CancellationToken>()), Times.Once);
         sharePoint.VerifyNoOtherCalls();
     }
 
