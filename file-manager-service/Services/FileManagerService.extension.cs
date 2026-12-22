@@ -257,26 +257,6 @@ public partial class FileManagerService : FileManager.FileManagerBase
     {
         return guid.Trim().Replace("-", "").ToUpper();
     }
-
-    public string _buildFolderNameFromSegment(
-        string folderNameSegment,
-        string folderGuidSegment,
-        int maxSegmentLength = MAX_SEGMENT_LENGTH
-    )
-    {
-        var sanitizedFolderGuidSegment = folderGuidSegment;
-        if (!string.IsNullOrEmpty(folderGuidSegment))
-        {
-            sanitizedFolderGuidSegment = _sanitizeGuid(folderGuidSegment);
-        }
-
-        var maxFolderNameSegmentLength = maxSegmentLength - (sanitizedFolderGuidSegment.Length + 1); // +1 for the underscore separator
-
-        var truncatedFolderNameSegment = _truncateFolderName(folderNameSegment, maxFolderNameSegmentLength);
-
-        return $"{truncatedFolderNameSegment}_{sanitizedFolderGuidSegment}";
-    }
-
    
     public async Task<BlobFolderItem> CreateFolder(string entityName, string parentRelativePath, string folderName)
     {
