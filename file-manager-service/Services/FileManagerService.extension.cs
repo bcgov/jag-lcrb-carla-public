@@ -30,7 +30,7 @@ namespace Gov.Lclb.Cllb.Services.FileManager;
 public partial class FileManagerService : FileManager.FileManagerBase
 {
     const int MAX_TOTAL_LENGTH = 160; // Tested against OnPrem SharePoint to determine max path length that can be reliably used
-    const int MAX_SEGMENT_LENGTH = 128;
+    const int MAX_SEGMENT_LENGTH = 1000; //max length of directory name in azureblobstorage is 1024
 
     public override async Task<EnsureFolderPathReply> EnsureFolderPath(
         EnsureFolderPathRequest request,
@@ -247,7 +247,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         }
 
         _logger.LogWarning(
-            "Truncating folder name to max length of {MaxLength} characters to comply with SharePoint limits",
+            "Truncating folder name to max length of {MaxLength} characters to comply with Azure Blob Storage limits",
             maxSegmentLength
         );
         return name.Substring(0, maxSegmentLength);
