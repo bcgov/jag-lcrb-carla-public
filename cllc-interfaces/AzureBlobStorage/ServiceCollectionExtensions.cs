@@ -7,6 +7,7 @@ using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Services.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Gov.Lclb.Cllb.Interfaces.AzureBlobStorage;
@@ -18,10 +19,19 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        var section = configuration.GetSection(AzureBlobStorageOptions.SectionName);
         services.AddOptions<AzureBlobStorageOptions>()
-            .Bind(configuration.GetSection(AzureBlobStorageOptions.SectionName));
+            .Bind(section)
+            .PostConfigure<ILogger<AzureBlobStorageOptions>>((options, logger) =>
+            {
+                if (string.IsNullOrWhiteSpace(section[nameof(AzureBlobStorageOptions.ContainerName)]))
+                {
+                    options.ContainerName = AzureBlobStorageOptions.DefaultContainerName;
+                    logger.LogError("AzureBlobStorage:ContainerName is not configured; using default container {ContainerName}.", options.ContainerName);
+                }
+            })
+            .ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AzureBlobStorageOptions>, AzureBlobStorageOptionsValidator>());
-        // Validate on first resolution, not host startup: SharePoint remains the active backend.
         services.TryAddSingleton<BlobServiceClient>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<AzureBlobStorageOptions>>().Value;

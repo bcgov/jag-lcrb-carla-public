@@ -3,8 +3,9 @@ namespace Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Configuration;
 public sealed class AzureBlobStorageOptions
 {
     public const string SectionName = "AzureBlobStorage";
+    public const string DefaultContainerName = "documents";
 
-    public string? ContainerName { get; set; } = "documents";
+    public string? ContainerName { get; set; } = DefaultContainerName;
     public string? ServiceUri { get; set; }
     public string? ConnectionString { get; set; }
     public bool EnsureContainerExists { get; set; }

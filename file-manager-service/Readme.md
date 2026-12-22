@@ -43,6 +43,8 @@ docker run --name Azurite -p 127.0.0.1:10000:10000 -v azurite-data:/data mcr.mic
 
 `Program.cs` loads user secrets, and `appsettings.Development.json` already points at the emulator (`"ConnectionString": "UseDevelopmentStorage=true"`, container `documents`), so no Azure settings are needed in secrets.
 
+At startup, a missing or blank `AzureBlobStorage:ContainerName` is logged as an error and defaults to `documents`. A nonblank invalid container name, a missing connection string and service URI, or invalid retry/path limits prevents startup. Configure either a connection string or an HTTPS service URI; the URI uses Azure credentials.
+
 Create `%APPDATA%\Microsoft\UserSecrets\fe2fd249-51a1-4055-93ed-3f64fd3176a7\secrets.json` (the id is the `UserSecretsId` in `file-manager-service.csproj`), or right-click the project in VS / VS Code and choose "Manage User Secrets". At minimum the JWT settings are required, because the gRPC methods require a token (see step 6):
 
 ```json

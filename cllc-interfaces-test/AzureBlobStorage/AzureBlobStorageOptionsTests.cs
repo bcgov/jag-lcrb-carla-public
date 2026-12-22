@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
 using Xunit;
 
 namespace AzureBlobStorage.Tests;
@@ -19,6 +20,7 @@ public class AzureBlobStorageOptionsTests
     public void ResolutionFailsWhenAzureIsNotConfigured()
     {
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddSingleton<ILogger<AzureBlobStorageService>>(NullLogger<AzureBlobStorageService>.Instance);
         services.AddAzureBlobStorage(new ConfigurationBuilder().Build());
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
@@ -26,11 +28,40 @@ public class AzureBlobStorageOptionsTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    [InlineData(true, "")]
+    [InlineData(true, "   ")]
+    public async Task HostLogsAndUsesDefaultWhenContainerNameIsMissing(bool includeKey, string? containerName)
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["AzureBlobStorage:ConnectionString"] = "UseDevelopmentStorage=true"
+        };
+        if (includeKey)
+        {
+            settings["AzureBlobStorage:ContainerName"] = containerName;
+        }
+        var logger = new Mock<ILogger<AzureBlobStorageOptions>>();
+        var client = new Mock<BlobServiceClient>();
+        client.Setup(c => c.GetBlobContainerClient("documents")).Returns(new Mock<BlobContainerClient>().Object);
+        using var host = CreateHost(settings, logger.Object, client.Object);
+
+        await host.StartAsync();
+
+        logger.Verify(l => l.Log(LogLevel.Error, It.IsAny<EventId>(),
+            It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains("AzureBlobStorage:ContainerName") && state.ToString()!.Contains("documents")),
+            It.IsAny<Exception?>(), It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
+        Assert.Equal("documents", host.Services.GetRequiredService<IOptions<AzureBlobStorageOptions>>().Value.ContainerName);
+        host.Services.GetRequiredService<IAzureBlobStorageService>();
+        client.Verify(c => c.GetBlobContainerClient("documents"), Times.Once);
+        await host.StopAsync();
+    }
+
+    [Theory]
     [InlineData("Invalid-Name")]
-    public async Task HostFailsToStartWhenContainerNameIsMissingOrInvalid(string? containerName)
+    [InlineData("two--hyphens")]
+    public async Task HostFailsToStartWhenContainerNameIsInvalid(string containerName)
     {
         using var host = CreateHost(new Dictionary<string, string?>
         {
@@ -76,21 +107,31 @@ public class AzureBlobStorageOptionsTests
     [InlineData("AzureBlobStorage:ServiceUri", "https://example.blob.core.windows.net/")]
     public async Task HostStartsWithValidAzureConfiguration(string key, string value)
     {
+        var logger = new Mock<ILogger<AzureBlobStorageOptions>>();
         using var host = CreateHost(new Dictionary<string, string?>
         {
-            ["AzureBlobStorage:ContainerName"] = "documents",
+            ["AzureBlobStorage:ContainerName"] = "custom-documents",
             [key] = value
-        });
+        }, logger.Object);
 
         await host.StartAsync();
+        Assert.Equal("custom-documents", host.Services.GetRequiredService<IOptions<AzureBlobStorageOptions>>().Value.ContainerName);
+        logger.Verify(l => l.Log(LogLevel.Error, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(),
+            It.IsAny<Exception?>(), It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Never);
         await host.StopAsync();
     }
 
-    private static IHost CreateHost(Dictionary<string, string?> settings)
+    private static IHost CreateHost(Dictionary<string, string?> settings,
+        ILogger<AzureBlobStorageOptions>? logger = null, BlobServiceClient? client = null)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         return Host.CreateDefaultBuilder()
-            .ConfigureServices(services => services.AddAzureBlobStorage(configuration))
+            .ConfigureServices(services =>
+            {
+                if (logger != null) services.AddSingleton(logger);
+                if (client != null) services.AddSingleton(client);
+                services.AddAzureBlobStorage(configuration);
+            })
             .Build();
     }
 
@@ -106,6 +147,7 @@ public class AzureBlobStorageOptionsTests
             ["AzureBlobStorage:EnsureContainerExists"] = "true"
         }).Build();
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddSingleton<ILogger<AzureBlobStorageService>>(NullLogger<AzureBlobStorageService>.Instance);
         services.AddAzureBlobStorage(config);
         using var provider = services.BuildServiceProvider();
@@ -127,7 +169,9 @@ public class AzureBlobStorageOptionsTests
             ["AzureBlobStorage:ServiceUri"] = "https://example.blob.core.windows.net/",
             ["AzureBlobStorage:ContainerName"] = "test-documents"
         }).Build();
-        var services = new ServiceCollection().AddAzureBlobStorage(config);
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAzureBlobStorage(config);
         using var provider = services.BuildServiceProvider();
         Assert.Equal(new Uri("https://example.blob.core.windows.net/"), provider.GetRequiredService<BlobServiceClient>().Uri);
     }
