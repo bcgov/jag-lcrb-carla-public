@@ -125,69 +125,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
             && (guid == null || f.Name.Contains(guid, StringComparison.OrdinalIgnoreCase))).ToArray();
     }
 
-    public async Task<string> EnsureFolderPathAsync(string entityName, IReadOnlyList<BlobFolderSegment> folderPath,
-        CancellationToken cancellationToken = default)
-    {
-        var parent = FolderKey(entityName, string.Empty);
-        ArgumentNullException.ThrowIfNull(folderPath);
-        if (folderPath.Count is < 1 or > 3)
-        {
-            throw new ArgumentException("Between one and three folder segments are required.", nameof(folderPath));
-        }
-        // Validate every segment before making any storage changes.
-        foreach (var segment in folderPath)
-        {
-            ArgumentNullException.ThrowIfNull(segment);
-            if (!string.IsNullOrWhiteSpace(segment.FolderName))
-            {
-                BlobPathSanitizer.FixSegment(segment.FolderName, entityName);
-            }
-            else
-            {
-                BlobPathSanitizer.BuildFolderNameFromSegment(segment.FolderNameSegment!, segment.FolderGuidSegment!,
-                    _maxSegmentLength, entityName);
-            }
-        }
-        for (var index = 0; index < folderPath.Count; index++)
-        {
-            var segment = folderPath[index];
-            var maxLength = _maxSegmentLength;
-            if (index == 2)
-            {
-                maxLength = Math.Min(maxLength,
-                    Math.Min(_maxTotalLength, BlobPathSanitizer.NestedPathLimit) - BlobPathSanitizer.ReservedFileNameLength - parent.Length - 3);
-            }
-            if (maxLength < 1)
-            {
-                throw new ArgumentException("The parent path leaves no room for the nested folder and filename.", nameof(folderPath));
-            }
-            string name;
-            IReadOnlyList<BlobFolderItem> matches;
-            if (!string.IsNullOrWhiteSpace(segment.FolderName))
-            {
-                name = BlobPathSanitizer.Truncate(BlobPathSanitizer.FixSegment(segment.FolderName, entityName), maxLength);
-                matches = await FindFolderTwoAsync("/" + parent, name, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                name = BlobPathSanitizer.BuildFolderNameFromSegment(segment.FolderNameSegment!, segment.FolderGuidSegment!, maxLength, entityName);
-                matches = index == 0
-                    ? await FindFolderOneAsync(entityName, segment.FolderGuidSegment!, cancellationToken).ConfigureAwait(false)
-                    : await FindFolderThreeAsync("/" + parent, segment.FolderNameSegment!, segment.FolderGuidSegment!, cancellationToken).ConfigureAwait(false);
-            }
-            parent = matches.Count > 0 ? ParseKey(matches[0].ServerRelativeUrl) : parent + "/" + name;
-            ValidateKey(parent);
-            if (index == 2 && parent.Length + 2 + BlobPathSanitizer.ReservedFileNameLength > Math.Min(_maxTotalLength, BlobPathSanitizer.NestedPathLimit))
-            {
-                throw new ArgumentException("The existing nested folder exceeds the compatible path budget.", nameof(folderPath));
-            }
-            if (matches.Count == 0)
-            {
-                await CreateFolderByKeyAsync(parent, cancellationToken).ConfigureAwait(false);
-            }
-        }
-        return "/" + parent;
-    }
+
 
     public Task<string> UploadFileAsync(string entityName, string folderName, string fileName, byte[] data,
         string contentType, CancellationToken cancellationToken = default)
@@ -222,6 +160,13 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
             }
         }
         return UploadToFolderAsync(parent, name, data, contentType, cancellationToken, suppliedMetadata);
+    }
+
+
+    public async Task<string> EnsureFolderPathAsync(string entityName, IReadOnlyList<BlobFolderSegment> folderPath,
+    CancellationToken cancellationToken = default)
+    {
+        return EnsureBlobFolderPathAsync(entityName,folderPath, cancellationToken).GetAwaiter().GetResult(); 
     }
 
     public async Task<string> EnsureBlobFolderPathAsync(string entityName, IReadOnlyList<BlobFolderSegment> folderPath,
