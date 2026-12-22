@@ -253,10 +253,6 @@ public partial class FileManagerService : FileManager.FileManagerBase
         return name.Substring(0, maxSegmentLength);
     }
 
-    public string _sanitizeGuid(string guid)
-    {
-        return guid.Trim().Replace("-", "").ToUpper();
-    }
    
     public async Task<BlobFolderItem> CreateFolder(string entityName, string parentRelativePath, string folderName)
     {
