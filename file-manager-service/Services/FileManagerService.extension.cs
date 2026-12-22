@@ -130,9 +130,11 @@ public partial class FileManagerService : FileManager.FileManagerBase
         }).ToArray();
 
         _logger.LogDebug("_ensureFolderPath - creating folder path");
-        var serverRelativeUrl = _fileStorageService.EnsureFolderPathAsync(request.EntityName, folderPath).GetAwaiter().GetResult();
+        var serverRelativeUrl = await _fileStorageService.EnsureFolderPathAsync(request.EntityName, folderPath);
         _logger.LogDebug("_ensureFolderPath - created folder path");
 
+        result.ResultStatus = ResultStatus.Success;
+        result.ServerRelativeUrl = serverRelativeUrl;
         return result;
     }
 
