@@ -21,7 +21,7 @@ namespace Gov.Lclb.Cllb.Services.FileManager;
 /// <summary>
 /// Methods and business logic for managing files in SharePoint.
 /// </summary>
-[AllowAnonymous]
+[Authorize]
 public partial class FileManagerService : FileManager.FileManagerBase
 {
     private readonly IConfiguration _configuration;
