@@ -439,10 +439,15 @@ public class FileManagerServiceTests
     public async Task EnsureFolderPathReturnsExistingFolderPath()
     {
         var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint.Setup(manager => manager.DocumentLibraryExists(It.IsAny<string>())).ReturnsAsync(true);
-        sharePoint.Setup(manager => manager.FindFolderOne("account", It.IsAny<string>()))
-            .ReturnsAsync(new List<FolderItem> { new() { Name = "folder", ServerRelativeUrl = "/library/folder" } });
-        var service = CreateService(sharePoint);
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        azureBlobStorage.Setup(manager => manager.EnsureFolderPathAsync(
+                "account",
+                It.Is<IReadOnlyList<BlobFolderSegment>>(segments =>
+                    segments.Count == 1 && segments[0].FolderName == "folder"),
+                It.IsAny<System.Threading.CancellationToken>()
+            ))
+            .ReturnsAsync("/library/folder");
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
 
         var reply = await service.EnsureFolderPath(
             new EnsureFolderPathRequest { EntityName = "account", FolderPath = { new FolderSegment { FolderName = "folder" } } },
@@ -451,13 +456,20 @@ public class FileManagerServiceTests
 
         Assert.Equal(ResultStatus.Success, reply.ResultStatus);
         Assert.Equal("/library/folder", reply.ServerRelativeUrl);
+        azureBlobStorage.Verify(manager => manager.EnsureFolderPathAsync(
+            "account",
+            It.Is<IReadOnlyList<BlobFolderSegment>>(segments =>
+                segments.Count == 1 && segments[0].FolderName == "folder"),
+            It.IsAny<System.Threading.CancellationToken>()
+        ), Times.Once);
     }
 
     [Fact]
-    public async Task EnsureFolderPathRejectsMissingEntityBeforeSharePointCalls()
+    public async Task EnsureFolderPathRejectsMissingEntityBeforeAzureStorageCalls()
     {
         var sharePoint = new Mock<ISharePointFileManager>();
-        var service = CreateService(sharePoint);
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
 
         var reply = await service.EnsureFolderPath(
             new EnsureFolderPathRequest { FolderPath = { new FolderSegment { FolderName = "folder" } } },
@@ -466,6 +478,7 @@ public class FileManagerServiceTests
 
         Assert.Equal(ResultStatus.Fail, reply.ResultStatus);
         Assert.Equal("EntityName is required", reply.ErrorDetail);
+        azureBlobStorage.VerifyNoOtherCalls();
         sharePoint.VerifyNoOtherCalls();
     }
 
@@ -473,12 +486,16 @@ public class FileManagerServiceTests
     public async Task UploadFileWithFolderPathEnsuresFolderAndUploadsBytes()
     {
         var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint.Setup(manager => manager.DocumentLibraryExists(It.IsAny<string>())).ReturnsAsync(true);
-        sharePoint.Setup(manager => manager.FindFolderOne("account", It.IsAny<string>()))
-            .ReturnsAsync(new List<FolderItem> { new() { Name = "folder", ServerRelativeUrl = "/library/folder" } });
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        azureBlobStorage.Setup(manager => manager.EnsureFolderPathAsync(
+                "account",
+                It.IsAny<IReadOnlyList<BlobFolderSegment>>(),
+                It.IsAny<System.Threading.CancellationToken>()
+            ))
+            .ReturnsAsync("/library/folder");
         sharePoint.Setup(manager => manager.UploadFile2("/library/folder", "file.txt", It.IsAny<byte[]>(), "text/plain"))
             .ReturnsAsync("stored.txt");
-        var service = CreateService(sharePoint);
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
         var bytes = Encoding.UTF8.GetBytes("payload");
 
         var reply = await service.UploadFileWithFolderPath(
@@ -496,6 +513,11 @@ public class FileManagerServiceTests
         Assert.Equal(ResultStatus.Success, reply.ResultStatus);
         Assert.Equal("stored.txt", reply.FileName);
         Assert.Equal("/library/folder", reply.ServerRelativeUrl);
+        azureBlobStorage.Verify(manager => manager.EnsureFolderPathAsync(
+            "account",
+            It.IsAny<IReadOnlyList<BlobFolderSegment>>(),
+            It.IsAny<System.Threading.CancellationToken>()
+        ), Times.Once);
         sharePoint.Verify(manager => manager.UploadFile2("/library/folder", "file.txt", bytes, "text/plain"), Times.Once);
     }
 
@@ -505,14 +527,18 @@ public class FileManagerServiceTests
     public async Task EnsureFolderPathSupportsNestedExistingPaths(int segmentCount, string expectedPath)
     {
         var sharePoint = new Mock<ISharePointFileManager>();
-        sharePoint.Setup(manager => manager.DocumentLibraryExists(It.IsAny<string>())).ReturnsAsync(true);
-        sharePoint.Setup(manager => manager.FindFolderOne("account", It.IsAny<string>()))
-            .ReturnsAsync(new List<FolderItem> { new() { ServerRelativeUrl = "/library/level1" } });
-        sharePoint.Setup(manager => manager.FindFolderTwo("/library/level1", It.IsAny<string>()))
-            .ReturnsAsync(new List<FolderItem> { new() { ServerRelativeUrl = "/library/level1/level2" } });
-        sharePoint.Setup(manager => manager.FindFolderThree("/library/level1/level2", It.IsAny<string>(), It.IsAny<string>()))
-            .ReturnsAsync(new List<FolderItem> { new() { ServerRelativeUrl = "/library/level1/level2/level3" } });
-        var service = CreateService(sharePoint);
+        var azureBlobStorage = new Mock<IAzureBlobStorageService>();
+        azureBlobStorage.Setup(manager => manager.EnsureFolderPathAsync(
+                "account",
+                It.Is<IReadOnlyList<BlobFolderSegment>>(segments =>
+                    segments.Count == segmentCount
+                    && segments[0].FolderName == "level1"
+                    && segments[1].FolderName == "level2"
+                    && (segmentCount == 2 || segments[2].FolderName == "level3")),
+                It.IsAny<System.Threading.CancellationToken>()
+            ))
+            .ReturnsAsync(expectedPath);
+        var service = CreateService(sharePoint, azureBlobStorage: azureBlobStorage);
         var request = new EnsureFolderPathRequest { EntityName = "account" };
         for (var index = 1; index <= segmentCount; index++)
         {
@@ -523,6 +549,11 @@ public class FileManagerServiceTests
 
         Assert.Equal(ResultStatus.Success, reply.ResultStatus);
         Assert.Equal(expectedPath, reply.ServerRelativeUrl);
+        azureBlobStorage.Verify(manager => manager.EnsureFolderPathAsync(
+            "account",
+            It.Is<IReadOnlyList<BlobFolderSegment>>(segments => segments.Count == segmentCount),
+            It.IsAny<System.Threading.CancellationToken>()
+        ), Times.Once);
     }
 
     [Fact]
@@ -608,17 +639,6 @@ public class FileManagerServiceTests
 
         Assert.Equal(ResultStatus.Fail, reply.ResultStatus);
         Assert.Contains("must have at least one", reply.ErrorDetail);
-    }
-
-    [Fact]
-    public void FolderNameBuilderSanitizesGuidAndHonorsLengthLimit()
-    {
-        var service = CreateService(new Mock<ISharePointFileManager>());
-
-        var folderName = service._buildFolderNameFromSegment("a long folder name", " ab-cd ", maxSegmentLength: 12);
-
-        Assert.Equal("a long _ABCD", folderName);
-        Assert.Equal(12, folderName.Length);
     }
 
     private static Gov.Lclb.Cllb.Services.FileManager.FileManagerService CreateService(
