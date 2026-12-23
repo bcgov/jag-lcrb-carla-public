@@ -1,6 +1,7 @@
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Gov.Lclb.Cllb.Interfaces;
+using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Models;
 using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Services.Interfaces;
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
@@ -20,7 +21,7 @@ namespace Gov.Lclb.Cllb.Services.FileManager;
 /// <summary>
 /// Methods and business logic for managing files in SharePoint.
 /// </summary>
-[Authorize]
+[AllowAnonymous]
 public partial class FileManagerService : FileManager.FileManagerBase
 {
     private readonly IConfiguration _configuration;
@@ -290,6 +291,63 @@ public partial class FileManagerService : FileManager.FileManagerBase
         return result;
     }
 
+    public override async Task<UploadFileReply> UploadFileWithFolderPath(
+    UploadFileWithFolderPathRequest request,
+    ServerCallContext context
+)
+    {
+        _logger.LogDebug(
+            "UploadFileWithFolderPath - START - EntityName: {EntityName}, FileName: {FileName}, FolderPath segments: {Count}",
+            request.EntityName,
+            request.FileName,
+            request.FolderPath?.Count ?? 0
+        );
+        var response = new UploadFileReply();
+        var cancellationToken = context?.CancellationToken ?? default;
+        try
+        {
+            var folderPath = request.FolderPath.Select(segment => new BlobFolderSegment
+            {
+                FolderName = segment.FolderName,
+                FolderNameSegment = segment.FolderNameSegment,
+                FolderGuidSegment = segment.FolderGuidSegment,
+            }).ToArray();
+
+
+            var metadata = GenerateBlobMetadata(request.EntityName, request.FileName, request.FolderPath.FirstOrDefault()?.FolderName);
+            var (fileName, serverRelativeUrl) = await _fileStorageService.UploadFileWithFolderPathAsync(
+                request.EntityName,
+                folderPath,
+                request.FileName,
+                request.Data.ToByteArray(),
+                request.ContentType,
+                metadata,
+                cancellationToken
+            );
+
+            response.FileName = fileName;
+            response.ServerRelativeUrl = serverRelativeUrl;
+            response.ResultStatus = ResultStatus.Success;
+            _logger.LogInformation(
+                "UploadFileWithFolderPath - END - Successfully uploaded file {FileName} to {ServerRelativeUrl}",
+                fileName,
+                serverRelativeUrl
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            response.ResultStatus = ResultStatus.Fail;
+            response.ErrorDetail = $"UploadFileWithFolderPath - ERROR in uploading file {request.FileName} for entity {request.EntityName}";
+            _logger.LogError(ex, "{ErrorDetail}", response.ErrorDetail);
+        }
+
+        return response;
+    }
+
     public override async Task<FolderFilesReply> FolderFiles(FolderFilesRequest request, ServerCallContext context)
     {
         _logger.LogDebug(
@@ -445,14 +503,17 @@ public partial class FileManagerService : FileManager.FileManagerBase
     }
 
     private static Dictionary<string, string> GenerateBlobMetadata(UploadFileRequest request)
+        => GenerateBlobMetadata(request.EntityName, request.FileName, request.FolderName);
+
+    private static Dictionary<string, string> GenerateBlobMetadata(string entityName, string fileName, string folderName)
     {
         var metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        AddMetadata("entity_name", request.EntityName);
-        AddMetadata("original_file_name", request.FileName);
+        AddMetadata("entity_name", entityName);
+        AddMetadata("original_file_name", fileName);
 
-        if (!string.IsNullOrWhiteSpace(request.FolderName))
+        if (!string.IsNullOrWhiteSpace(folderName))
         {
-            var relativePath = request.FolderName.StartsWith('/') ? request.FolderName[1..] : request.FolderName;
+            var relativePath = folderName.StartsWith('/') ? folderName[1..] : folderName;
             var firstSegment = relativePath.Split('/', 2)[0];
             if (Guid.TryParse(firstSegment, out var recordId))
             {

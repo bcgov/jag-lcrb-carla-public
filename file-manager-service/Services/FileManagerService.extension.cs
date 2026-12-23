@@ -45,56 +45,6 @@ public partial class FileManagerService : FileManager.FileManagerBase
         return result;
     }
 
-    public override async Task<UploadFileReply> UploadFileWithFolderPath(
-        UploadFileWithFolderPathRequest request,
-        ServerCallContext context
-    )
-    {
-        _logger.LogDebug(
-            "UploadFileWithFolderPath - START - EntityName: {EntityName}, FileName: {FileName}, FolderPath segments: {Count}",
-            request.EntityName,
-            request.FileName,
-            request.FolderPath?.Count ?? 0
-        );
-        var ensureFolderPathRequest = new EnsureFolderPathRequest
-        {
-            EntityName = request.EntityName,
-            FolderPath = { request.FolderPath },
-        };
-
-        _logger.LogDebug("UploadFileWithFolderPath - Ensuring folder path exists");
-        var result = await _ensureFolderPath(ensureFolderPathRequest);
-
-        _logger.LogDebug(
-            "UploadFileWithFolderPath - Folder path ensured at: {ServerRelativeUrl}",
-            result.ServerRelativeUrl
-        );
-        var _sharePointFileManager = _sharePointFileManagerFactory();
-
-        _logger.LogDebug(
-            "UploadFileWithFolderPath - Uploading file {FileName} to {ServerRelativeUrl}",
-            request.FileName,
-            result.ServerRelativeUrl
-        );
-        var fileName = _sharePointFileManager
-            .UploadFile2(result.ServerRelativeUrl, request.FileName, request.Data.ToByteArray(), request.ContentType)
-            .GetAwaiter()
-            .GetResult();
-
-        var response = new UploadFileReply();
-
-        response.FileName = fileName;
-        response.ServerRelativeUrl = result.ServerRelativeUrl;
-        response.ResultStatus = ResultStatus.Success;
-
-        _logger.LogInformation(
-            "UploadFileWithFolderPath - END - Successfully uploaded file {FileName} to {ServerRelativeUrl}",
-            fileName,
-            result.ServerRelativeUrl
-        );
-        return response;
-    }
-
     public async Task<EnsureFolderPathReply> _ensureFolderPath(EnsureFolderPathRequest request)
     {
         _logger.LogDebug(
