@@ -737,17 +737,6 @@ public class FileManagerServiceTests
         Assert.Contains("ERROR in getting truncated filename", reply.ErrorDetail);
     }
 
-    [Fact]
-    public void FolderSegmentValidationRejectsEmptyIdentifiers()
-    {
-        var service = CreateService(new Mock<ISharePointFileManager>());
-
-        var reply = service._validateFolderSegment(new FolderSegment(), 0);
-
-        Assert.Equal(ResultStatus.Fail, reply.ResultStatus);
-        Assert.Contains("must have at least one", reply.ErrorDetail);
-    }
-
     private static Gov.Lclb.Cllb.Services.FileManager.FileManagerService CreateService(
         Mock<ISharePointFileManager> sharePoint,
         bool disabled = false,

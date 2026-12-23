@@ -214,6 +214,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         var parent = FolderKey(entityName, folderName);
         var name = GetTruncatedFileName(fileName, entityName, folderName);
         var suppliedMetadata = CopyMetadata(metadata);
+
         return UploadToFolderAsync(parent, name, data, contentType, cancellationToken, suppliedMetadata);
     }
 
@@ -230,12 +231,14 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         ArgumentNullException.ThrowIfNull(data);
         ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
         BlobPathSanitizer.FixFileName(fileName, _maxSegmentLength);
+
         var suppliedMetadata = metadata != null ? CopyMetadata(metadata) : null;
-        var relativeUrl = await EnsureFolderPathAsync(entityName, folderPath, cancellationToken).ConfigureAwait(false);
+        var relativeUrl = await EnsureFolderPathAsync(entityName, folderPath, cancellationToken);
         var parent = ParseKey(relativeUrl);
         var totalLength = folderPath.Count == 3 ? Math.Min(_maxTotalLength, BlobPathSanitizer.NestedPathLimit) : _maxTotalLength;
         var name = BlobPathSanitizer.FixFileName(fileName, Math.Min(_maxSegmentLength, totalLength - parent.Length - 2));
         using var stream = new MemoryStream(data, writable: false);
+
         await UploadToFolderAsync(parent, name, stream, contentType, cancellationToken, suppliedMetadata).ConfigureAwait(false);
         // The existing UploadFileWithFolderPath contract returns the folder URL, not the file URL.
         return (name, relativeUrl);

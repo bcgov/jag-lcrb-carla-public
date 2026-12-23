@@ -1,6 +1,6 @@
 namespace Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Utilities;
 
-public static class BlobEntityConstants
+public static class DynamicsEntityConstants
 {
     private static readonly IReadOnlyDictionary<string, string> Prefixes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {

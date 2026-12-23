@@ -14,8 +14,10 @@ public static class BlobPathSanitizer
     public static string RemoveInvalidCharacters(string filename, string? entityName = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filename);
-        var prefix = entityName == null ? null : BlobEntityConstants.GetEntityPrefix(entityName);
+
+        var prefix = entityName == null ? null : DynamicsEntityConstants.GetEntityPrefix(entityName);
         var replaceDots = prefix is "adoxio_enforcementaction" or "adoxio_contravention";
+
         return new string(filename.Select(c => char.IsControl(c) || InvalidCharacters.Contains(c) || (replaceDots && c == '.')
             ? '-' : c).ToArray()).TrimEnd('.');
     }
@@ -69,7 +71,7 @@ public static class BlobPathSanitizer
 
     public static string GetFolderKey(string entityName, string folderName, int maxSegmentLength = 128, int maxTotalLength = 260)
     {
-        var entity = FixSegment(BlobEntityConstants.GetEntityPrefix(entityName));
+        var entity = FixSegment(DynamicsEntityConstants.GetEntityPrefix(entityName));
         var folder = FixFolderName(folderName, entity, preservePathSeparators: true);
         var key = string.IsNullOrEmpty(folder) ? entity : $"{entity}/{folder}";
         ValidateKeyLength(key, maxSegmentLength, maxTotalLength);
@@ -147,6 +149,7 @@ public static class BlobPathSanitizer
         {
             throw new ArgumentException("Use a server-relative path, not an absolute URL.", nameof(serverRelativeUrl));
         }
+
         var path = serverRelativeUrl.StartsWith('/') ? serverRelativeUrl[1..] : serverRelativeUrl;
         var segments = path.Split('/').Select(segment => Uri.UnescapeDataString(segment)).ToArray();
         // Accept the legacy site prefix only at the start; never resolve an arbitrary remote URL.
