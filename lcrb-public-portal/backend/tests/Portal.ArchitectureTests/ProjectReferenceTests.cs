@@ -20,10 +20,12 @@ public class ProjectReferenceTests
         {
             ProjectKind.SharedKernel => [],
             ProjectKind.Platform => [Backend.SharedKernel],
-            ProjectKind.Module or ProjectKind.Integration =>
+            ProjectKind.Module => [Backend.SharedKernel, Backend.Platform],
+            ProjectKind.Integration =>
             [
                 Backend.SharedKernel,
                 Backend.Platform,
+                .. project.LibraryReferences,
             ],
             _ => throw new InvalidOperationException($"No reference rule for {project.Kind}"),
         };

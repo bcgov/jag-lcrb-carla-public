@@ -15,6 +15,16 @@ internal enum ProjectKind
 
 internal sealed record Project(string Name, string Path, ProjectKind Kind)
 {
+    // Projects of the shared integration library, found by folder, so a new client needs no change here.
+    public IReadOnlyList<string> LibraryReferences =>
+        XDocument
+            .Load(Path)
+            .Descendants("ProjectReference")
+            .Select(reference => reference.Attribute("Include")!.Value.Replace('\\', '/'))
+            .Where(include => include.Contains("/cllc-interfaces/"))
+            .Select(include => System.IO.Path.GetFileNameWithoutExtension(include))
+            .ToList();
+
     public IReadOnlyList<string> ProjectReferences =>
         XDocument
             .Load(Path)

@@ -8,6 +8,7 @@ on:
       - 'lcrb-public-portal/backend/**'
       - 'cllc-public-app/**'
       - 'cllc-interfaces/**'
+      - 'file-manager-service/Protos/**'
       - '.github/workflows/ci-cllc-public-api-gha.yml'
   workflow_dispatch:
 
@@ -96,7 +97,7 @@ jobs:
         with:
           # context: .
           # file: ./cllc-public-app/Dockerfile.gha
-          context: ./${{ env.APP_DIR }}
+          context: .
           file: ./${{ env.APP_DIR }}/Dockerfile
           push: true
           # build-args: |

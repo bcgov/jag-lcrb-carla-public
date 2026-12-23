@@ -3,7 +3,9 @@ name: lcrb-public-portal-backend
 
 services:
   api:
-    build: .
+    build:
+      context: ../..
+      dockerfile: lcrb-public-portal/backend/Dockerfile
     image: lcrb-public-portal-backend-api
     ports:
       - "${PUBLIC_BE_PORT:-8200}:8080"
@@ -19,9 +21,11 @@ services:
   dev:
     image: mcr.microsoft.com/dotnet/sdk:10.0
     profiles: ["dev"]
-    working_dir: /src
+    working_dir: /src/lcrb-public-portal/backend
     volumes:
-      - .:/src
+      - .:/src/lcrb-public-portal/backend
+      - ../../cllc-interfaces/Dynamics-Dataverse:/src/cllc-interfaces/Dynamics-Dataverse:ro
+      - ../../file-manager-service/Protos:/src/file-manager-service/Protos:ro
       - dev-artifacts:/artifacts
       - dev-nuget:/root/.nuget/packages
     ports:
