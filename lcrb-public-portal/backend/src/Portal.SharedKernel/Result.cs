@@ -18,6 +18,7 @@ public sealed class Result
 }
 
 public sealed class Result<T>
+    where T : notnull
 {
     private Result(T? value, Error? error) => (Value, Error) = (value, error);
 
