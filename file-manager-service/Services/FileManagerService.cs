@@ -164,27 +164,6 @@ public partial class FileManagerService : FileManager.FileManagerBase
         return result;
     }
 
-    private void CreateDocumentLibraryIfMissing(string listTitle, string documentTemplateUrl = null)
-    {
-        _logger.LogDebug(
-            "[FileManagerService] CreateDocumentLibraryIfMissing - START - ListTitle: {ListTitle}",
-            listTitle
-        );
-        var _sharePointFileManager = _sharePointFileManagerFactory();
-        var exists = _sharePointFileManager.DocumentLibraryExists(listTitle).GetAwaiter().GetResult();
-        _logger.LogDebug("[FileManagerService] CreateDocumentLibraryIfMissing - Library exists: {Exists}", exists);
-        if (!exists)
-        {
-            _logger.LogDebug("[FileManagerService] CreateDocumentLibraryIfMissing - Creating document library");
-            _sharePointFileManager.CreateDocumentLibrary(listTitle, documentTemplateUrl).GetAwaiter().GetResult();
-            _logger.LogInformation(
-                "[FileManagerService] CreateDocumentLibraryIfMissing - Document library {ListTitle} created",
-                listTitle
-            );
-        }
-        _logger.LogDebug("[FileManagerService] CreateDocumentLibraryIfMissing - END");
-    }
-
     public override Task<DeleteFileReply> DeleteFile(DeleteFileRequest request, ServerCallContext context)
     {
         _logger.LogDebug(
