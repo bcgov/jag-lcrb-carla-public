@@ -13,6 +13,7 @@
 - [Example: read Dataverse data in a module](#example-read-dataverse-data-in-a-module)
 - [Add another library client](#add-another-library-client)
 - [File manager client](#file-manager-client)
+- [Errors, correlation ID and security headers](#errors-correlation-id-and-security-headers)
 - [Logging](#logging)
 - [Layout](#layout)
 - [Architecture rules enforced by tests](#architecture-rules-enforced-by-tests)
@@ -34,11 +35,12 @@ Update this section as modules and adapters are built.
 
 | Area | State |
 |---|---|
-| Host | Starts, composes every module and integration, serves the health endpoints only; structured request logs, Splunk when configured |
+| Host | Starts, composes every module and integration, serves the health endpoints only; structured request logs, Splunk when configured; problem details, correlation ID and security headers |
 | Modules (10) | Project, empty layer folders and an empty `<Name>Module` registration |
 | Integrations (9) | Project and an empty `<Name>Module` registration. Dataverse is built: see [Dataverse access](#dataverse-access). Documents has the generated file manager client only: see [File manager client](#file-manager-client) |
-| Host folders other than `HealthChecks` and `Observability` | Empty: configuration, authentication, authorisation, HTTP, OpenAPI |
-| Platform | `OutboundCallTimingHandler` (not yet attached to any client) and the data port in `Data/` |
+| Host folders `Authentication`, `Authorisation` and `OpenApi` | Empty |
+| Platform | `OutboundCallTimingHandler` (not yet attached to any client), the data port in `Data/` and the error responses in `Http/` |
+| SharedKernel | `Error` and `Result` |
 | Code style | `.editorconfig` (file-scoped namespaces and no unused `using`, enforced in the build); CSharpier format check in `make public-be-test` |
 | Local run | Development environment for `make public-be-dev` and both containers; live-reload container with `dotnet watch` |
 | Tests | Architecture tests; health tests in the unit (JSON writer), integration (endpoints) and contract (field names) projects; logging tests in the unit (Splunk switch, levels, endpoint, timing handler) and integration (request line, no personal data) projects |
@@ -332,6 +334,52 @@ The architecture tests accept a reference to any project in `cllc-interfaces` fr
 | Channel, token (`FILE_MANAGER_URI`, `FILE_MANAGER_SECRET`), certificate check | Not built. Build them with the documents adapter |
 | Port for modules | Not built. Add it in `Portal.Platform/Documents/` |
 
+## Errors, correlation ID and security headers
+
+`src/Portal.Host/Http/` sets these up for all endpoints.
+
+| Item | Behaviour |
+|---|---|
+| Error format | Problem details (`application/problem+json`) with `type`, `title`, `status` and `correlationId`. This includes unknown paths, invalid JSON and unhandled exceptions, in every environment |
+| Unhandled exception | A 500 with a generic title. The exception is only in the log, on the request line |
+| Health endpoints | Keep their own JSON, also for a 503 |
+| Correlation ID | Read from the `X-Correlation-Id` request header when it has 1 to 64 letters, digits, `-` or `_`. If not, the backend creates one. It is in the response header, the error body and each log line of the request |
+| Security headers | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Content-Security-Policy` on each response. `Cache-Control: no-store`, unless the endpoint sets its own value |
+
+Return an expected error from a handler as a result. The endpoint changes it into a response:
+
+```csharp
+// Handler
+public async Task<Result<Licence>> HandleAsync(string id, CancellationToken cancellationToken)
+{
+    var licence = await licences.FindAsync(id, cancellationToken);
+    return licence is null
+        ? Error.NotFound("We could not find this licence.")
+        : Result<Licence>.Success(licence);
+}
+
+// Endpoint
+var result = await handler.HandleAsync(id, cancellationToken);
+return result.IsSuccess ? Results.Ok(LicenceResponse.From(result.Value)) : result.Error.ToProblem();
+```
+
+| Error | Status | Body |
+|---|---|---|
+| `Error.Validation(fields)` | 400 | `errors` has the messages for each field |
+| `Error.Forbidden(message)` | 403 | `detail` has the message |
+| `Error.NotFound(message)` | 404 | `detail` has the message |
+| `Error.Conflict(message)` | 409 | `detail` has the message |
+
+The user can see the message. Do not put internal data in it. `Error` and `Result` are in `Portal.SharedKernel`. `ToProblem()` is in `Portal.Platform.Http`.
+
+To find a request in the logs, search for `CorrelationId` with the ID from the response. Try it locally:
+
+```bash
+make public-be-up
+curl -i localhost:8200/no-such-path -H 'X-Correlation-Id: test-123'
+docker logs lcrb-public-portal-backend-api-1 | grep test-123
+```
+
 ## Logging
 
 Serilog writes the logs, set up in `src/Portal.Host/Observability/`.
@@ -343,7 +391,7 @@ Serilog writes the logs, set up in `src/Portal.Host/Observability/`.
 | Levels | `Serilog:MinimumLevel` in `appsettings.json`: Information, `Microsoft.AspNetCore` at Warning. `appsettings.Development.json` sets `Portal` code to Debug. Override with environment variables such as `Serilog__MinimumLevel__Default=Debug`. `Logging:LogLevel` is not used |
 | Levels for each tier | The current secrets workflow sets `ASPNETCORE_ENVIRONMENT=Production` in every namespace, so the host also loads `appsettings.{DEPLOYMENT_TIER}.json` when `DEPLOYMENT_TIER` is set (`Development`, `Test` or `Production`, from the namespace). It loads after the other appsettings files and before environment variables. A missing file is ignored. A namespace with no `DEPLOYMENT_TIER` uses the default levels |
 | Request line | One per request: `RequestMethod`, `Endpoint` (route pattern, empty when no route matched), `StatusCode`, `ElapsedMs`. Debug for `/healthz` and `/hc` probes, Error for 5xx or an exception, else Information |
-| Fields on every line in a request | `CorrelationId` (the ASP.NET Core request ID until a correlation header sets it), `UserId` (the `portal_user_id` claim, empty until sign-in exists), trace and span IDs (`@tr`, `@sp` in JSON) |
+| Fields on every line in a request | `CorrelationId` (see [Errors, correlation ID and security headers](#errors-correlation-id-and-security-headers)), `UserId` (the `portal_user_id` claim, empty until sign-in exists), trace and span IDs (`@tr`, `@sp` in JSON) |
 | Outbound calls | `Portal.Platform.Observability.OutboundCallTimingHandler` logs dependency, method, host, status and `ElapsedMs` for each call. Attach it to an `HttpClient` with `AddHttpMessageHandler` |
 | Dataverse calls | Same pattern, with the operation and the table in place of the method and the host: `Outbound {Dependency} {Operation} {Table} responded in {ElapsedMs:0.0} ms` (Information) and `... failed with {ErrorType} in {ElapsedMs:0.0} ms` (Warning). `Dependency` is `dataverse`. No record IDs and no field values. Throttled retries happen inside the client, so they show only as a longer `ElapsedMs` |
 | New log lines | Use the request and outbound patterns above. Keep the prefix and the field names |
@@ -367,8 +415,8 @@ The 404 line shows the correlation ID and no `email`. Probe calls to `/healthz` 
 backend/
 ├── src/
 │   ├── Portal.Host/            Program.cs, Properties/launchSettings.json, Configuration, Authentication, Authorisation, Http, OpenApi, HealthChecks, Observability
-│   ├── Portal.SharedKernel/
-│   ├── Portal.Platform/        Observability, Data (the data port)
+│   ├── Portal.SharedKernel/    Error, Result
+│   ├── Portal.Platform/        Observability, Data (the data port), Http (error responses)
 │   ├── Modules/                Portal.Identity, ReferenceData, Accounts, Licences, Applications, SpecialEvents, LegalEntity, Partners, Staff, Assistant
 │   └── Integrations/           Portal.Integrations.Dataverse, Documents, Pdf, Geocoding, Registries, Payments, IdentityDirectory, OneStop, Notifications
 ├── tests/                      Portal.UnitTests, Portal.IntegrationTests, Portal.ContractTests, Portal.ArchitectureTests

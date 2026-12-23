@@ -16,7 +16,6 @@ internal sealed class LogContextMiddleware(RequestDelegate next)
         }
     }
 
-    // ASP.NET Core request ID until a correlation header sets it.
     public static string CorrelationId(HttpContext context) => context.TraceIdentifier;
 
     public static string? UserId(HttpContext context) => context.User.FindFirst(UserIdClaim)?.Value;
