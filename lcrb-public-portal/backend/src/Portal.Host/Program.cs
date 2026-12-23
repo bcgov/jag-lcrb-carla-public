@@ -3,6 +3,7 @@ using Portal.Applications;
 using Portal.Assistant;
 using Portal.Host.Configuration;
 using Portal.Host.HealthChecks;
+using Portal.Host.Http;
 using Portal.Host.Observability;
 using Portal.Identity;
 using Portal.Integrations.Dataverse;
@@ -52,10 +53,12 @@ try
         .AddPaymentsIntegration()
         .AddPdfIntegration()
         .AddRegistriesIntegration()
-        .AddPortalHealthChecks();
+        .AddPortalHealthChecks()
+        .AddPortalHttp();
 
     var app = builder.Build();
 
+    app.UsePortalHttp();
     app.UsePortalObservability();
 
     app.MapPortalHealthChecks();

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 // Paths are relative to BASE_URL so the same tests run at / and under a prefix such as /lcrb-sandbox/.
 
@@ -123,4 +123,46 @@ test('every same-origin request on a direct page load stays under the base path'
     .toBeGreaterThan(0);
   expect(failed).toEqual([]);
   expect(outside).toEqual([]);
+});
+
+test('pages and assets have the security headers', async ({ page, request }) => {
+  await page.goto('login');
+  const script = await page.locator('script[src]').first().getAttribute('src');
+  for (const path of ['login', script!, 'icon.svg']) {
+    const headers = (await request.get(path)).headers();
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(headers['content-security-policy']).toContain("default-src 'self'");
+  }
+});
+
+test('/api keeps the headers of the backend, one time each', async ({ request }) => {
+  const response = await request.get('api/no-such-path', {
+    headers: { 'X-Correlation-Id': 'e2e-1' },
+  });
+  expect(response.status()).toBe(404);
+  expect(await response.json()).toMatchObject({ status: 404, correlationId: 'e2e-1' });
+  const values = (name: string) =>
+    response
+      .headersArray()
+      .filter((header) => header.name.toLowerCase() === name)
+      .map((header) => header.value);
+  expect(values('x-correlation-id')).toEqual(['e2e-1']);
+  expect(values('x-content-type-options')).toEqual(['nosniff']);
+  expect(values('content-security-policy')).toEqual(["default-src 'none'; frame-ancestors 'none'"]);
+});
+
+test('an injected inline script does not run', async ({ browser, baseURL }) => {
+  // A page of its own, because the block is expected here.
+  const page = await browser.newPage({ baseURL });
+  await page.goto('login');
+  const ran = await page.evaluate(() => {
+    const script = document.createElement('script');
+    script.textContent = 'window.injected = true';
+    document.body.append(script);
+    return 'injected' in window;
+  });
+  expect(ran).toBe(false);
+  await page.close();
 });
