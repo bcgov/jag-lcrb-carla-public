@@ -19,7 +19,15 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddOptions<AzureBlobStorageOptions>()
-            .Bind(configuration.GetSection(AzureBlobStorageOptions.SectionName));
+            .Bind(configuration.GetSection(AzureBlobStorageOptions.SectionName))
+            .Configure(options =>
+            {
+                var containerName = configuration["BLOB_CONTAINER_NAME"];
+                if (containerName is not null)
+                {
+                    options.ContainerName = containerName;
+                }
+            });
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AzureBlobStorageOptions>, AzureBlobStorageOptionsValidator>());
         // Validate on first resolution, not host startup: SharePoint remains the active backend.
         services.TryAddSingleton<BlobServiceClient>(provider =>
