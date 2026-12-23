@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Gov.Lclb.Cllb.Interfaces;
+using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Models;
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
@@ -108,53 +109,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         );
         var result = new EnsureFolderPathReply();
 
-        if (_configuration["DISABLE_SHAREPOINT_INTEGRATION"] == "true")
-        {
-            _logger.LogDebug("_ensureFolderPath - SharePoint integration disabled");
-            result.ResultStatus = ResultStatus.Success;
-
-            // Build path from folderPath segments
-            if (request.FolderPath != null && request.FolderPath.Count > 0)
-            {
-                var pathSegments = string.Join(
-                    "/",
-                    request.FolderPath.Select(s =>
-                    {
-                        if (!string.IsNullOrEmpty(s.FolderName))
-                        {
-                            return s.FolderName;
-                        }
-                        else
-                        {
-                            // Convert GUID to uppercase and remove dashes
-                            var guidSegment = s.FolderGuidSegment ?? "";
-                            if (!string.IsNullOrEmpty(guidSegment))
-                            {
-                                guidSegment = _sanitizeGuid(guidSegment).ToUpper();
-                            }
-                            return $"{s.FolderNameSegment}_{guidSegment}";
-                        }
-                    })
-                );
-                result.ServerRelativeUrl = $"/{request.EntityName}/{pathSegments}";
-            }
-            else
-            {
-                result.ServerRelativeUrl = $"/{request.EntityName}";
-            }
-
-            _logger.LogDebug(
-                "_ensureFolderPath - END (SharePoint disabled) - ServerRelativeUrl: {ServerRelativeUrl}",
-                result.ServerRelativeUrl
-            );
-            return result;
-        }
-
         _logger.LogDebug("_ensureFolderPath - Creating SharePointFileManager");
-        var _sharePointFileManager = _sharePointFileManagerFactory();
-
-        var documentListTitle = SharePointConstants.GetDocumentListTitle(request.EntityName);
-        var documentTemplateUrlPart = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
 
         _logger.LogDebug(
             "EnsureFolderPath: Building folder path with {Count} segments",
@@ -171,62 +126,17 @@ public partial class FileManagerService : FileManager.FileManagerBase
         }
         _logger.LogDebug("_ensureFolderPath - Validation passed");
 
-        // 0) Create root document library if missing
-        _logger.LogDebug("_ensureFolderPath - Ensuring document library {DocumentListTitle} exists", documentListTitle);
-        CreateDocumentLibraryIfMissing(documentListTitle, documentTemplateUrlPart);
+        var folderPath = request.FolderPath
+            .Select(segment => new BlobFolderSegment
+            {
+                FolderName = segment.FolderName,
+                FolderNameSegment = segment.FolderNameSegment,
+                FolderGuidSegment = segment.FolderGuidSegment,
+            })
+            .ToArray();
 
-        // 1) Fetch and/or create first folder segment under document library
-        _logger.LogDebug("_ensureFolderPath - Ensuring first folder segment");
-        var resultOne = await _ensureFolderOne(request);
-
-        if (request.FolderPath.Count == 1)
-        {
-            result.ResultStatus = ResultStatus.Success;
-            result.ServerRelativeUrl = resultOne.ServerRelativeUrl;
-            result.ErrorDetail = "";
-
-            _logger.LogDebug(
-                "_ensureFolderPath - END (1 segment) - ServerRelativeUrl: {ServerRelativeUrl}",
-                result.ServerRelativeUrl
-            );
-            return result;
-        }
-
-        // 2) Fetch and/or create second folder segment
-        _logger.LogDebug(
-            "_ensureFolderPath - Ensuring second folder segment under {ServerRelativeUrl}",
-            resultOne.ServerRelativeUrl
-        );
-        var resultTwo = await _ensureFolderTwo(resultOne.ServerRelativeUrl, request);
-
-        if (request.FolderPath.Count == 2)
-        {
-            result.ResultStatus = ResultStatus.Success;
-            result.ServerRelativeUrl = resultTwo.ServerRelativeUrl;
-            result.ErrorDetail = "";
-
-            _logger.LogDebug(
-                "_ensureFolderPath - END (2 segments) - ServerRelativeUrl: {ServerRelativeUrl}",
-                result.ServerRelativeUrl
-            );
-            return result;
-        }
-
-        // 3) Fetch and/or create third folder segment
-        _logger.LogDebug(
-            "_ensureFolderPath - Ensuring third folder segment under {ServerRelativeUrl}",
-            resultTwo.ServerRelativeUrl
-        );
-        var resultThree = await _ensureFolderThree(resultTwo.ServerRelativeUrl, request);
-
+        result.ServerRelativeUrl = await _fileStorageService.EnsureFolderPathAsync(request.EntityName, folderPath);
         result.ResultStatus = ResultStatus.Success;
-        result.ServerRelativeUrl = resultThree.ServerRelativeUrl;
-        result.ErrorDetail = "";
-
-        _logger.LogDebug(
-            "_ensureFolderPath - END (3 segments) - ServerRelativeUrl: {ServerRelativeUrl}",
-            result.ServerRelativeUrl
-        );
         return result;
     }
 
