@@ -51,6 +51,13 @@ public class DataAccessTests
     }
 
     [Fact]
+    public void Dataverse_client_comes_from_the_shared_library() =>
+        Assert.DoesNotContain(
+            Directory.EnumerateFiles(Backend.Src, "*.cs", SearchOption.AllDirectories),
+            path => File.ReadAllText(path).Contains("new ServiceClient(")
+        );
+
+    [Fact]
     public void Every_record_store_call_is_async() =>
         Assert.All(typeof(IRecordStore).GetMethods(), method =>
             Assert.True(typeof(Task).IsAssignableFrom(method.ReturnType), method.Name)

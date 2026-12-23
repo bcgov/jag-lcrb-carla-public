@@ -8,6 +8,11 @@
 - [Environment](#environment)
 - [Make targets](#make-targets)
 - [Health endpoints](#health-endpoints)
+- [Shared integration library](#shared-integration-library)
+- [Dataverse access](#dataverse-access)
+- [Example: read Dataverse data in a module](#example-read-dataverse-data-in-a-module)
+- [Add another library client](#add-another-library-client)
+- [File manager client](#file-manager-client)
 - [Logging](#logging)
 - [Layout](#layout)
 - [Architecture rules enforced by tests](#architecture-rules-enforced-by-tests)
@@ -31,14 +36,15 @@ Update this section as modules and adapters are built.
 |---|---|
 | Host | Starts, composes every module and integration, serves the health endpoints only; structured request logs, Splunk when configured |
 | Modules (10) | Project, empty layer folders and an empty `<Name>Module` registration |
-| Integrations (9) | Project and an empty `<Name>Module` registration; Dataverse also has its folders |
+| Integrations (9) | Project and an empty `<Name>Module` registration. Dataverse is built: see [Dataverse access](#dataverse-access). Documents has the generated file manager client only: see [File manager client](#file-manager-client) |
 | Host folders other than `HealthChecks` and `Observability` | Empty: configuration, authentication, authorisation, HTTP, OpenAPI |
-| Platform | `OutboundCallTimingHandler` only; not yet attached to any client |
+| Platform | `OutboundCallTimingHandler` (not yet attached to any client) and the data port in `Data/` |
 | Code style | `.editorconfig` (file-scoped namespaces and no unused `using`, enforced in the build); CSharpier format check in `make public-be-test` |
 | Local run | Development environment for `make public-be-dev` and both containers; live-reload container with `dotnet watch` |
 | Tests | Architecture tests; health tests in the unit (JSON writer), integration (endpoints) and contract (field names) projects; logging tests in the unit (Splunk switch, levels, endpoint, timing handler) and integration (request line, no personal data) projects |
 | CI | `ci-cllc-public-api-gha.yml`: checks job (CSharpier check, all tests), then image `public-portal-backend` with `VERSION=1.0.<run_number>` |
-| Integration library, auth, OpenAPI | Not started |
+| Integration library | Dataverse uses the client of the shared library. The other library clients are not referenced yet: see [Shared integration library](#shared-integration-library) |
+| Auth, OpenAPI | Not started |
 
 ## Prerequisites
 
@@ -56,6 +62,9 @@ Copy `backend/.env.example` to `backend/.env` to change the defaults.
 | `PUBLIC_BE_DEV_PORT` | 8210 | Host port of the live-reload `dev` container |
 | `PUBLIC_BE_ENVIRONMENT` | Development | `ASPNETCORE_ENVIRONMENT` of both local containers. The image default stays Production. Set `Production` to see the JSON log format |
 | `DEPLOYMENT_TIER` | Not set | Loads `appsettings.{DEPLOYMENT_TIER}.json`. The current secrets workflow sets it from the namespace name. A namespace whose secret was made before that has no value, and then uses `appsettings.json` and `appsettings.{ASPNETCORE_ENVIRONMENT}.json` only. Not needed locally |
+| `DYNAMICS_NATIVE_ODATA_URI` (or `DYNAMICS_ODATA_URI`), `DYNAMICS_AAD_TENANT_ID`, `DYNAMICS_APP_REG_CLIENT_ID`, `DYNAMICS_APP_REG_CLIENT_KEY` | Not set | Dataverse connection, the same keys as the legacy services. Set in OpenShift from the deployment secret. Not passed to the local containers, so Dataverse is Degraded there. Export them in your shell only for the live tests |
+| `MANAGEMENT_PORT` | Not set (8081 in the image) | Port of the internal endpoints, such as the cache clear. The image listens on 8080 and 8081 (`ASPNETCORE_HTTP_PORTS`). No Service, route or proxy uses 8081. Not set: the internal endpoints are not mapped |
+| `Dataverse__CacheMinutes`, `Dataverse__MaxRetries`, `Dataverse__RetryDelaySeconds` | 60, 3, 2 | Reference data cache time, and the retry limits of the Dataverse client for throttled calls. Defaults in `appsettings.json`. The backend does not start when a value is out of range |
 | `SPLUNK_COLLECTOR_URL`, `SPLUNK_TOKEN`, `SPLUNK_CHANNEL` | Not set | Splunk HTTP Event Collector. The sink is on only when the URL and the token are both set. Set in OpenShift from the deployment secret; not passed to the local containers |
 
 `make public-be-dev` takes Development and port 5200 from `src/Portal.Host/Properties/launchSettings.json`.
@@ -87,11 +96,241 @@ All anonymous, JSON (`status`, `totalDuration`, `entries` keyed by check name wi
 | `/healthz` | All registered checks | Overall status; 503 when any is unhealthy |
 | `/hc/live`, `/hc/ready` | Same as `/healthz/live` and `/healthz/ready` | Legacy probe paths still used by the deployment manifests |
 
-The `self` check returns the build version in `data.version`. The `Dockerfile` takes it from the `VERSION` build argument (default `1.0.0`), for example `docker build --build-arg VERSION=1.0.42 .`.
+The `self` check returns the build version in `data.version`. The `Dockerfile` takes it from the `VERSION` build argument (default `1.0.0`), for example `docker build --build-arg VERSION=1.0.42 -f lcrb-public-portal/backend/Dockerfile .` from the repository root.
 
-Adapters add their dependency checks with the `ready` tag (`HealthEndpoints.ReadyTag`).
+Adapters add their dependency checks with the `ready` tag (`HealthEndpoints.ReadyTag`, or the text `ready` in an integration).
+
+The `dataverse` check:
+
+| State | When | HTTP |
+|---|---|---|
+| Healthy | Settings exist and the client is ready | 200 |
+| Degraded | No `DYNAMICS_*` settings (local runs, tests). The framework logs a Warning for each probe | 200 |
+| Unhealthy | Settings exist and the client is not ready, or it failed to start. The backend makes a new client at most once a minute, so the check recovers without a restart | 503 |
+
+The check reads the client state only. It makes no call to Dataverse.
 
 The frontend nginx proxies `/api/` to the backend and strips the prefix, so `https://<frontend-route>/api/healthz` returns this `/healthz` report. That is the way to check the backend in OpenShift, where it has no Route.
+
+## Shared integration library
+
+The folder `cllc-interfaces` has the clients that all services in the repository share. The backend uses the library in place. There is no package and no copy.
+
+```
+Module repository
+  -> IRecordStore                    port, Portal.Platform
+  -> RecordStore                     Portal.Integrations.Dataverse
+  -> DataverseConnection             makes the client on first use, and again after a failure
+  -> SharedDataverseClient           small subclass that gives access to the connection
+  -> DataverseClient                 cllc-interfaces/Dynamics-Dataverse
+```
+
+Rules:
+
+- Only the integration projects reference the library. The architecture tests check this.
+- Do not change the existing methods of the library. Other services use them. Additions only.
+- Do not call the methods of the library `DataverseClient`. They read all columns. Use `IRecordStore`.
+- Do not make a `ServiceClient` in the backend. An architecture test checks this.
+
+.NET versions:
+
+- The library targets .NET 8 and the backend targets .NET 10. A .NET 10 project can reference a .NET 8 project, and the library then runs on the .NET 10 runtime. You need only the .NET 10 SDK.
+- The settings in `backend/Directory.Build.props` and `backend/Directory.Packages.props` do not apply to the library. Its build warnings do not stop the backend build. You see them only when the library compiles.
+- The version of the Dataverse client package comes from the library. `Directory.Packages.props` sets only the patched versions of two packages that it brings.
+
+Containers and CI:
+
+- The build context is the repository root, not `backend/`. To build by hand, run `docker build -f lcrb-public-portal/backend/Dockerfile .` from the repository root.
+- `Dockerfile.dockerignore` lists the only folders that Docker can read. Docker uses it in place of the `.dockerignore` file of the context folder.
+- A change in `cllc-interfaces/` or `file-manager-service/Protos/` starts the backend CI workflow.
+
+## Dataverse access
+
+Modules read and write Dataverse data through the Platform port `IRecordStore` (`src/Portal.Platform/Data/`). A module repository builds a `RecordQuery` and maps the returned `Record` rows to its own types. The Dataverse integration implements the port. Modules never use Dataverse types.
+
+| Need | Use |
+|---|---|
+| Read rows | `QueryAsync(new RecordQuery(table, columns...).Where(...).Join(...))`. Name the columns: a query with no columns fails. A query with joins is one FetchXML request. A read with more than one page (5000 rows) fails: use `Take` or a narrower filter |
+| Read reference data | `QueryCachedAsync(query)`. Use it for fixed reference queries only: the cache key is the query. Rows stay for `Dataverse:CacheMinutes`. Expired rows are removed when a new entry is added |
+| Read choice options | `GetOptionsAsync(table, column)`. Cached like reference data |
+| Create one record | `CreateAsync(record)`. Set `Record.Id`. A repeat of the same create succeeds: on a duplicate fault the backend reads the row by ID, and throws the fault when the row does not exist |
+| Create or update many records | `CreateManyAsync` or `UpdateManyAsync`. One table for each call. Uses `CreateMultiple` or `UpdateMultiple` when the table supports them, else one transaction for each batch of 1000 |
+
+Conditions: `Equal`, `In`, `Null`, `NotNull`, `Between`. Values: `string`, `bool`, numbers, `DateTime` (UTC or local, sent as UTC in whole seconds; an unspecified kind fails), `Guid`, `RecordLink` (lookup), `OptionValue` (choice), `MoneyValue`. Joined columns come back as `alias.column`.
+
+Rules:
+
+- Do not call `IRecordStore` inside a loop. Use `In` for many keys and the bulk writes for many records.
+- The Dataverse client retries throttled calls itself and waits for the `Retry-After` time. `Dataverse:MaxRetries` and `Dataverse:RetryDelaySeconds` set its limits.
+
+Clear the reference data cache without a restart:
+
+```bash
+oc port-forward <backend-pod> 8081:8081
+curl -X POST http://localhost:8081/internal/reference-data/cache/clear
+```
+
+The endpoint answers only on the management port (`MANAGEMENT_PORT`, 8081 in the image). It checks the port of the connection, not the Host header. On port 8080, and so through the frontend proxy at `/api/...`, it returns 404. Only people with OpenShift access can reach port 8081. The cache is in the memory of each pod, so call each pod.
+
+Check it locally after `make public-be-up` (the container does not publish 8081):
+
+```bash
+docker exec lcrb-public-portal-backend-api-1 bash -c "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'POST /internal/reference-data/cache/clear HTTP/1.0\r\nContent-Length: 0\r\n\r\n' >&3 && head -1 <&3"
+```
+
+Run the live read-only tests against the dev Dataverse: export the four `DYNAMICS_*` settings in your shell, then run from `backend/`:
+
+```bash
+dotnet test --project tests/Portal.IntegrationTests -- --filter-trait "Category=Live"
+```
+
+Without the settings, these tests are skipped.
+
+## Example: read Dataverse data in a module
+
+This example reads the active licence types in the `ReferenceData` module. Use the same steps for each new read.
+
+1. Find the table and column names. Open `cllc-interfaces/Dynamics-Dataverse/Generated/Entities/<table>.cs`. The names are in the `AttributeLogicalNameAttribute` lines. The choice values are in `Generated/OptionSets/`. Copy the names only: modules cannot use these classes.
+
+2. Add the domain type in `Domain/LicenceType.cs`:
+
+   ```csharp
+   namespace Portal.ReferenceData.Domain;
+
+   internal sealed record LicenceType(Guid Id, string Name);
+   ```
+
+3. Add the port in `Application/Ports/ILicenceTypeRepository.cs`:
+
+   ```csharp
+   using Portal.ReferenceData.Domain;
+
+   namespace Portal.ReferenceData.Application.Ports;
+
+   internal interface ILicenceTypeRepository
+   {
+       Task<IReadOnlyList<LicenceType>> ListActiveAsync(CancellationToken cancellationToken);
+   }
+   ```
+
+4. Add the mapping in `Infrastructure/Mapping/LicenceTypeMapping.cs`:
+
+   ```csharp
+   using Portal.Platform.Data;
+   using Portal.ReferenceData.Domain;
+
+   namespace Portal.ReferenceData.Infrastructure.Mapping;
+
+   internal static class LicenceTypeMapping
+   {
+       // Dataverse leaves out a column that has no value.
+       public static LicenceType ToDomain(Record row) =>
+           new(row.Id, row.Values.GetValueOrDefault("adoxio_name") as string ?? "");
+   }
+   ```
+
+5. Add the repository in `Infrastructure/Repositories/LicenceTypeRepository.cs`. Name each column that you need:
+
+   ```csharp
+   using Portal.Platform.Data;
+   using Portal.ReferenceData.Application.Ports;
+   using Portal.ReferenceData.Domain;
+   using Portal.ReferenceData.Infrastructure.Mapping;
+
+   namespace Portal.ReferenceData.Infrastructure.Repositories;
+
+   internal sealed class LicenceTypeRepository(IRecordStore records) : ILicenceTypeRepository
+   {
+       public async Task<IReadOnlyList<LicenceType>> ListActiveAsync(
+           CancellationToken cancellationToken
+       )
+       {
+           var rows = await records.QueryCachedAsync(
+               new RecordQuery("adoxio_licencetype", "adoxio_name")
+                   .Where("statecode", Condition.Equal, 0)
+                   .OrderBy("adoxio_name"),
+               cancellationToken
+           );
+           return rows.Select(LicenceTypeMapping.ToDomain).ToList();
+       }
+   }
+   ```
+
+   Use `QueryCachedAsync` for reference data only. Use `QueryAsync` for all other data.
+
+6. Register it in `ReferenceDataModule.cs`:
+
+   ```csharp
+   public static IServiceCollection AddReferenceDataModule(this IServiceCollection services) =>
+       services.AddSingleton<ILicenceTypeRepository, LicenceTypeRepository>();
+   ```
+
+7. Test the mapping in `tests/Portal.UnitTests`. Module types are internal, so first add `<InternalsVisibleTo Include="Portal.UnitTests" />` in an `ItemGroup` of the module project file:
+
+   ```csharp
+   using Portal.ReferenceData.Infrastructure.Mapping;
+   using Record = Portal.Platform.Data.Record; // xUnit also has a Record type
+
+   namespace Portal.UnitTests.ReferenceData;
+
+   public class LicenceTypeMappingTests
+   {
+       [Fact]
+       public void Maps_the_name()
+       {
+           var id = Guid.NewGuid();
+           var row = new Record(
+               "adoxio_licencetype",
+               id,
+               new Dictionary<string, object?> { ["adoxio_name"] = "Food Primary" }
+           );
+
+           var type = LicenceTypeMapping.ToDomain(row);
+
+           Assert.Equal(id, type.Id);
+           Assert.Equal("Food Primary", type.Name);
+       }
+   }
+   ```
+
+8. Run `make public-be-format`, then `make public-be-test`.
+9. Check the query on real data. Add a read to `tests/Portal.IntegrationTests/Dataverse/LiveReadTests.cs`, export the `DYNAMICS_*` settings and run the live tests.
+
+## Add another library client
+
+Use these steps when an integration needs a different client, for example `cllc-interfaces/PDF`.
+
+1. Add the project reference to the integration project only:
+
+   ```xml
+   <ProjectReference Include="..\..\..\..\..\cllc-interfaces\PDF\PDF.csproj" />
+   ```
+
+2. Add the folder in three files. Use the same path in each one:
+
+   | File | Line |
+   |---|---|
+   | `Dockerfile` | `COPY cllc-interfaces/PDF/ cllc-interfaces/PDF/` |
+   | `Dockerfile.dockerignore` | `!cllc-interfaces/PDF`, above the `**/bin` line |
+   | `docker-compose.yml`, `dev` volumes | `../../cllc-interfaces/PDF:/src/cllc-interfaces/PDF:ro` |
+
+3. If the client project references another project, add that folder in the same way.
+4. Define a port in `Portal.Platform/<service>/`. Implement it in the integration with the library client. Module code uses the port only.
+5. Register the client and the port in `<Name>Module.cs`. Add a health check with the `ready` tag.
+6. For a client that uses `HttpClient`, attach `OutboundCallTimingHandler`.
+7. Run `make public-be-test`, `make public-be-up` and `make public-be-dev-up`. If a package has a known vulnerability, the build stops with `NU1903`: see [Common issues](#common-issues).
+
+The architecture tests accept a reference to any project in `cllc-interfaces` from an integration. The CI workflow does not change.
+
+## File manager client
+
+`Portal.Integrations.Documents` generates the gRPC client from `file-manager-service/Protos/fileManager.proto` in each build. The file manager service uses the same file. Do not copy it and do not edit it for the backend only.
+
+| Item | State |
+|---|---|
+| Generated types | `FileManager.FileManagerClient` and the messages, in the namespace `Gov.Lclb.Cllb.Services.FileManager`. They are internal to the integration |
+| Channel, token (`FILE_MANAGER_URI`, `FILE_MANAGER_SECRET`), certificate check | Not built. Build them with the documents adapter |
+| Port for modules | Not built. Add it in `Portal.Platform/Documents/` |
 
 ## Logging
 
@@ -106,6 +345,8 @@ Serilog writes the logs, set up in `src/Portal.Host/Observability/`.
 | Request line | One per request: `RequestMethod`, `Endpoint` (route pattern, empty when no route matched), `StatusCode`, `ElapsedMs`. Debug for `/healthz` and `/hc` probes, Error for 5xx or an exception, else Information |
 | Fields on every line in a request | `CorrelationId` (the ASP.NET Core request ID until a correlation header sets it), `UserId` (the `portal_user_id` claim, empty until sign-in exists), trace and span IDs (`@tr`, `@sp` in JSON) |
 | Outbound calls | `Portal.Platform.Observability.OutboundCallTimingHandler` logs dependency, method, host, status and `ElapsedMs` for each call. Attach it to an `HttpClient` with `AddHttpMessageHandler` |
+| Dataverse calls | Same pattern, with the operation and the table in place of the method and the host: `Outbound {Dependency} {Operation} {Table} responded in {ElapsedMs:0.0} ms` (Information) and `... failed with {ErrorType} in {ElapsedMs:0.0} ms` (Warning). `Dependency` is `dataverse`. No record IDs and no field values. Throttled retries happen inside the client, so they show only as a longer `ElapsedMs` |
+| New log lines | Use the request and outbound patterns above. Keep the prefix and the field names |
 | Startup failure | Written as a Fatal line in the same format before the host stops, including a broken settings file |
 
 Personal data rule: log IDs only. Never names, email addresses, licence data, tokens, query strings, headers, bodies or raw paths. The raw `RequestPath` that ASP.NET Core adds is removed from every line. A request that fails with an exception logs the exception with its message and stack trace, so exception messages also carry IDs only: never put personal data, tokens or full URLs in an exception message.
@@ -127,7 +368,7 @@ backend/
 ├── src/
 │   ├── Portal.Host/            Program.cs, Properties/launchSettings.json, Configuration, Authentication, Authorisation, Http, OpenApi, HealthChecks, Observability
 │   ├── Portal.SharedKernel/
-│   ├── Portal.Platform/
+│   ├── Portal.Platform/        Observability, Data (the data port)
 │   ├── Modules/                Portal.Identity, ReferenceData, Accounts, Licences, Applications, SpecialEvents, LegalEntity, Partners, Staff, Assistant
 │   └── Integrations/           Portal.Integrations.Dataverse, Documents, Pdf, Geocoding, Registries, Payments, IdentityDirectory, OneStop, Notifications
 ├── tests/                      Portal.UnitTests, Portal.IntegrationTests, Portal.ContractTests, Portal.ArchitectureTests
@@ -136,7 +377,7 @@ backend/
 ├── global.json                 SDK 10 and the test runner
 ├── dotnet-tools.json           CSharpier version
 ├── .editorconfig               Format and code style rules
-├── Dockerfile, docker-compose.yml, .env.example
+├── Dockerfile, Dockerfile.dockerignore, docker-compose.yml, .env.example
 └── Portal.slnx
 ```
 
@@ -150,11 +391,13 @@ Each module has `Endpoints/`, `Application/{Commands,Queries,Authorisation,Ports
 |---|---|
 | Required projects and folders exist; each module has its layer folders and module class; each integration has its module class; every project is in `Portal.slnx` | `StructureTests` |
 | Projects live only under the allowed locations | `StructureTests` (through project discovery) |
-| SharedKernel references nothing; Platform only SharedKernel; modules and integrations only SharedKernel and Platform; Host references every module and integration | `ProjectReferenceTests` |
+| SharedKernel references nothing; Platform only SharedKernel; modules only SharedKernel and Platform; integrations only SharedKernel, Platform and projects in `cllc-interfaces`; Host references every module and integration | `ProjectReferenceTests` |
 | No project sets its own target framework or package version; modules and SharedKernel have no package references | `ProjectSettingsTests` |
 | Module types do not use other modules, integrations or the host; integrations do not use modules or the host; SharedKernel and Platform use neither | `TypeDependencyTests` |
+| Only integrations use the types of the shared library (`Gov.Lclb.Cllb`) | `TypeDependencyTests` |
 | Only `Portal.Host` uses Serilog; modules, integrations, Platform and SharedKernel log through `ILogger` | `TypeDependencyTests` |
-| Module `Domain` types use no ASP.NET Core, EF Core, Microsoft.Extensions, Dataverse, HTTP or JSON types | `TypeDependencyTests` |
+| Module `Domain` types use no ASP.NET Core, EF Core, Microsoft.Extensions, Dataverse, shared library, HTTP or JSON types | `TypeDependencyTests` |
+| Only `Portal.Integrations.Dataverse` uses Dataverse types; no code makes its own `ServiceClient`; no code reads all columns; every `IRecordStore` method is async | `DataAccessTests` |
 | A module's only public type is its `<Name>Module` class; module types live in the module namespace or one of its four layers | `TypeDependencyTests` |
 
 ## Code style
@@ -169,14 +412,12 @@ Run `make public-be-format` before `make public-be-test`. Editors that read `.ed
 ## Adding a module or integration
 
 1. Create the project folder under `src/Modules/` or `src/Integrations/` with the same layout and a `<Name>Module.cs`.
-2. Reference only `Portal.SharedKernel` and `Portal.Platform`, and add `<FrameworkReference Include="Microsoft.AspNetCore.App" />`.
+2. Reference only `Portal.SharedKernel` and `Portal.Platform` (an integration can also reference the [shared library](#shared-integration-library)), and add `<FrameworkReference Include="Microsoft.AspNetCore.App" />`.
 3. Reference it from `Portal.Host`, call its registration in `Program.cs`, and add it to `Portal.slnx` (`dotnet sln Portal.slnx add <csproj>`).
 4. Add it to the required paths in `StructureTests`.
 5. Run `make public-be-format` and `make public-be-test`.
 
 New packages go in `Directory.Packages.props`; ask before adding one. Only `Portal.Host`, `Portal.Platform` and integrations may reference packages.
-
-For where code goes inside a module, an integration or the host, with examples, see the [backend architecture design](application-architecture-design/backend-architecture-design.md).
 
 ## Common issues
 
@@ -185,7 +426,11 @@ For where code goes inside a module, an integration or the host, with examples, 
 | `Install the [8.0.100] .NET SDK` | Building from outside `backend/`, so the legacy `global.json` applies | Run from `backend/` or through the Make targets |
 | `Testing with VSTest target is no longer supported` | `dotnet test` run without the `global.json` test runner setting | Run from `backend/`; keep the `test.runner` entry in `global.json` |
 | `Zero tests ran` with exit code 8 | A test project has no tests; Microsoft.Testing.Platform treats this as a failure | Add a real test before adding the project to the solution |
+| `NU1903` build error for a package you did not add | A transitive package has a known vulnerability, and warnings are errors | Pin a patched version in `Directory.Packages.props` (transitive pinning is on). Do not suppress the warning |
 | `... - Was not formatted.` from `make public-be-test` | CSharpier check failed | Run `make public-be-format` |
 | `IDE0161` or `IDE0005` build error | Block namespace or unused `using` | Use `namespace X;` and remove the `using` |
 | `dev` container port in use | 8210 taken | Set `PUBLIC_BE_DEV_PORT` in `backend/.env` |
 | `dev` container build errors after a package change | Stale restore in the `dev-artifacts` or `dev-nuget` volume | `make public-be-down`, then `docker volume rm lcrb-public-portal-backend_dev-artifacts`, then `make public-be-dev-up` |
+| Build warnings from `cllc-interfaces` | The shared library has its own warnings. They show when it compiles | No action. The backend projects must have 0 warnings |
+| `"/cllc-interfaces/...": not found` in the image build | Wrong build context, or the folder is not in `Dockerfile.dockerignore` | Build with the Make target, or from the repository root. Add the folder to `Dockerfile.dockerignore` |
+| `CS0234` or `CS0246` for a `Gov.Lclb.Cllb` type in a module | A module cannot use the shared library | Use a port in `Portal.Platform` |

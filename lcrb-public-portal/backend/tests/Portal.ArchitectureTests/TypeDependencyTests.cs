@@ -4,8 +4,11 @@ namespace Portal.ArchitectureTests;
 
 public class TypeDependencyTests
 {
+    private const string IntegrationLibrary = "Gov.Lclb.Cllb";
+
     private static readonly string[] FrameworkNamespaces =
     [
+        IntegrationLibrary,
         "Microsoft.AspNetCore",
         "Microsoft.EntityFrameworkCore",
         "Microsoft.Extensions",
@@ -80,6 +83,20 @@ public class TypeDependencyTests
                 .GetResult()
         );
     }
+
+    public static TheoryData<string> IntegrationLibraryFree =>
+        [.. Backend.Modules, Backend.Platform, Backend.SharedKernel, Backend.Host];
+
+    [Theory]
+    [MemberData(nameof(IntegrationLibraryFree))]
+    public void Only_integrations_use_the_integration_library(string project) =>
+        AssertSuccess(
+            Types
+                .InAssembly(Backend.Load(project))
+                .ShouldNot()
+                .HaveDependencyOn(IntegrationLibrary)
+                .GetResult()
+        );
 
     public static TheoryData<string> LoggingLibraryFree =>
         [.. Backend.Modules, .. Backend.Integrations, Backend.Platform, Backend.SharedKernel];

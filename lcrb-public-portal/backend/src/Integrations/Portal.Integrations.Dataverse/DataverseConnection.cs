@@ -6,7 +6,7 @@ using Portal.Integrations.Dataverse.Resilience;
 
 namespace Portal.Integrations.Dataverse;
 
-// shortcut: own ServiceClient from the shared DYNAMICS_* settings, until the backend references the integration library; then take the library client.
+// The library client connects in its constructor, so it is made on first use and made again after a failed start.
 internal sealed class DataverseConnection
 {
     // A client that failed to start or is not ready is replaced at most this often.
@@ -31,6 +31,7 @@ internal sealed class DataverseConnection
         var tenantId = Value(configuration, "DYNAMICS_AAD_TENANT_ID");
         var clientId = Value(configuration, "DYNAMICS_APP_REG_CLIENT_ID");
         var clientSecret = Value(configuration, "DYNAMICS_APP_REG_CLIENT_KEY");
+        // The library client throws when a setting is missing; the backend must start without them.
         if (url is null || tenantId is null || clientId is null || clientSecret is null)
         {
             return;
@@ -38,10 +39,7 @@ internal sealed class DataverseConnection
 
         connect = () =>
         {
-            var org = new Uri(url);
-            var serviceClient = new ServiceClient(
-                $"AuthType=ClientSecret;Url={org.Scheme}://{org.Host};ClientId={clientId};ClientSecret={clientSecret};TenantId={tenantId};"
-            );
+            var serviceClient = new SharedDataverseClient(configuration).ServiceClient;
             RetrySettings.Apply(serviceClient, options.Value);
             return serviceClient;
         };

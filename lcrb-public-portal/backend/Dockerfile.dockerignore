@@ -1,0 +1,11 @@
+# Used in place of the .dockerignore at the build context root. Allow only what the build needs.
+*
+!cllc-interfaces/Dynamics-Dataverse
+!file-manager-service/Protos
+!lcrb-public-portal/backend/global.json
+!lcrb-public-portal/backend/Directory.Build.props
+!lcrb-public-portal/backend/Directory.Packages.props
+!lcrb-public-portal/backend/src
+**/bin
+**/obj
+**/.env*

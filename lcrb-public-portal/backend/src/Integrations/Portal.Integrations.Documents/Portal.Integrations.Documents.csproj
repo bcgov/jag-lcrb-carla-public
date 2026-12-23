@@ -3,6 +3,21 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Net.Client" />
+    <PackageReference Include="Grpc.Tools" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Protobuf
+      Include="..\..\..\..\..\file-manager-service\Protos\fileManager.proto"
+      GrpcServices="Client"
+      Access="Internal"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Portal.UnitTests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\Portal.SharedKernel\Portal.SharedKernel.csproj" />
     <ProjectReference Include="..\..\Portal.Platform\Portal.Platform.csproj" />
   </ItemGroup>
