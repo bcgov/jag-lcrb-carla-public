@@ -5,6 +5,7 @@ using Portal.Host.Configuration;
 using Portal.Host.HealthChecks;
 using Portal.Host.Http;
 using Portal.Host.Observability;
+using Portal.Host.OpenApi;
 using Portal.Identity;
 using Portal.Integrations.Dataverse;
 using Portal.Integrations.Documents;
@@ -54,7 +55,8 @@ try
         .AddPdfIntegration()
         .AddRegistriesIntegration()
         .AddPortalHealthChecks()
-        .AddPortalHttp();
+        .AddPortalHttp()
+        .AddPortalOpenApi();
 
     var app = builder.Build();
 
@@ -62,16 +64,19 @@ try
     app.UsePortalObservability();
 
     app.MapPortalHealthChecks();
-    app.MapAccountsEndpoints();
-    app.MapApplicationsEndpoints();
-    app.MapAssistantEndpoints();
-    app.MapIdentityEndpoints();
-    app.MapLegalEntityEndpoints();
-    app.MapLicencesEndpoints();
-    app.MapPartnersEndpoints();
-    app.MapReferenceDataEndpoints();
-    app.MapSpecialEventsEndpoints();
-    app.MapStaffEndpoints();
+    app.MapReferenceDataInternalEndpoints();
+
+    var v1 = app.MapGroup($"/{OpenApiSetup.Version}");
+    v1.MapAccountsEndpoints();
+    v1.MapApplicationsEndpoints();
+    v1.MapAssistantEndpoints();
+    v1.MapIdentityEndpoints();
+    v1.MapLegalEntityEndpoints();
+    v1.MapLicencesEndpoints();
+    v1.MapPartnersEndpoints();
+    v1.MapReferenceDataEndpoints();
+    v1.MapSpecialEventsEndpoints();
+    v1.MapStaffEndpoints();
 
     app.Run();
 }

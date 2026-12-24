@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Portal.Host.Http;
 
 internal static class HttpSetup
@@ -16,6 +18,10 @@ internal static class HttpSetup
         services.AddSingleton<IProblemDetailsWriter, AnyAcceptProblemWriter>();
         // Development throws on invalid JSON by default, which gives a 500.
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+        // Numbers sent as text are an error, so the contract gives each number one type.
+        services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict
+        );
         return services;
     }
 
