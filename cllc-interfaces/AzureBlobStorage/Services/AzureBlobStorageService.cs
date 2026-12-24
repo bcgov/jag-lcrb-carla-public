@@ -218,7 +218,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         var name = BlobPathSanitizer.FixFileName(fileName, Math.Min(_maxSegmentLength, totalLength - parent.Length - 2));
         var suppliedMetadata = CopyMetadata(metadata);
 
-        return UploadToFolderAsync(parent, name, data, contentType, cancellationToken, suppliedMetadata);
+        return UploadFileToStorageAsync(parent, name, data, contentType, cancellationToken, suppliedMetadata);
     }
 
     private static Dictionary<string, string> CopyMetadata(IReadOnlyDictionary<string, string>? metadata)
@@ -300,7 +300,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
     public string GetTruncatedFileName(string fileName, string entityName, string folderName)
         => BlobPathSanitizer.GetTruncatedFileName(fileName, entityName, folderName, _maxSegmentLength, _maxTotalLength);
 
-    private Task<string> UploadToFolderAsync(string parent, string name, Stream data, string contentType,
+    private Task<string> UploadFileToStorageAsync(string parent, string name, Stream data, string contentType,
         CancellationToken cancellationToken, IReadOnlyDictionary<string, string>? metadata = null)
     {
         ArgumentNullException.ThrowIfNull(data);
