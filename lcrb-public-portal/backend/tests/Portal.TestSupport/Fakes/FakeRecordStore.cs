@@ -6,6 +6,9 @@ namespace Portal.TestSupport.Fakes;
 // Joins: the test puts the joined value in the row, with the key "alias.column".
 public sealed class FakeRecordStore : IRecordStore
 {
+    // The real store saves bulk writes in batches of this size; each batch is all or nothing.
+    private const int BatchSize = 1000;
+
     private readonly List<Record> rows = [];
     private readonly Dictionary<(string Table, string Column), RecordOption[]> options = [];
 
@@ -21,8 +24,14 @@ public sealed class FakeRecordStore : IRecordStore
         CancellationToken cancellationToken
     )
     {
+        // Before the filter, so a wrong value is an error also when there are no rows.
+        var conditions = query
+            .Conditions.Select(condition =>
+                (condition, Wanted: condition.Values.Select(Wanted).ToArray())
+            )
+            .ToList();
         IEnumerable<Record> found = Rows(query.Table)
-            .Where(row => query.Conditions.All(condition => Matches(row, condition)));
+            .Where(row => conditions.All(item => Matches(row, item.condition, item.Wanted)));
         // The sort is stable, so the first sort column goes last.
         foreach (var sort in query.Sorts.Reverse())
         {
@@ -76,62 +85,75 @@ public sealed class FakeRecordStore : IRecordStore
     public Task CreateManyAsync(IReadOnlyList<Record> records, CancellationToken cancellationToken)
     {
         RequireOneTable(records);
-        Record[] created =
-        [
-            .. records.Select(record =>
-                record.Id == Guid.Empty ? record with { Id = Guid.NewGuid() } : record
-            ),
-        ];
-        if (
-            created.Any(record => IndexOf(record) >= 0)
-            || created.DistinctBy(record => record.Id).Count() != created.Length
-        )
+        foreach (var batch in records.Chunk(BatchSize))
         {
-            throw new InvalidOperationException("A record with this ID exists");
+            Record[] created =
+            [
+                .. batch.Select(record =>
+                    record.Id == Guid.Empty ? record with { Id = Guid.NewGuid() } : record
+                ),
+            ];
+            if (
+                created.Any(record => IndexOf(record) >= 0)
+                || created.DistinctBy(record => record.Id).Count() != created.Length
+            )
+            {
+                throw new InvalidOperationException("A record with this ID exists");
+            }
+
+            Add(created);
         }
 
-        Add(created);
         return Task.CompletedTask;
     }
 
     public Task UpdateManyAsync(IReadOnlyList<Record> records, CancellationToken cancellationToken)
     {
         RequireOneTable(records);
-        if (records.Any(record => IndexOf(record) < 0))
+        foreach (var batch in records.Chunk(BatchSize))
         {
-            throw new InvalidOperationException("A record to update does not exist");
-        }
-
-        foreach (var record in records)
-        {
-            var index = IndexOf(record);
-            var values = rows[index].Values.ToDictionary();
-            foreach (var (column, value) in record.Values)
+            if (batch.Any(record => IndexOf(record) < 0))
             {
-                values[column] = value;
+                throw new InvalidOperationException("A record to update does not exist");
             }
 
-            rows[index] = WithoutNulls(record with { Values = values });
+            foreach (var record in batch)
+            {
+                Update(record);
+            }
         }
 
         return Task.CompletedTask;
     }
 
+    private void Update(Record record)
+    {
+        var index = IndexOf(record);
+        var values = rows[index].Values.ToDictionary();
+        foreach (var (column, value) in record.Values)
+        {
+            values[column] = value;
+        }
+
+        rows[index] = WithoutNulls(record with { Values = values });
+    }
+
     private static readonly Comparer<object?> Order = Comparer<object?>.Create(Compare);
 
-    private static bool Matches(Record row, QueryCondition condition)
+    private static bool Matches(Record row, QueryCondition condition, object[] wanted)
     {
-        var value = ValueOf(row, condition.Column);
-        object[] wanted = [.. condition.Values.Select(Wanted)];
+        // A null check needs no comparison, so it accepts every column type.
+        var hasValue = RawValueOf(row, condition.Column) is not null;
         return condition.Operator switch
         {
-            Condition.Null => value is null,
-            Condition.NotNull => value is not null,
-            Condition.Equal or Condition.In => value is not null
-                && wanted.Any(item => Compare(value, item) == 0),
-            Condition.Between => value is not null
-                && Compare(value, wanted[0]) >= 0
-                && Compare(value, wanted[1]) <= 0,
+            Condition.Null => !hasValue,
+            Condition.NotNull => hasValue,
+            _ when !hasValue => false,
+            Condition.Equal or Condition.In => wanted.Any(item =>
+                Compare(ValueOf(row, condition.Column), item) == 0
+            ),
+            Condition.Between => Compare(ValueOf(row, condition.Column), wanted[0]) >= 0
+                && Compare(ValueOf(row, condition.Column), wanted[1]) <= 0,
             _ => throw new ArgumentOutOfRangeException(nameof(condition)),
         };
     }
@@ -139,11 +161,12 @@ public sealed class FakeRecordStore : IRecordStore
     private static object Wanted(object? value) =>
         Comparable(value) ?? throw new ArgumentException("Use Condition.Null for a null value");
 
-    // The ID column of a Dataverse table is the table name and "id".
     private static object? ValueOf(Record row, string column) =>
-        Comparable(
-            row.Values.GetValueOrDefault(column) ?? (column == $"{row.Table}id" ? row.Id : null)
-        );
+        Comparable(RawValueOf(row, column));
+
+    // The ID column of a Dataverse table is the table name and "id".
+    private static object? RawValueOf(Record row, string column) =>
+        row.Values.GetValueOrDefault(column) ?? (column == $"{row.Table}id" ? row.Id : null);
 
     private static int Compare(object? left, object? right) =>
         (left, right) switch

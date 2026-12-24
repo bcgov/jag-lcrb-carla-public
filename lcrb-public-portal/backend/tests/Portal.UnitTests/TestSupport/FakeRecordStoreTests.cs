@@ -90,6 +90,35 @@ public class FakeRecordStoreTests
         );
     }
 
+    public static TheoryData<object?> InvalidValues =>
+        new() { (object?)null, new DateTime(2026, 1, 1) };
+
+    [Theory]
+    [MemberData(nameof(InvalidValues), DisableDiscoveryEnumeration = true)]
+    public async Task Invalid_condition_value_is_an_error_with_no_rows(object? value) =>
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            Query(
+                new RecordQuery(Table, "value").Where(
+                    "value",
+                    Condition.Equal,
+                    new object?[] { value }
+                )
+            )
+        );
+
+    [Fact]
+    public async Task Null_check_accepts_a_multi_select_column()
+    {
+        store.Add(Row(("choices", new List<OptionValue> { new(1), new(2) })));
+
+        Assert.Single(
+            await Query(new RecordQuery(Table, "choices").Where("choices", Condition.NotNull))
+        );
+        Assert.Empty(
+            await Query(new RecordQuery(Table, "choices").Where("choices", Condition.Null))
+        );
+    }
+
     [Fact]
     public async Task Rows_come_in_the_sort_order_up_to_the_limit()
     {
@@ -212,6 +241,35 @@ public class FakeRecordStoreTests
 
         Assert.Equal("Old", Assert.Single(store.Rows(Table)).Values["name"]);
     }
+
+    [Fact]
+    public async Task Failed_second_batch_of_a_create_keeps_the_first_batch()
+    {
+        var saved = Row();
+        store.Add(saved);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.CreateManyAsync([.. Rows(1000), Row(), saved], Token)
+        );
+
+        Assert.Equal(1001, store.Rows(Table).Count);
+    }
+
+    [Fact]
+    public async Task Failed_second_batch_of_an_update_keeps_the_first_batch()
+    {
+        var rows = Rows(1001);
+        store.Add(rows);
+        var changes = rows.Select(row => row with { Values = Values(("name", "New")) });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.UpdateManyAsync([.. changes, Row()], Token)
+        );
+
+        Assert.Equal(1000, store.Rows(Table).Count(row => row.Values.ContainsKey("name")));
+    }
+
+    private static Record[] Rows(int count) => [.. Enumerable.Range(0, count).Select(_ => Row())];
 
     private static DateTime Utc(int hour) => new(2026, 1, 1, hour, 0, 0, DateTimeKind.Utc);
 
