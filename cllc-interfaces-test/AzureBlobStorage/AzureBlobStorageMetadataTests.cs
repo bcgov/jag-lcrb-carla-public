@@ -158,19 +158,21 @@ public partial class AzureBlobStorageServiceTests
     }
 
     [Fact]
-    public async Task NestedUploadStoresAndMergesMetadataOnFileOnly()
+    public async Task EnsuredFolderUploadStoresAndMergesMetadataOnFileOnly()
     {
         using var fixture = new StorageFixture();
         var segments = new[] { new BlobFolderSegment { FolderName = "Folder" } };
         var metadata = new Dictionary<string, string> { ["Owner"] = "first", ["keep"] = "original" };
+        var serverRelativeUrl = await fixture.Service.EnsureFolderPathAsync("account", segments);
 
-        var result = await fixture.Service.UploadFileWithFolderPathAsync("account", segments, "file.txt", new byte[] { 1 }, "text/plain", metadata);
-        Assert.Equal(("file.txt", "/account/Folder"), result);
+        var fileName = await fixture.Service.UploadFileAsync("account", "Folder", "file.txt", new byte[] { 1 }, "text/plain", metadata);
+        Assert.Equal("/account/Folder", serverRelativeUrl);
+        Assert.Equal("file.txt", fileName);
         Assert.Equal("first", fixture.Data["account/Folder/file.txt"].Metadata["owner"]);
         Assert.Empty(fixture.Data["account/Folder/.folder"].Metadata);
 
         var update = new Dictionary<string, string> { ["owner"] = "second", ["added"] = "value" };
-        await fixture.Service.UploadFileWithFolderPathAsync("account", segments, "file.txt", new byte[] { 2 }, "text/plain", update);
+        await fixture.Service.UploadFileAsync("account", "Folder", "file.txt", new byte[] { 2 }, "text/plain", update);
 
         var stored = fixture.Data["account/Folder/file.txt"];
         Assert.Equal(new byte[] { 2 }, stored.Bytes);
@@ -185,7 +187,7 @@ public partial class AzureBlobStorageServiceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task NestedMetadataUploadRejectsConcurrentCreationOrUpdate(bool initiallyExists)
+    public async Task EnsuredFolderMetadataUploadRejectsConcurrentCreationOrUpdate(bool initiallyExists)
     {
         using var fixture = new StorageFixture();
         const string key = "account/Folder/file.txt";
@@ -195,8 +197,9 @@ public partial class AzureBlobStorageServiceTests
             if (name == key) fixture.Put(key, new byte[] { 9 }, new Dictionary<string, string> { ["concurrent"] = "preserved" });
         };
 
-        var error = await Assert.ThrowsAsync<AzureBlobStorageException>(() => fixture.Service.UploadFileWithFolderPathAsync(
-            "account", new[] { new BlobFolderSegment { FolderName = "Folder" } }, "file.txt", new byte[] { 2 },
+        await fixture.Service.EnsureFolderPathAsync("account", new[] { new BlobFolderSegment { FolderName = "Folder" } });
+        var error = await Assert.ThrowsAsync<AzureBlobStorageException>(() => fixture.Service.UploadFileAsync(
+            "account", "Folder", "file.txt", new byte[] { 2 },
             "text/plain", new Dictionary<string, string> { ["new"] = "value" }));
 
         Assert.Equal(412, error.Status);
@@ -205,15 +208,14 @@ public partial class AzureBlobStorageServiceTests
     }
 
     [Fact]
-    public async Task NestedMetadataUploadHonorsCancellation()
+    public async Task EnsuredFolderUploadHonorsCancellation()
     {
         using var fixture = new StorageFixture();
         using var source = new CancellationTokenSource();
         source.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.UploadFileWithFolderPathAsync(
-            "account", new[] { new BlobFolderSegment { FolderName = "Folder" } }, "file.txt", new byte[] { 1 },
-            "text/plain", new Dictionary<string, string> { ["key"] = "value" }, source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.EnsureFolderPathAsync(
+            "account", new[] { new BlobFolderSegment { FolderName = "Folder" } }, source.Token));
         Assert.Empty(fixture.Data);
     }
 }

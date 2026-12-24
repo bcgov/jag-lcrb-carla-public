@@ -405,10 +405,22 @@ public partial class FileManagerService : FileManager.FileManagerBase
             }).ToArray();
 
             var metadata = GenerateBlobMetadata(request.EntityName, request.FileName, request.FolderPath.FirstOrDefault()?.FolderName);
-
-            var (fileName, serverRelativeUrl) = await _fileStorageService.UploadFileWithFolderPathAsync(
+            var serverRelativeUrl = await _fileStorageService.EnsureFolderPathAsync(
                 request.EntityName,
                 folderPath,
+                cancellationToken
+            );
+            var entityRootUrl = _fileStorageService.GetServerRelativeUrl(request.EntityName, string.Empty).TrimEnd('/');
+            var entityRootPrefix = entityRootUrl + "/";
+            if (!serverRelativeUrl.StartsWith(entityRootPrefix, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Resolved folder path is not under the requested entity root.");
+            }
+
+            var folderName = serverRelativeUrl[entityRootPrefix.Length..];
+            var fileName = await _fileStorageService.UploadFileAsync(
+                request.EntityName,
+                folderName,
                 request.FileName,
                 request.Data.ToByteArray(),
                 request.ContentType,

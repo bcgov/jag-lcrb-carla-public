@@ -491,12 +491,20 @@ public class FileManagerServiceTests
         var bytes = Encoding.UTF8.GetBytes("payload");
         IReadOnlyList<BlobFolderSegment> capturedPath = null;
         Dictionary<string, string> capturedMetadata = null;
-        storage.Setup(manager => manager.UploadFileWithFolderPathAsync(
-                "account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), "file.txt", bytes, "text/plain",
+        var sequence = new MockSequence();
+        storage.InSequence(sequence).Setup(manager => manager.EnsureFolderPathAsync(
+                "account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), default))
+            .Callback<string, IReadOnlyList<BlobFolderSegment>, System.Threading.CancellationToken>(
+                (_, path, _) => capturedPath = path)
+            .ReturnsAsync("/account/folder/child");
+        storage.InSequence(sequence).Setup(manager => manager.GetServerRelativeUrl("account", ""))
+            .Returns("/account");
+        storage.InSequence(sequence).Setup(manager => manager.UploadFileAsync(
+                "account", "folder/child", "file.txt", bytes, "text/plain",
                 It.IsAny<Dictionary<string, string>>(), default))
-            .Callback<string, IReadOnlyList<BlobFolderSegment>, string, byte[], string, Dictionary<string, string>, System.Threading.CancellationToken>(
-                (_, path, _, _, _, metadata, _) => { capturedPath = path; capturedMetadata = metadata; })
-            .ReturnsAsync(("stored.txt", "/account/folder/child"));
+            .Callback<string, string, string, byte[], string, Dictionary<string, string>, System.Threading.CancellationToken>(
+                (_, _, _, _, _, metadata, _) => capturedMetadata = metadata)
+            .ReturnsAsync("stored.txt");
         var service = CreateService(sharePoint, azureBlobStorage: storage);
 
         var reply = await service.UploadFileWithFolderPath(
@@ -526,8 +534,10 @@ public class FileManagerServiceTests
         Assert.Equal(2, capturedMetadata.Count);
         Assert.Equal("account", capturedMetadata["entity_name"]);
         Assert.Equal("file.txt", capturedMetadata["original_file_name"]);
-        storage.Verify(manager => manager.UploadFileWithFolderPathAsync(
-            "account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), "file.txt", bytes, "text/plain",
+        storage.Verify(manager => manager.EnsureFolderPathAsync(
+            "account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), default), Times.Once);
+        storage.Verify(manager => manager.UploadFileAsync(
+            "account", "folder/child", "file.txt", bytes, "text/plain",
             It.IsAny<Dictionary<string, string>>(), default), Times.Once);
         sharePoint.VerifyNoOtherCalls();
     }
@@ -543,12 +553,16 @@ public class FileManagerServiceTests
         var sharePoint = new Mock<ISharePointFileManager>();
         var storage = new Mock<IAzureBlobStorageService>();
         Dictionary<string, string> capturedMetadata = null;
-        storage.Setup(manager => manager.UploadFileWithFolderPathAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<BlobFolderSegment>>(), It.IsAny<string>(),
-                It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<Dictionary<string, string>>(), default))
-            .Callback<string, IReadOnlyList<BlobFolderSegment>, string, byte[], string, Dictionary<string, string>, System.Threading.CancellationToken>(
+        storage.Setup(manager => manager.GetServerRelativeUrl("account", "")).Returns("/account");
+        storage.Setup(manager => manager.EnsureFolderPathAsync(
+                "account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), default))
+            .ReturnsAsync("/account/folder");
+        storage.Setup(manager => manager.UploadFileAsync(
+                "account", "folder", It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<string>(),
+                It.IsAny<Dictionary<string, string>>(), default))
+            .Callback<string, string, string, byte[], string, Dictionary<string, string>, System.Threading.CancellationToken>(
                 (_, _, _, _, _, metadata, _) => capturedMetadata = metadata)
-            .ReturnsAsync(("short.txt", "/account/folder"));
+            .ReturnsAsync("short.txt");
         var service = CreateService(sharePoint, azureBlobStorage: storage);
 
         var reply = await service.UploadFileWithFolderPath(new UploadFileWithFolderPathRequest
@@ -580,10 +594,14 @@ public class FileManagerServiceTests
         var sharePoint = new Mock<ISharePointFileManager>();
         var storage = new Mock<IAzureBlobStorageService>();
         Dictionary<string, string> capturedMetadata = null;
-        storage.Setup(manager => manager.UploadFileWithFolderPathAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<BlobFolderSegment>>(), It.IsAny<string>(),
-                It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<Dictionary<string, string>>(), default))
-            .Callback<string, IReadOnlyList<BlobFolderSegment>, string, byte[], string, Dictionary<string, string>, System.Threading.CancellationToken>(
+        storage.Setup(manager => manager.GetServerRelativeUrl(" ", "")).Returns("/entity");
+        storage.Setup(manager => manager.EnsureFolderPathAsync(
+                " ", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), default))
+            .ReturnsAsync("/entity/folder");
+        storage.Setup(manager => manager.UploadFileAsync(
+                " ", "folder", It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<string>(),
+                It.IsAny<Dictionary<string, string>>(), default))
+            .Callback<string, string, string, byte[], string, Dictionary<string, string>, System.Threading.CancellationToken>(
                 (_, _, _, _, _, metadata, _) => capturedMetadata = metadata)
             .ThrowsAsync(new InvalidOperationException("storage failed"));
         var service = CreateService(sharePoint, azureBlobStorage: storage);
@@ -608,8 +626,12 @@ public class FileManagerServiceTests
         using var source = new System.Threading.CancellationTokenSource();
         var context = new Mock<Grpc.Core.ServerCallContext>();
         context.Protected().SetupGet<System.Threading.CancellationToken>("CancellationTokenCore").Returns(source.Token);
-        storage.Setup(manager => manager.UploadFileWithFolderPathAsync(
-                "account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), "file.txt", It.IsAny<byte[]>(),
+        storage.Setup(manager => manager.GetServerRelativeUrl("account", "")).Returns("/account");
+        storage.Setup(manager => manager.EnsureFolderPathAsync(
+                "account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), source.Token))
+            .ReturnsAsync("/account/folder");
+        storage.Setup(manager => manager.UploadFileAsync(
+                "account", "folder", "file.txt", It.IsAny<byte[]>(),
                 "text/plain", It.IsAny<Dictionary<string, string>>(), source.Token))
             .ThrowsAsync(new OperationCanceledException(source.Token));
         var service = CreateService(sharePoint, azureBlobStorage: storage);
@@ -622,8 +644,10 @@ public class FileManagerServiceTests
                 FolderPath = { new FolderSegment { FolderName = "folder" } }
             }, context.Object));
 
-        storage.Verify(manager => manager.UploadFileWithFolderPathAsync(
-            "account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), "file.txt", It.IsAny<byte[]>(),
+        storage.Verify(manager => manager.EnsureFolderPathAsync(
+            "account", It.IsAny<IReadOnlyList<BlobFolderSegment>>(), source.Token), Times.Once);
+        storage.Verify(manager => manager.UploadFileAsync(
+            "account", "folder", "file.txt", It.IsAny<byte[]>(),
             "text/plain", It.IsAny<Dictionary<string, string>>(), source.Token), Times.Once);
         sharePoint.VerifyNoOtherCalls();
     }
