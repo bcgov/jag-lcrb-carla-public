@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROLE_LIST } from '@domain/roles';
 import { LoginPage } from './login.page';
 
-async function render(returnUrl?: string) {
+async function render(returnUrl?: string | string[]) {
   TestBed.configureTestingModule({ providers: [provideRouter([])] });
   const fixture = TestBed.createComponent(LoginPage);
   fixture.componentRef.setInput('returnUrl', returnUrl);
@@ -82,9 +82,11 @@ describe('LoginPage', () => {
     ['//example.com', '/dashboard'],
     ['/\\\\example.com', '/dashboard'],
     ['/login?returnUrl=%2Flogin', '/dashboard'],
-  ]) {
+    // Angular gives a list when the parameter is in the address two times.
+    [['/dashboard', '/licences'], '/dashboard'],
+  ] as const) {
     it(`opens ${target} after login when the return address is ${returnUrl}`, async () => {
-      const { el, settle } = await render(returnUrl);
+      const { el, settle } = await render(returnUrl as string | string[]);
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       cards(el)[0].click();
       await settle();

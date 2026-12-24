@@ -1,6 +1,12 @@
 // Slim top progress bar that starts on navigation or startProgress() and completes when routing ends.
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
-import { NavigationCancel, NavigationEnd, NavigationError, Router } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationStart,
+  Router,
+} from '@angular/router';
 import { doneProgress, startProgress, subscribeProgress } from '@core/progress/progress-bus';
 
 @Component({
@@ -71,10 +77,12 @@ export class TopProgressBar {
     };
 
     // ---- Imperative bus (application steps, etc.) ----
+    // A request can end during a page change; the bar then waits for the page.
+    let navigating = false;
     const unsubscribe = subscribeProgress((event) => {
       if (event === 'start') {
         begin();
-      } else {
+      } else if (!navigating) {
         finish();
       }
     });
@@ -132,11 +140,14 @@ export class TopProgressBar {
 
     // Complete the bar when routing ends, including cancelled or failed navigations.
     const sub = inject(Router).events.subscribe((e) => {
-      if (
+      if (e instanceof NavigationStart) {
+        navigating = true;
+      } else if (
         e instanceof NavigationEnd ||
         e instanceof NavigationCancel ||
         e instanceof NavigationError
       ) {
+        navigating = false;
         doneProgress();
       }
     });

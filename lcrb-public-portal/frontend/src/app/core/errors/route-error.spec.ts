@@ -35,4 +35,11 @@ describe('RouteErrorState.showApiError', () => {
     expect(state.error()?.digest).toBe('id-1');
     expect(dismiss).toHaveBeenCalledWith('Something went wrong');
   });
+
+  it('does nothing for a 401, so the login page and its message stay', () => {
+    const dismiss = vi.spyOn(toast, 'dismiss').mockClear();
+    state.showApiError(new ApiError(401, 'id-1'));
+    expect(state.error()).toBeNull();
+    expect(dismiss).not.toHaveBeenCalled();
+  });
 });

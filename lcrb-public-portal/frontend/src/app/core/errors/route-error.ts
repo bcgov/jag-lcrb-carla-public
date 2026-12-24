@@ -12,6 +12,10 @@ export class RouteErrorState {
 
   /** For a page that cannot load its data: the full error page replaces the message. */
   showApiError(error: ApiError): void {
+    // The login page opens for a 401, and the error page would hide it.
+    if (error.status === 401) {
+      return;
+    }
     toast.dismiss(errorMessage(error).title);
     this.error.set(Object.assign(new Error(error.message), { digest: error.correlationId }));
   }

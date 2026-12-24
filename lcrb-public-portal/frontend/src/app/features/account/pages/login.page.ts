@@ -215,8 +215,8 @@ export class LoginPage {
   private readonly router = inject(Router);
   private readonly session = injectSession();
 
-  /** Query parameter: the page to open after login. */
-  readonly returnUrl = input<string>();
+  /** Query parameter: the page to open after login. A list when the address has it more than once. */
+  readonly returnUrl = input<string | string[]>();
 
   protected readonly roles = ROLE_LIST;
   protected readonly icons = ROLE_ICON;
@@ -241,7 +241,9 @@ export class LoginPage {
   // Anyone can write the query parameter, so only a page of the portal is accepted.
   private safeReturnUrl(): string | undefined {
     const url = this.returnUrl();
-    return url && /^\/(?![/\\])/.test(url) && url.split('?')[0] !== path('account.login')
+    return typeof url === 'string' &&
+      /^\/(?![/\\])/.test(url) &&
+      url.split('?')[0] !== path('account.login')
       ? url
       : undefined;
   }
