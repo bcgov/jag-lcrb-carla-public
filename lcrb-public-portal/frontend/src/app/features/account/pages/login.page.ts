@@ -1,9 +1,11 @@
 /** Mock login: role chooser, then a pre-filled demo sign-in form for the chosen role. */
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { toast } from '@spartan-ng/brain/sonner';
 import { AccessibilityBar } from '@core/layout/accessibility-bar';
 import { BCLogo } from '@shared/ui/bc-gov/bc-logo';
 import { ReferralBanner } from '@shared/ui/one-door/referral-banner';
+import { pagePath } from '@core/navigation/route-page';
 import { injectSession, type Session } from '@core/session/session-provider';
 import { Button } from '@shared/ui/primitives/button';
 import { type IconName } from '@shared/ui/primitives/icons';
@@ -11,7 +13,7 @@ import { Input } from '@shared/ui/primitives/input';
 import { Label } from '@shared/ui/primitives/label';
 import { LucideIcon } from '@shared/ui/primitives/lucide-icon';
 import { ROLE_LIST, type RoleConfig, type UserRole } from '@domain/roles';
-import { path } from '@/app/route-registry';
+import { path, routePath } from '@/app/route-registry';
 
 const ROLE_ICON: Record<UserRole, IconName> = {
   licensee: 'Building2',
@@ -214,6 +216,9 @@ export class LoginPage {
   private readonly router = inject(Router);
   private readonly session = injectSession();
 
+  /** Query parameter: the page to open after login. A list when the address has it more than once. */
+  readonly returnUrl = input<string | string[]>();
+
   protected readonly roles = ROLE_LIST;
   protected readonly icons = ROLE_ICON;
   protected readonly selectedRole = signal<RoleConfig | null>(null);
@@ -228,8 +233,19 @@ export class LoginPage {
 
   protected submit(e: Event, role: RoleConfig): void {
     e.preventDefault();
+    toast.dismiss();
     this.session.login({ role: role.id, ...DEMO_IDENTITY[role.id] });
     // Only the dashboard is built so far, so every role lands there.
-    void this.router.navigateByUrl(path('dashboard.home'));
+    void this.router.navigateByUrl(this.safeReturnUrl() ?? path('dashboard.home'));
+  }
+
+  // Anyone can write the query parameter, so only a page of the portal is accepted. Home redirects to login.
+  private safeReturnUrl(): string | undefined {
+    const url = this.returnUrl();
+    return typeof url === 'string' &&
+      /^\/(?![/\\])/.test(url) &&
+      ![routePath('shell.home'), routePath('account.login')].includes(pagePath(this.router, url))
+      ? url
+      : undefined;
   }
 }

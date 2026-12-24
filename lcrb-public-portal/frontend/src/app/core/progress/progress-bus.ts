@@ -25,9 +25,26 @@ export function startProgress() {
   emit('start');
 }
 
-/** Finish the progress animation. */
+/** Finish the progress animation, unless a request still runs. */
 export function doneProgress() {
-  emit('done');
+  if (openRequests === 0) {
+    emit('done');
+  }
+}
+
+let openRequests = 0;
+
+/** Begin the animation for the first of the requests that run at the same time. */
+export function startRequest() {
+  if (openRequests++ === 0) {
+    startProgress();
+  }
+}
+
+/** Finish the animation after the last request. */
+export function doneRequest() {
+  openRequests--;
+  doneProgress();
 }
 
 // Briefly show then complete the bar for instant client transitions with no async boundary.

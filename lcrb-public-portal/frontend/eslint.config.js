@@ -84,7 +84,16 @@ const layers = {
 };
 
 export default tseslint.config(
-  { ignores: ['dist/', '.angular/', 'node_modules/', 'test-results/', 'playwright-report/'] },
+  {
+    ignores: [
+      'dist/',
+      '.angular/',
+      'node_modules/',
+      'test-results/',
+      'playwright-report/',
+      'src/app/data-access/api/',
+    ],
+  },
   {
     files: ['**/*.ts'],
     extends: [...tseslint.configs.recommended, ...angular.configs.tsRecommended],
@@ -95,6 +104,28 @@ export default tseslint.config(
     },
   },
   { files: ['src/**/*.ts'], ignores: ['**/*.spec.ts'], ...layers },
+  {
+    files: ['src/**/*.ts'],
+    ignores: [
+      '**/*.spec.ts',
+      'src/app/data-access/**',
+      'src/app/core/http/**',
+      'src/app/app.config.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@angular/common/http', '@angular/common/http/*'],
+              message: 'only data-access calls HTTP; use a repository',
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ['**/*.html'],
     extends: [...angular.configs.templateRecommended, ...angular.configs.templateAccessibility],

@@ -1,12 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { toast } from '@spartan-ng/brain/sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROLE_LIST } from '@domain/roles';
 import { LoginPage } from './login.page';
 
-async function render() {
+async function render(returnUrl?: string | string[]) {
   TestBed.configureTestingModule({ providers: [provideRouter([])] });
   const fixture = TestBed.createComponent(LoginPage);
+  fixture.componentRef.setInput('returnUrl', returnUrl);
   await fixture.whenStable();
   const el = fixture.nativeElement as HTMLElement;
   const settle = async () => {
@@ -73,6 +75,40 @@ describe('LoginPage', () => {
       expect(stored.email).toContain('@');
     });
   }
+
+  for (const [returnUrl, target] of [
+    ['/licences?status=active', '/licences?status=active'],
+    ['https://example.com', '/dashboard'],
+    ['//example.com', '/dashboard'],
+    ['/\\\\example.com', '/dashboard'],
+    ['/licences#documents', '/licences#documents'],
+    ['/login?returnUrl=%2Flogin', '/dashboard'],
+    ['/login#help', '/dashboard'],
+    ['/login;mode=demo', '/dashboard'],
+    ['/', '/dashboard'],
+    ['/?a=b', '/dashboard'],
+    // Angular gives a list when the parameter is in the address two times.
+    [['/dashboard', '/licences'], '/dashboard'],
+  ] as const) {
+    it(`opens ${target} after login when the return address is ${returnUrl}`, async () => {
+      const { el, settle } = await render(returnUrl as string | string[]);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      cards(el)[0].click();
+      await settle();
+      el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      expect(navigate).toHaveBeenCalledWith(target);
+    });
+  }
+
+  it('closes old messages, such as the one for the ended session', async () => {
+    const dismiss = vi.spyOn(toast, 'dismiss');
+    const { el, settle } = await render();
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    cards(el)[0].click();
+    await settle();
+    el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(dismiss).toHaveBeenCalledWith();
+  });
 
   it('labels the username field per role', async () => {
     const { el, settle } = await render();

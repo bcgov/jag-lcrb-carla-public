@@ -394,8 +394,9 @@ The file `contracts/portal-api-v1.json` is the API contract, in the OpenAPI form
 5. Return `TypedResults`, or state the type with `Produces<T>()`. If not, the contract has no response fields.
 6. Set a tag for the group with `WithTags`. If not, the tag is `Portal.Host`.
 7. Run `make public-be-contract`.
-8. Run `make public-be-test`.
-9. Put the code and the contract file in the same pull request.
+8. Run `make public-fe-client`. It generates the frontend API client from the contract.
+9. Run `make public-be-test` and `make public-fe-test`.
+10. Put the code, the contract file and the client in the same pull request.
 
 ```csharp
 var group = endpoints.MapGroup("/licences").WithTags("Licences").RequireAuthorization("licences.read");
