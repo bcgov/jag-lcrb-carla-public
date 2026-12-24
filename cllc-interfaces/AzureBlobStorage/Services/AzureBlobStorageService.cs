@@ -212,33 +212,26 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         where TMetadata : class, IReadOnlyDictionary<string, string>
     {
         var parent = FolderKey(entityName, folderName);
-        var name = GetTruncatedFileName(fileName, entityName, folderName);
-        var suppliedMetadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var totalLength = folderName.Split('/', StringSplitOptions.RemoveEmptyEntries).Length == 3
+            ? Math.Min(_maxTotalLength, BlobPathSanitizer.NestedPathLimit)
+            : _maxTotalLength;
+        var name = BlobPathSanitizer.FixFileName(fileName, Math.Min(_maxSegmentLength, totalLength - parent.Length - 2));
+        var suppliedMetadata = CopyMetadata(metadata);
+
+        return UploadFileToStorageAsync(parent, name, data, contentType, cancellationToken, suppliedMetadata);
+    }
+
+    private static Dictionary<string, string> CopyMetadata(IReadOnlyDictionary<string, string>? metadata)
+    {
+        var copy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (metadata != null)
         {
             foreach (var entry in metadata)
             {
-                suppliedMetadata.Add(entry.Key, entry.Value);
+                copy.Add(entry.Key, entry.Value);
             }
         }
-        return UploadToFolderAsync(parent, name, data, contentType, cancellationToken, suppliedMetadata);
-    }
-
-    public async Task<(string FileName, string ServerRelativeUrl)> UploadFileWithFolderPathAsync(string entityName,
-        IReadOnlyList<BlobFolderSegment> folderPath, string fileName, byte[] data, string contentType,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(data);
-        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
-        BlobPathSanitizer.FixFileName(fileName, _maxSegmentLength);
-        var relativeUrl = await EnsureFolderPathAsync(entityName, folderPath, cancellationToken).ConfigureAwait(false);
-        var parent = ParseKey(relativeUrl);
-        var totalLength = folderPath.Count == 3 ? Math.Min(_maxTotalLength, BlobPathSanitizer.NestedPathLimit) : _maxTotalLength;
-        var name = BlobPathSanitizer.FixFileName(fileName, Math.Min(_maxSegmentLength, totalLength - parent.Length - 2));
-        using var stream = new MemoryStream(data, writable: false);
-        await UploadToFolderAsync(parent, name, stream, contentType, cancellationToken).ConfigureAwait(false);
-        // The existing UploadFileWithFolderPath contract returns the folder URL, not the file URL.
-        return (name, relativeUrl);
+        return copy;
     }
 
     public Task<byte[]> DownloadFileAsync(string serverRelativeUrl, CancellationToken cancellationToken = default)
@@ -307,7 +300,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
     public string GetTruncatedFileName(string fileName, string entityName, string folderName)
         => BlobPathSanitizer.GetTruncatedFileName(fileName, entityName, folderName, _maxSegmentLength, _maxTotalLength);
 
-    private Task<string> UploadToFolderAsync(string parent, string name, Stream data, string contentType,
+    private Task<string> UploadFileToStorageAsync(string parent, string name, Stream data, string contentType,
         CancellationToken cancellationToken, IReadOnlyDictionary<string, string>? metadata = null)
     {
         ArgumentNullException.ThrowIfNull(data);

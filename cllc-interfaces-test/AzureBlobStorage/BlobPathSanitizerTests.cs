@@ -14,7 +14,7 @@ public class BlobPathSanitizerTests
     [InlineData("incident", "incident")]
     [InlineData("CustomEntity", "CustomEntity")]
     public void EntityAliasesUseCanonicalPrefixes(string entity, string expected)
-        => Assert.Equal(expected, BlobEntityConstants.GetEntityPrefix(entity));
+        => Assert.Equal(expected, DynamicsEntityConstants.GetEntityPrefix(entity));
 
     [Theory]
     [InlineData("A#B%[C]...", null, "A-B--C-")]

@@ -1,6 +1,7 @@
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Gov.Lclb.Cllb.Interfaces;
+using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Models;
 using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Services.Interfaces;
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
@@ -164,6 +165,100 @@ public partial class FileManagerService : FileManager.FileManagerBase
         return result;
     }
 
+    public override async Task<EnsureFolderPathReply> EnsureFolderPath(
+    EnsureFolderPathRequest request,
+    ServerCallContext context
+)
+    {
+        _logger.LogDebug(
+            "EnsureFolderPath - START - EntityName: {EntityName}, FolderPath segments: {Count}",
+            request.EntityName,
+            request.FolderPath?.Count ?? 0
+        );
+
+        // Validate request before processing folder segments
+        var validationResult = ValidateFolderPath(request);
+        if (validationResult.ResultStatus == ResultStatus.Fail)
+        {
+            _logger.LogWarning("ValidateFolderPath - FAILED: {ErrorDetail}", validationResult.ErrorDetail);
+            return validationResult;
+        }
+
+        var result = new EnsureFolderPathReply();
+        var folderPath = request.FolderPath
+                            .Select(segment => new BlobFolderSegment
+                            {
+                                FolderName = segment.FolderName,
+                                FolderNameSegment = segment.FolderNameSegment,
+                                FolderGuidSegment = segment.FolderGuidSegment,
+                            })
+                            .ToArray();
+
+        result.ServerRelativeUrl = await _fileStorageService.EnsureFolderPathAsync(request.EntityName, folderPath);
+        result.ResultStatus = ResultStatus.Success;
+
+        _logger.LogDebug(
+            "EnsureFolderPath - END - ResultStatus: {ResultStatus}, ServerRelativeUrl: {ServerRelativeUrl}",
+            result.ResultStatus,
+            result.ServerRelativeUrl
+        );
+
+        return result;
+
+        EnsureFolderPathReply ValidateFolderPath(EnsureFolderPathRequest request)
+        {
+            _logger.LogDebug("ValidateFolderPath - START");
+            var result = new EnsureFolderPathReply();
+
+            // Basic validation - ensure EntityName is provided
+            if (string.IsNullOrEmpty(request.EntityName?.Trim()))
+            {
+                _logger.LogWarning("EnsureFolderPath: Invalid request - EntityName is required");
+                result.ResultStatus = ResultStatus.Fail;
+                result.ErrorDetail = "EntityName is required";
+                return result;
+            }
+
+            // Validate folder path segments if provided
+            if (request.FolderPath == null || request.FolderPath.Count == 0)
+            {
+                _logger.LogWarning("EnsureFolderPath: Invalid request - At least 1 FolderPath item is required");
+                result.ResultStatus = ResultStatus.Fail;
+                result.ErrorDetail = "At least 1 FolderPath item is required";
+                return result;
+            }
+
+            if (request.FolderPath.Count > 3)
+            {
+                _logger.LogWarning("EnsureFolderPath: Invalid request - At most 3 FolderPath items are allowed");
+                result.ResultStatus = ResultStatus.Fail;
+                result.ErrorDetail = "At most 3 FolderPath items are allowed";
+                return result;
+            }
+
+            for (int i = 0; i < request.FolderPath.Count; i++)
+            {
+                var segment = request.FolderPath[i];
+                _logger.LogDebug("_validateEnsureFolderPathRequest - Validating segment {Index}", i + 1);
+                var segmentValidationResult = ValidateFolderSegment(segment, i);
+                if (segmentValidationResult.ResultStatus == ResultStatus.Fail)
+                {
+                    _logger.LogWarning(
+                        "_validateEnsureFolderPathRequest - Segment {Index} validation failed: {ErrorDetail}",
+                        i + 1,
+                        segmentValidationResult.ErrorDetail
+                    );
+                    return segmentValidationResult;
+                }
+            }
+
+            _logger.LogDebug("_validateEnsureFolderPathRequest - All validations passed");
+            result.ResultStatus = ResultStatus.Success;
+
+            return result;
+        }
+    }
+
     public override Task<DeleteFileReply> DeleteFile(DeleteFileRequest request, ServerCallContext context)
     {
         _logger.LogDebug(
@@ -290,6 +385,73 @@ public partial class FileManagerService : FileManager.FileManagerBase
         return result;
     }
 
+    public override async Task<UploadFileReply> UploadFileWithFolderPath(UploadFileWithFolderPathRequest request, ServerCallContext context)
+    {
+        _logger.LogDebug(
+            "UploadFileWithFolderPath - START - EntityName: {EntityName}, FileName: {FileName}, FolderPath segments: {Count}",
+            request.EntityName,
+            request.FileName,
+            request.FolderPath?.Count ?? 0
+        );
+        var response = new UploadFileReply();
+        var cancellationToken = context?.CancellationToken ?? default;
+        try
+        {
+            var folderPath = request.FolderPath.Select(segment => new BlobFolderSegment
+            {
+                FolderName = segment.FolderName,
+                FolderNameSegment = segment.FolderNameSegment,
+                FolderGuidSegment = segment.FolderGuidSegment,
+            }).ToArray();
+
+            var metadata = GenerateBlobMetadata(request.EntityName, request.FileName, request.FolderPath.FirstOrDefault()?.FolderName);
+            var serverRelativeUrl = await _fileStorageService.EnsureFolderPathAsync(
+                request.EntityName,
+                folderPath,
+                cancellationToken
+            );
+            var entityRootUrl = _fileStorageService.GetServerRelativeUrl(request.EntityName, string.Empty).TrimEnd('/');
+            var entityRootPrefix = entityRootUrl + "/";
+            if (!serverRelativeUrl.StartsWith(entityRootPrefix, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Resolved folder path is not under the requested entity root.");
+            }
+
+            var folderName = serverRelativeUrl[entityRootPrefix.Length..];
+            var fileName = await _fileStorageService.UploadFileAsync(
+                request.EntityName,
+                folderName,
+                request.FileName,
+                request.Data.ToByteArray(),
+                request.ContentType,
+                metadata,
+                cancellationToken
+            );
+
+            response.FileName = fileName;
+            response.ServerRelativeUrl = serverRelativeUrl;
+            response.ResultStatus = ResultStatus.Success;
+
+            _logger.LogInformation(
+                "UploadFileWithFolderPath - END - Successfully uploaded file {FileName} to {ServerRelativeUrl}",
+                fileName,
+                serverRelativeUrl
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            response.ResultStatus = ResultStatus.Fail;
+            response.ErrorDetail = $"UploadFileWithFolderPath - ERROR in uploading file {request.FileName} for entity {request.EntityName}";
+            _logger.LogError(ex, "{ErrorDetail}", response.ErrorDetail);
+        }
+
+        return response;
+    }
+
     public override async Task<FolderFilesReply> FolderFiles(FolderFilesRequest request, ServerCallContext context)
     {
         _logger.LogDebug(
@@ -379,10 +541,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         return Task.FromResult(result);
     }
 
-    public override Task<TruncatedFilenameReply> GetTruncatedFilename(
-        TruncatedFilenameRequest request,
-        ServerCallContext context
-    )
+    public override Task<TruncatedFilenameReply> GetTruncatedFilename(TruncatedFilenameRequest request, ServerCallContext context)
     {
         _logger.LogDebug(
             "[FileManagerService] GetTruncatedFilename - START - EntityName: {EntityName}, FileName: {FileName}, FolderName: {FolderName}",
@@ -445,14 +604,17 @@ public partial class FileManagerService : FileManager.FileManagerBase
     }
 
     private static Dictionary<string, string> GenerateBlobMetadata(UploadFileRequest request)
+        => GenerateBlobMetadata(request.EntityName, request.FileName, request.FolderName);
+
+    private static Dictionary<string, string> GenerateBlobMetadata(string entityName, string fileName, string folderName)
     {
         var metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        AddMetadata("entity_name", request.EntityName);
-        AddMetadata("original_file_name", request.FileName);
+        AddMetadata("entity_name", entityName);
+        AddMetadata("original_file_name", fileName);
 
-        if (!string.IsNullOrWhiteSpace(request.FolderName))
+        if (!string.IsNullOrWhiteSpace(folderName))
         {
-            var relativePath = request.FolderName.StartsWith('/') ? request.FolderName[1..] : request.FolderName;
+            var relativePath = folderName.StartsWith('/') ? folderName[1..] : folderName;
             var firstSegment = relativePath.Split('/', 2)[0];
             if (Guid.TryParse(firstSegment, out var recordId))
             {
@@ -470,4 +632,58 @@ public partial class FileManagerService : FileManager.FileManagerBase
             }
         }
     }
+
+    private EnsureFolderPathReply ValidateFolderSegment(FolderSegment segment, int segmentIndex)
+    {
+        _logger.LogDebug("_validateFolderSegment - Validating segment {Index}", segmentIndex + 1);
+        var result = new EnsureFolderPathReply();
+
+        var folderName = segment.FolderName?.Trim();
+        var folderNameSegment = segment.FolderNameSegment?.Trim();
+        var folderGuidSegment = segment.FolderGuidSegment?.Trim();
+        _logger.LogDebug(
+            "_validateFolderSegment - FolderName: {FolderName}, FolderNameSegment: {FolderNameSegment}, FolderGuidSegment: {FolderGuidSegment}",
+            folderName,
+            folderNameSegment,
+            folderGuidSegment
+        );
+
+        if (
+            string.IsNullOrEmpty(folderName)
+            && string.IsNullOrEmpty(folderNameSegment)
+            && string.IsNullOrEmpty(folderGuidSegment)
+        )
+        {
+            _logger.LogWarning(
+                "_validateFolderSegment - Segment {Index} has no valid folder identifier",
+                segmentIndex + 1
+            );
+            result.ResultStatus = ResultStatus.Fail;
+            result.ErrorDetail =
+                $"Invalid folder path: Segment {segmentIndex + 1} must have at least one of FolderName or FolderGuidSegment";
+            return result;
+        }
+
+        if (string.IsNullOrEmpty(folderName))
+        {
+            if (string.IsNullOrEmpty(folderGuidSegment))
+            {
+                _logger.LogWarning(
+                    "EnsureFolderPath: Invalid request - Segment {Index} has no FolderName and also no FolderGuidSegment. FolderNameSegment: {FolderNameSegment}, FolderGuidSegment: {FolderGuidSegment}",
+                    segmentIndex,
+                    folderNameSegment ?? "null",
+                    folderGuidSegment ?? "null"
+                );
+                result.ResultStatus = ResultStatus.Fail;
+                result.ErrorDetail =
+                    $"Invalid folder path: Segment {segmentIndex + 1} must have either FolderName or both FolderNameSegment and FolderGuidSegment";
+                return result;
+            }
+        }
+
+        _logger.LogDebug("_validateFolderSegment - Segment {Index} validation passed", segmentIndex + 1);
+        result.ResultStatus = ResultStatus.Success;
+        return result;
+    }
+
 }

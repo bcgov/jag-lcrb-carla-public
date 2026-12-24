@@ -1,6 +1,3 @@
-using System;
-using System.Net.Http;
-using System.Reflection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -9,7 +6,9 @@ using Serilog;
 using Serilog.Debugging;
 using Serilog.Events;
 using Serilog.Exceptions;
-using Serilog.Sinks.Splunk;
+using System;
+using System.Net.Http;
+using System.Reflection;
 
 namespace Gov.Lclb.Cllb.Services.FileManager
 {

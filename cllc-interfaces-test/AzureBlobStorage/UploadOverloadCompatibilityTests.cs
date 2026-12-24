@@ -22,4 +22,5 @@ public class UploadOverloadCompatibilityTests
         Assert.Equal("bytes.txt", byteName);
         Assert.Equal("stream.txt", streamName);
     }
+
 }
