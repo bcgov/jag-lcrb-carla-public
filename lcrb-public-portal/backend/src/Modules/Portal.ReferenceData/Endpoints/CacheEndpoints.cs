@@ -28,6 +28,7 @@ internal static class CacheEndpoints
                 cache.Clear();
                 return Results.NoContent();
             })
+            .ExcludeFromDescription()
             // The local port of the connection, not the Host header, which a caller can set.
             .AddEndpointFilter(
                 (context, next) =>

@@ -8,7 +8,7 @@ PUBLIC_BE_DIR ?= backend
 PUBLIC_BE_COMPOSE ?= docker compose -f $(PUBLIC_BE_DIR)/docker-compose.yml
 
 .PHONY: public-fe-install public-fe-dev public-fe-lint public-fe-test public-fe-e2e public-fe-e2e-sandbox public-fe-dev-up public-fe-up public-fe-down
-.PHONY: public-be-build public-be-format public-be-test public-be-dev public-be-dev-up public-be-up public-be-down
+.PHONY: public-be-build public-be-format public-be-test public-be-contract public-be-dev public-be-dev-up public-be-up public-be-down
 
 ## public frontend: install dependencies (pnpm 12, pinned by packageManager)
 public-fe-install:
@@ -58,6 +58,10 @@ public-be-format:
 ## public backend: CSharpier check, build, then run all test projects, including the architecture tests
 public-be-test:
 	cd $(PUBLIC_BE_DIR) && dotnet tool restore && dotnet csharpier check . && dotnet test --solution Portal.slnx
+
+## public backend: write contracts/portal-api-v1.json from the code. Run after each endpoint change
+public-be-contract:
+	cd $(PUBLIC_BE_DIR) && UPDATE_CONTRACT=true dotnet test --project tests/Portal.ContractTests
 
 ## public backend dev mode: dotnet run on 5200 in Development
 public-be-dev:

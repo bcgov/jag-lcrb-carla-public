@@ -6,6 +6,7 @@ on:
     branches: [develop, test, p1-portal-redesign]
     paths:
       - 'lcrb-public-portal/backend/**'
+      - 'lcrb-public-portal/contracts/**'
       - 'cllc-public-app/**'
       - 'cllc-interfaces/**'
       - 'file-manager-service/Protos/**'

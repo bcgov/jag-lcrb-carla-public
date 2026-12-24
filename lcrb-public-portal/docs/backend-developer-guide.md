@@ -14,6 +14,7 @@
 - [Add another library client](#add-another-library-client)
 - [File manager client](#file-manager-client)
 - [Errors, correlation ID and security headers](#errors-correlation-id-and-security-headers)
+- [Add an endpoint](#add-an-endpoint)
 - [Logging](#logging)
 - [Layout](#layout)
 - [Architecture rules enforced by tests](#architecture-rules-enforced-by-tests)
@@ -35,18 +36,19 @@ Update this section as modules and adapters are built.
 
 | Area | State |
 |---|---|
-| Host | Starts, composes every module and integration, serves the health endpoints only; structured request logs, Splunk when configured; problem details, correlation ID and security headers |
+| Host | Starts, composes every module and integration, serves the health endpoints and the internal cache clear endpoint; writes the OpenAPI contract; structured request logs, Splunk when configured; problem details, correlation ID and security headers |
 | Modules (10) | Project, empty layer folders and an empty `<Name>Module` registration |
 | Integrations (9) | Project and an empty `<Name>Module` registration. Dataverse is built: see [Dataverse access](#dataverse-access). Documents has the generated file manager client only: see [File manager client](#file-manager-client) |
-| Host folders `Authentication`, `Authorisation` and `OpenApi` | Empty |
+| Host folders `Authentication` and `Authorisation` | Empty |
 | Platform | `OutboundCallTimingHandler` (not yet attached to any client), the data port in `Data/` and the error responses in `Http/` |
 | SharedKernel | `Error` and `Result` |
 | Code style | `.editorconfig` (file-scoped namespaces and no unused `using`, enforced in the build); CSharpier format check in `make public-be-test` |
 | Local run | Development environment for `make public-be-dev` and both containers; live-reload container with `dotnet watch` |
-| Tests | Architecture tests; health tests in the unit (JSON writer), integration (endpoints) and contract (field names) projects; logging tests in the unit (Splunk switch, levels, endpoint, timing handler) and integration (request line, no personal data) projects |
+| Tests | Architecture tests; health tests in the unit (JSON writer), integration (endpoints) and contract (field names) projects; contract and endpoint rule tests (see [Add an endpoint](#add-an-endpoint)); logging tests in the unit (Splunk switch, levels, endpoint, timing handler) and integration (request line, no personal data) projects |
 | CI | `ci-cllc-public-api-gha.yml`: checks job (CSharpier check, all tests), then image `public-portal-backend` with `VERSION=1.0.<run_number>` |
 | Integration library | Dataverse uses the client of the shared library. The other library clients are not referenced yet: see [Shared integration library](#shared-integration-library) |
-| Auth, OpenAPI | Not started |
+| OpenAPI contract | `contracts/portal-api-v1.json`. It has no endpoints, because no module has a business endpoint |
+| Auth | Not started |
 
 ## Prerequisites
 
@@ -82,6 +84,7 @@ Run from `lcrb-public-portal/`, where the `Makefile` is.
 | `make public-be-build` | Builds `Portal.slnx`; warnings are errors |
 | `make public-be-format` | Formats all files with CSharpier |
 | `make public-be-test` | CSharpier check, then builds and runs all test projects, including the architecture tests |
+| `make public-be-contract` | Writes `contracts/portal-api-v1.json` from the code. Run it after each endpoint change |
 | `make public-be-dev` | `dotnet run` of `Portal.Host` on http://localhost:5200, in Development |
 | `make public-be-dev-up` | Starts the live-reload container on http://localhost:8210 (`PUBLIC_BE_DEV_PORT`): `dotnet watch` with polling, the source bind-mounted, build output and NuGet packages in volumes; waits until healthy |
 | `make public-be-up` | Builds and starts the release-image container on http://localhost:8200 (`PUBLIC_BE_PORT`), in Development; waits until healthy |
@@ -379,6 +382,46 @@ make public-be-up
 curl -i localhost:8200/no-such-path -H 'X-Correlation-Id: test-123'
 docker logs lcrb-public-portal-backend-api-1 | grep test-123
 ```
+
+## Add an endpoint
+
+The file `contracts/portal-api-v1.json` is the API contract, in the OpenAPI format. It comes from the code. Do not edit it by hand.
+
+1. Write the endpoint in the `Endpoints/` folder of the module. Call it from `Map<Name>Endpoints`.
+2. Start the route with the resource name, for example `/licences`. The host adds `/v1` in front.
+3. State who can call it: `RequireAuthorization("<permission>")` or `AllowAnonymous()`.
+4. State the errors that it can return: 400, 404 or 409. The host adds 401, 403 and 500.
+5. Return `TypedResults`, or state the type with `Produces<T>()`. If not, the contract has no response fields.
+6. Set a tag for the group with `WithTags`. If not, the tag is `Portal.Host`.
+7. Run `make public-be-contract`.
+8. Run `make public-be-test`.
+9. Put the code and the contract file in the same pull request.
+
+```csharp
+var group = endpoints.MapGroup("/licences").WithTags("Licences").RequireAuthorization("licences.read");
+
+group
+    .MapGet("/{id}", GetLicence)
+    .Produces<LicenceResponse>()
+    .ProducesProblem(StatusCodes.Status404NotFound);
+```
+
+| In the contract | From |
+|---|---|
+| Path | The route, with `/v1` in front. No `/api`: the frontend adds it, and nginx removes it |
+| `x-permission` | The permission name, or `anonymous`. An endpoint that needs two permissions shows both |
+| Error 400 with fields | `ProducesValidationProblem()` |
+| Errors 404 and 409 | `ProducesProblem(status)` |
+
+| Failed test | Fix |
+|---|---|
+| `Saved_contract_matches_the_code` | Run `make public-be-contract` |
+| `Every_endpoint_has_a_permission_or_is_approved_as_anonymous` | Add the permission. For a public endpoint, get approval and add its path to `ApprovedAnonymous` in `EndpointRuleTests` |
+| `Every_endpoint_path_starts_with_the_version` | Map the endpoint in `Map<Name>Endpoints`, not on the host |
+
+- The permission is not enforced yet, because the backend has no authorization setup. A call to an endpoint with a permission gives a 500 until then. Do not deploy such an endpoint before the setup exists.
+- Send numbers in JSON as numbers. The backend returns a 400 for a number sent as text, such as `"5"`.
+- The running backend does not serve the contract.
 
 ## Logging
 

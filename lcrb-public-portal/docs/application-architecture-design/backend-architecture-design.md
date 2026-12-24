@@ -104,8 +104,8 @@ backend/src/
 | `Configuration/` | One options class for each integration, bound from environment variables and validated at start-up | `DataverseOptions` |
 | `Authentication/` | The identity adapter and session handling | Read the signed-in user from the gateway headers |
 | `Authorisation/` | Permission names, the role matrix and policies | `Permissions.LicencesRead` |
-| `Http/` | One exception handler, problem details, the correlation identifier and security headers | `ExceptionHandler` |
-| `OpenApi/` | Generation of the OpenAPI document | Document title and security scheme |
+| `Http/` | One exception handler, problem details, the correlation identifier and security headers | `HttpSetup` |
+| `OpenApi/` | Generation of the OpenAPI document | Document title, permission and error responses |
 | `HealthChecks/` | The health endpoints | `/healthz`, `/healthz/live`, `/healthz/ready` |
 | `Observability/` | Logging, tracing and metrics setup | Structured logs with the correlation identifier |
 
@@ -156,8 +156,6 @@ Example: `Result.cs`
 ```csharp
 namespace Portal.SharedKernel;
 
-public sealed record Error(string Code, string Message);
-
 public sealed class Result<T>
 {
     private Result(T? value, Error? error) => (Value, Error) = (value, error);
@@ -168,11 +166,13 @@ public sealed class Result<T>
 
     public static Result<T> Success(T value) => new(value, null);
 
-    public static Result<T> Failure(Error error) => new(default, error);
+    public static implicit operator Result<T>(Error error) => new(default, error);
 }
 ```
 
-Use a result for expected failures, such as "not found" or "not permitted". Use an exception only for unexpected failures. The handler in `Portal.Host/Http` changes unexpected failures into problem details.
+`Error` has four kinds: validation, forbidden, not found and conflict. `Result` with no type is for an operation that returns no value.
+
+Use a result for expected failures, such as "not found" or "not permitted". The endpoint calls `ToProblem()` from `Portal.Platform.Http` to change the error into a response. Use an exception only for unexpected failures. The handler in `Portal.Host/Http` changes unexpected failures into problem details.
 
 ## Portal.Platform
 
@@ -264,8 +264,11 @@ internal static class LicenceEndpoints
 {
     public static IEndpointRouteBuilder MapLicenceEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup("/api/licences").RequireAuthorization("licences.read");
-        group.MapGet("/", GetLicences);
+        var group = endpoints
+            .MapGroup("/licences")
+            .WithTags("Licences")
+            .RequireAuthorization("licences.read");
+        group.MapGet("/", GetLicences).Produces<LicenceResponse[]>();
         return endpoints;
     }
 
@@ -286,7 +289,9 @@ internal sealed record LicenceResponse(string Id, string Name, string Status, bo
 }
 ```
 
-Every endpoint requires a permission, or is on the approved list of anonymous endpoints.
+The host adds `/v1` in front of the route.
+
+Every endpoint requires a permission, or is on the approved list of anonymous endpoints. After each endpoint change, run `make public-be-contract`.
 
 ### Application
 
@@ -409,13 +414,18 @@ internal sealed class LicenceRepository(IRecordStore records) : ILicenceReposito
         CancellationToken cancellationToken
     )
     {
-        var rows = await records.QueryAsync(LicenceQuery.ForAccount(accountId), cancellationToken);
+        var rows = await records.QueryAsync(
+            new RecordQuery("adoxio_licences", "adoxio_licencesid", "adoxio_name", "adoxio_expirydate")
+                .Where("adoxio_licencee", Condition.Equal, Guid.Parse(accountId))
+                .Join("adoxio_licencetype", "adoxio_licencetypeid", "adoxio_licencetype", "type", ["adoxio_name"]),
+            cancellationToken
+        );
         return rows.Select(LicenceMapping.ToDomain).ToList();
     }
 }
 ```
 
-`IRecordStore` is an example of a Platform data port. The Dataverse integration implements it.
+`IRecordStore` (`Portal.Platform.Data`) is the Platform data port. The Dataverse integration implements it. The module builds the query and maps the rows, so Dataverse table and column names stay in the module `Infrastructure`. They never reach `Domain`.
 
 ### Visibility and namespaces
 
@@ -467,10 +477,10 @@ The Dataverse integration has more folders, because most data comes from Dataver
 | Folder | Put here |
 |---|---|
 | `Repositories/` | Implementations of the Platform data ports |
-| `Queries/` | Reads for one screen. Select only the columns the screen needs. Use one query in place of many calls when possible. |
+| `Queries/` | The change of a `RecordQuery` into one FetchXML request. Modules write the query for each screen, with only the columns the screen needs and joins in place of many calls. |
 | `Caching/` | Cache for reference data and option sets, with a set lifetime and invalidation |
 | `Writes/` | Single and bulk writes |
-| `Resilience/` | One place to handle throttling and retries |
+| `Resilience/` | One path for every call, with the timing log line, and the retry limits of the client for throttled calls |
 
 Do not read all columns. Do not change the shared Dataverse client methods; add new code here.
 
@@ -516,7 +526,7 @@ services.AddHealthChecks().AddCheck<DataverseHealthCheck>("dataverse", tags: [He
 |---|---|---|
 | `Portal.UnitTests` | Domain rules, status models and handlers with fake ports | `RenewalRulesTests` |
 | `Portal.IntegrationTests` | Endpoints through the host with fake adapters; allowed and denied cases for each role | `LicenceEndpointsTests` |
-| `Portal.ContractTests` | Field names of responses; the OpenAPI document against the frontend client | `HealthContractTests` |
+| `Portal.ContractTests` | Field names of responses; the saved OpenAPI contract against the code | `PublishedContractTests` |
 | `Portal.ArchitectureTests` | Project references, dependencies, visibility, namespaces and folders | `TypeDependencyTests` |
 
 Put a test in the folder that matches the code: `Portal.UnitTests/Licences/Domain/RenewalRulesTests.cs`.
@@ -545,9 +555,8 @@ Put a test in the folder that matches the code: `Portal.UnitTests/Licences/Domai
 
 ## Known gaps
 
-- No Platform ports exist yet. Add the data port (`IRecordStore` in the examples), the current user (`ICurrentUser`) and the clock before the first module uses them.
-- `Portal.SharedKernel` is empty. Add the result and error types with the first use case.
-- The host folders other than `HealthChecks` and `Observability` are empty. Authentication, authorisation, problem details and OpenAPI are not set up.
-- Logging is set up, but no correlation header exists, no user ID claim exists and the outbound timing handler is not attached to a client.
-- The integration library is not referenced yet. Each integration has only an empty registration.
-- No module has endpoints. Only the health endpoints exist.
+- The data port `IRecordStore` exists. Add the current user (`ICurrentUser`) and the clock before the first module uses them.
+- The host folders `Authentication` and `Authorisation` are empty.
+- Logging is set up, but no user ID claim exists and the outbound timing handler is not attached to a client.
+- Only the Dataverse integration uses the shared library. The Documents integration has the generated file manager client, but no adapter. The other integrations have only an empty registration.
+- No module has a business endpoint. Only the health endpoints and the internal cache clear endpoint exist.
