@@ -2,7 +2,7 @@
 export const ROUTES = {
   'shell.home': '',
   'shell.gate': 'gate',
-  'account.login': 'login',
+  'account.login': 'sign-in',
   'account.settings': 'account',
   'account.receipts': 'receipts',
   'dashboard.home': 'dashboard',

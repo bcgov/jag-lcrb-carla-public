@@ -118,6 +118,8 @@ The gov proxy serves the portal under a path prefix: `https://dev.justice.gov.bc
 
 In templates and `index.html`, write asset and link paths without a leading `/` (`bc-logo.png`, `href="./"`), so they resolve against the base href. `tests/base-relative-paths.test.ts` fails on root-absolute `src` or `href` values. No OpenShift setting is needed.
 
+**Reserved addresses:** the gov proxy sends each address that starts with `/login` or `/bcservice` to SiteMinder, because the legacy portal signs in there. A page with such an address does not open from a link or after a reload. The login page is thus at `/sign-in`. `tests/reserved-paths.test.ts` fails when a page uses a reserved address.
+
 ## Security headers and the CSP
 
 nginx adds the headers in `nginx/security-headers.conf` to each page and asset. `/api/` responses keep the headers of the backend.
@@ -275,6 +277,7 @@ try {
 
 - **It works with `pnpm dev`, but the container has no styles, or an image, font or call is missing:** the CSP blocks it. See [How to identify a CSP problem](#how-to-identify-a-csp-problem).
 - **Blank page and 404 on `main-*.js` behind the proxy:** the image was built with the wrong `BASE_HREF` for that path. Check the branch mapping in [Base path](#base-path).
+- **A page opens the SiteMinder login behind the proxy:** its address starts with `/login` or `/bcservice`. Change the address in `route-registry.ts`. See [Base path](#base-path).
 - **Port 8100 in use:** set `PUBLIC_FE_PORT` before `make public-fe-up`.
 - **Port 4220 in use:** stop `pnpm dev` on the host, or set `PUBLIC_FE_DEV_PORT` before `make public-fe-dev-up`.
 - **Dev container does not pick up a new dependency:** run `make public-fe-down`, then `docker volume rm lcrb-public-portal-frontend_dev-node-modules`, then `make public-fe-dev-up`.
