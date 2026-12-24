@@ -11,7 +11,7 @@ public static class ReferenceDataModule
 
     public static IEndpointRouteBuilder MapReferenceDataEndpoints(
         this IEndpointRouteBuilder endpoints
-    ) => endpoints;
+    ) => endpoints.MapFeatureEndpoints();
 
     // Management port only, so outside the version path and the contract.
     public static IEndpointRouteBuilder MapReferenceDataInternalEndpoints(

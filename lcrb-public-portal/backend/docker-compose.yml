@@ -9,6 +9,9 @@ services:
     image: lcrb-public-portal-backend-api
     ports:
       - "${PUBLIC_BE_PORT:-8200}:8080"
+    env_file:
+      - path: .env
+        required: false
     environment:
       ASPNETCORE_ENVIRONMENT: "${PUBLIC_BE_ENVIRONMENT:-Development}"
     healthcheck:
@@ -30,6 +33,9 @@ services:
       - dev-nuget:/root/.nuget/packages
     ports:
       - "${PUBLIC_BE_DEV_PORT:-8210}:8080"
+    env_file:
+      - path: .env
+        required: false
     environment:
       ASPNETCORE_ENVIRONMENT: "${PUBLIC_BE_ENVIRONMENT:-Development}"
       ASPNETCORE_HTTP_PORTS: "8080"

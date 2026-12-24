@@ -19,6 +19,7 @@ using Portal.Integrations.Registries;
 using Portal.LegalEntity;
 using Portal.Licences;
 using Portal.Partners;
+using Portal.Platform.Features;
 using Portal.ReferenceData;
 using Portal.SpecialEvents;
 using Portal.Staff;
@@ -54,6 +55,7 @@ try
         .AddPaymentsIntegration()
         .AddPdfIntegration()
         .AddRegistriesIntegration()
+        .AddPortalFeatureFlags(builder.Configuration)
         .AddPortalHealthChecks()
         .AddPortalHttp()
         .AddPortalOpenApi();
@@ -62,6 +64,8 @@ try
 
     app.UsePortalHttp();
     app.UsePortalObservability();
+    // Goes before sign-in, so a disabled feature is a 404 for every caller.
+    app.UseFeatureGate();
 
     app.MapPortalHealthChecks();
     app.MapReferenceDataInternalEndpoints();

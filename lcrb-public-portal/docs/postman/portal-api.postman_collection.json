@@ -1,0 +1,40 @@
+{
+  "info": {
+    "name": "LCRB Portal API",
+    "description": "The endpoints of the new public portal backend. Set baseUrl to the port of the backend. Through the frontend, use its address and /api.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8200"
+    }
+  ],
+  "item": [
+    {
+      "name": "Features",
+      "item": [
+        {
+          "name": "Get the feature flags",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('each flag is true or false', () => Object.values(pm.response.json()).forEach((flag) => pm.expect(flag).to.be.a('boolean')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v1/features"
+          }
+        }
+      ]
+    }
+  ]
+}

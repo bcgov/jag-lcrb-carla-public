@@ -26,13 +26,8 @@ internal sealed class DataverseConnection
     )
     {
         this.time = time;
-        var url = Value(configuration, "DYNAMICS_NATIVE_ODATA_URI")
-            ?? Value(configuration, "DYNAMICS_ODATA_URI");
-        var tenantId = Value(configuration, "DYNAMICS_AAD_TENANT_ID");
-        var clientId = Value(configuration, "DYNAMICS_APP_REG_CLIENT_ID");
-        var clientSecret = Value(configuration, "DYNAMICS_APP_REG_CLIENT_KEY");
-        // The library client throws when a setting is missing; the backend must start without them.
-        if (url is null || tenantId is null || clientId is null || clientSecret is null)
+        // The library client throws when a setting is missing.
+        if (!options.Value.IsConfigured)
         {
             return;
         }
@@ -99,7 +94,4 @@ internal sealed class DataverseConnection
 
     private static bool Ready(IOrganizationServiceAsync2 service) =>
         service is not ServiceClient serviceClient || serviceClient.IsReady;
-
-    private static string? Value(IConfiguration configuration, string key) =>
-        string.IsNullOrWhiteSpace(configuration[key]) ? null : configuration[key];
 }

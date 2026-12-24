@@ -1,5 +1,7 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Portal.Integrations.Dataverse.Caching;
 using Portal.Integrations.Dataverse.Repositories;
 using Portal.Integrations.Dataverse.Resilience;
@@ -15,8 +17,12 @@ public static class DataverseModule
         services
             .AddOptions<DataverseOptions>()
             .BindConfiguration(DataverseOptions.Section)
+            .Configure<IConfiguration>(
+                (options, configuration) => options.ReadConnection(configuration)
+            )
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<DataverseOptions>, DataverseConnectionCheck>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<DataverseConnection>();
         services.AddSingleton<DataverseCalls>();

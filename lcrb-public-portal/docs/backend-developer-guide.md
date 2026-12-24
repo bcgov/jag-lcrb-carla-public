@@ -15,6 +15,7 @@
 - [File manager client](#file-manager-client)
 - [Errors, correlation ID and security headers](#errors-correlation-id-and-security-headers)
 - [Add an endpoint](#add-an-endpoint)
+- [Feature flags](#feature-flags)
 - [Logging](#logging)
 - [Layout](#layout)
 - [Architecture rules enforced by tests](#architecture-rules-enforced-by-tests)
@@ -36,18 +37,18 @@ Update this section as modules and adapters are built.
 
 | Area | State |
 |---|---|
-| Host | Starts, composes every module and integration, serves the health endpoints and the internal cache clear endpoint; writes the OpenAPI contract; structured request logs, Splunk when configured; problem details, correlation ID and security headers |
+| Host | Starts, composes every module and integration, serves the health endpoints and the internal cache clear endpoint; writes the OpenAPI contract; structured request logs, Splunk when configured; problem details, correlation ID and security headers; stops when a required setting is missing or wrong |
 | Modules (10) | Project, empty layer folders and an empty `<Name>Module` registration |
 | Integrations (9) | Project and an empty `<Name>Module` registration. Dataverse is built: see [Dataverse access](#dataverse-access). Documents has the generated file manager client only: see [File manager client](#file-manager-client) |
 | Host folders `Authentication` and `Authorisation` | Empty |
-| Platform | `OutboundCallTimingHandler` (not yet attached to any client), the data port in `Data/` and the error responses in `Http/` |
+| Platform | `OutboundCallTimingHandler` (not yet attached to any client), the data port in `Data/`, the error responses in `Http/` and the feature flags in `Features/` |
 | SharedKernel | `Error` and `Result` |
 | Code style | `.editorconfig` (file-scoped namespaces and no unused `using`, enforced in the build); CSharpier format check in `make public-be-test` |
 | Local run | Development environment for `make public-be-dev` and both containers; live-reload container with `dotnet watch` |
 | Tests | Architecture tests; health tests in the unit (JSON writer), integration (endpoints) and contract (field names) projects; contract and endpoint rule tests (see [Add an endpoint](#add-an-endpoint)); logging tests in the unit (Splunk switch, levels, endpoint, timing handler) and integration (request line, no personal data) projects |
 | CI | `ci-cllc-public-api-gha.yml`: checks job (CSharpier check, all tests), then image `public-portal-backend` with `VERSION=1.0.<run_number>` |
 | Integration library | Dataverse uses the client of the shared library. The other library clients are not referenced yet: see [Shared integration library](#shared-integration-library) |
-| OpenAPI contract | `contracts/portal-api-v1.json`. It has no endpoints, because no module has a business endpoint |
+| OpenAPI contract | `contracts/portal-api-v1.json`. It has one endpoint, `GET /v1/features`. The Postman collection is `docs/postman/portal-api.postman_collection.json` |
 | Auth | Not started |
 
 ## Prerequisites
@@ -58,7 +59,9 @@ Update this section as modules and adapters are built.
 
 ## Environment
 
-Copy `backend/.env.example` to `backend/.env` to change the defaults.
+Copy `backend/.env.example` to `backend/.env` to change the defaults. Both local containers read all settings in `backend/.env`. `make public-be-dev` does not read this file: export the settings in your shell.
+
+The backend stops at start-up when a setting is wrong. See [Common issues](#common-issues).
 
 | Variable | Default | Use |
 |---|---|---|
@@ -66,10 +69,11 @@ Copy `backend/.env.example` to `backend/.env` to change the defaults.
 | `PUBLIC_BE_DEV_PORT` | 8210 | Host port of the live-reload `dev` container |
 | `PUBLIC_BE_ENVIRONMENT` | Development | `ASPNETCORE_ENVIRONMENT` of both local containers. The image default stays Production. Set `Production` to see the JSON log format |
 | `DEPLOYMENT_TIER` | Not set | Loads `appsettings.{DEPLOYMENT_TIER}.json`. The current secrets workflow sets it from the namespace name. A namespace whose secret was made before that has no value, and then uses `appsettings.json` and `appsettings.{ASPNETCORE_ENVIRONMENT}.json` only. Not needed locally |
-| `DYNAMICS_NATIVE_ODATA_URI` (or `DYNAMICS_ODATA_URI`), `DYNAMICS_AAD_TENANT_ID`, `DYNAMICS_APP_REG_CLIENT_ID`, `DYNAMICS_APP_REG_CLIENT_KEY` | Not set | Dataverse connection, the same keys as the legacy services. Set in OpenShift from the deployment secret. Not passed to the local containers, so Dataverse is Degraded there. Export them in your shell only for the live tests |
+| `DYNAMICS_NATIVE_ODATA_URI` (or `DYNAMICS_ODATA_URI`), `DYNAMICS_AAD_TENANT_ID`, `DYNAMICS_APP_REG_CLIENT_ID`, `DYNAMICS_APP_REG_CLIENT_KEY` | Not set | Dataverse connection, the same keys as the legacy services. Set in OpenShift from the deployment secret. Required when `DEPLOYMENT_TIER` is set: the backend stops and names each missing setting. The URL must be an `https` address. With no tier they are optional, and Dataverse is Degraded. For the live tests, export them in your shell |
 | `MANAGEMENT_PORT` | Not set (8081 in the image) | Port of the internal endpoints, such as the cache clear. The image listens on 8080 and 8081 (`ASPNETCORE_HTTP_PORTS`). No Service, route or proxy uses 8081. Not set: the internal endpoints are not mapped |
 | `Dataverse__CacheMinutes`, `Dataverse__MaxRetries`, `Dataverse__RetryDelaySeconds` | 60, 3, 2 | Reference data cache time, and the retry limits of the Dataverse client for throttled calls. Defaults in `appsettings.json`. The backend does not start when a value is out of range |
-| `SPLUNK_COLLECTOR_URL`, `SPLUNK_TOKEN`, `SPLUNK_CHANNEL` | Not set | Splunk HTTP Event Collector. The sink is on only when the URL and the token are both set. Set in OpenShift from the deployment secret; not passed to the local containers |
+| `SPLUNK_COLLECTOR_URL`, `SPLUNK_TOKEN`, `SPLUNK_CHANNEL` | Not set | Splunk HTTP Event Collector. The sink is on when the URL and the token are both set. The backend stops when only one of them is set. Set in OpenShift from the deployment secret |
+| `FeatureManagement__AiAssistant` | `false`, in `appsettings.json` | Feature flag: `true` or `false`. The backend stops for any other text. See [Feature flags](#feature-flags) |
 
 `make public-be-dev` takes Development and port 5200 from `src/Portal.Host/Properties/launchSettings.json`.
 
@@ -110,7 +114,7 @@ The `dataverse` check:
 | State | When | HTTP |
 |---|---|---|
 | Healthy | Settings exist and the client is ready | 200 |
-| Degraded | No `DYNAMICS_*` settings (local runs, tests). The framework logs a Warning for each probe | 200 |
+| Degraded | A `DYNAMICS_*` setting is missing and there is no `DEPLOYMENT_TIER` (local runs, tests). The framework logs a Warning for each probe | 200 |
 | Unhealthy | Settings exist and the client is not ready, or it failed to start. The backend makes a new client at most once a minute, so the check recovers without a restart | 503 |
 
 The check reads the client state only. It makes no call to Dataverse.
@@ -424,6 +428,39 @@ group
 - Send numbers in JSON as numbers. The backend returns a 400 for a number sent as text, such as `"5"`.
 - The running backend does not serve the contract.
 
+## Feature flags
+
+A flag turns a feature on or off in each environment. It is the same for all users.
+
+- `GET /v1/features` returns all flags. It needs no sign-in: `{ "aiAssistant": false }`.
+- When a flag is off, all endpoints of the feature return 404.
+- A flag hides a feature. It does not keep the feature secret, because the API contract lists the endpoints.
+
+The value comes from the first of these places that sets it:
+
+1. The environment variable `FeatureManagement__<Flag>`.
+2. `appsettings.{DEPLOYMENT_TIER}.json`, when `DEPLOYMENT_TIER` is set.
+3. `appsettings.{ASPNETCORE_ENVIRONMENT}.json`.
+4. `appsettings.json`.
+
+A change of a flag needs a restart.
+
+To add a flag:
+
+1. Add the name to `FeatureFlags`, also to `All`, in `Portal.Platform/Features`.
+2. Add a field to `FeatureFlagsResponse` in `Portal.ReferenceData`, and fill it in `GetFeatures`. A test fails if you forget it.
+3. Add the default `false` to `appsettings.json`, and the setting to `.env.example` and to [Environment](#environment).
+4. Add `RequireFeature` to the endpoints of the feature:
+
+```csharp
+endpoints.MapGroup("/assistant").RequireFeature(FeatureFlags.AiAssistant);
+```
+
+5. Run `make public-be-contract` and `make public-fe-client`.
+6. Remove the flag when the feature is on in all environments.
+
+In a handler, use `IFeatureFlags`. Do not use the package `Microsoft.FeatureManagement` in a module. An architecture test checks this.
+
 ## Logging
 
 Serilog writes the logs, set up in `src/Portal.Host/Observability/`.
@@ -521,6 +558,10 @@ New packages go in `Directory.Packages.props`; ask before adding one. Only `Port
 | `NU1903` build error for a package you did not add | A transitive package has a known vulnerability, and warnings are errors | Pin a patched version in `Directory.Packages.props` (transitive pinning is on). Do not suppress the warning |
 | `... - Was not formatted.` from `make public-be-test` | CSharpier check failed | Run `make public-be-format` |
 | `IDE0161` or `IDE0005` build error | Block namespace or unused `using` | Use `namespace X;` and remove the `using` |
+| `Missing required settings: ...` at start-up | `DEPLOYMENT_TIER` is set, and Dataverse settings are missing | Set each setting in the message. For a local run, remove `DEPLOYMENT_TIER` |
+| `... must be an https address` at start-up | The Dataverse URL is wrong | Correct the URL |
+| `SPLUNK_COLLECTOR_URL and SPLUNK_TOKEN must both be set ...` | Only one of them is set | Set both, or remove both |
+| `FeatureManagement__... must be true or false` | The flag has a different text | Use `true` or `false` |
 | `dev` container port in use | 8210 taken | Set `PUBLIC_BE_DEV_PORT` in `backend/.env` |
 | `dev` container build errors after a package change | Stale restore in the `dev-artifacts` or `dev-nuget` volume | `make public-be-down`, then `docker volume rm lcrb-public-portal-backend_dev-artifacts`, then `make public-be-dev-up` |
 | Build warnings from `cllc-interfaces` | The shared library has its own warnings. They show when it compiles | No action. The backend projects must have 0 warnings |

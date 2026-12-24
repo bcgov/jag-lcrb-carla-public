@@ -3,6 +3,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.FeatureManagement" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Portal.SharedKernel\Portal.SharedKernel.csproj" />
   </ItemGroup>
 </Project>

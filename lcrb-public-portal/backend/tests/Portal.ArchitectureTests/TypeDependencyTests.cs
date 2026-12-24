@@ -114,6 +114,17 @@ public class TypeDependencyTests
 
     [Theory]
     [MemberData(nameof(Modules))]
+    public void Module_reads_flags_through_the_platform(string module) =>
+        AssertSuccess(
+            Types
+                .InAssembly(Backend.Load(module))
+                .ShouldNot()
+                .HaveDependencyOn("Microsoft.FeatureManagement")
+                .GetResult()
+        );
+
+    [Theory]
+    [MemberData(nameof(Modules))]
     public void Domain_does_not_depend_on_framework_transport_or_data_platform(string module)
     {
         AssertSuccess(

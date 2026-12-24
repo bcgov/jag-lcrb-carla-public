@@ -34,7 +34,7 @@ Update this section as features are built or mocks are replaced.
 | Dashboard | Built; stats, activity and renewals are page data. Its presentational parts are in `features/dashboard/components/` |
 | Notifications | Mock repository backed by localStorage (header bell and dashboard) |
 | AI prompt box, assistant button, header search, drafts panel, smart reminders | Render but do nothing yet |
-| API client | Generated from the contract. It has no calls yet, because the contract has no endpoints |
+| API client | Generated from the contract. It has one call, `v1FeaturesGet`. No page uses it yet |
 | Other features | Folder and empty `<feature>.routes.ts` only; their URLs land on Not Found |
 
 ## Prerequisites
