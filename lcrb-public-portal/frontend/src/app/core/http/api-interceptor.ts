@@ -6,6 +6,7 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { catchError, finalize, throwError } from 'rxjs';
 import { errorMessage } from '@core/errors/error-messages';
 import { pagePath } from '@core/navigation/route-page';
+import { RouteErrorState } from '@core/errors/route-error';
 import { doneRequest, startRequest } from '@core/progress/progress-bus';
 import { SessionProvider } from '@core/session/session-provider';
 import { ApiError } from '@domain/models/api-error';
@@ -20,6 +21,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   }
   const router = inject(Router);
   const session = inject(SessionProvider);
+  const errorPage = inject(RouteErrorState);
   const id = newId();
 
   startRequest();
@@ -29,6 +31,8 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       showMessage(error);
       if (error.status === 401) {
         session.logout();
+        // It would hide the login page.
+        errorPage.error.set(null);
         openLogin(router);
       }
       return throwError(() => error);

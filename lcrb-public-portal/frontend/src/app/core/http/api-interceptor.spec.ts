@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RouteErrorState } from '@core/errors/route-error';
 import { SessionProvider } from '@core/session/session-provider';
 import { ApiError } from '@domain/models/api-error';
 import { Toaster } from '@shared/ui/primitives/sonner';
@@ -49,9 +50,12 @@ describe('apiInterceptor', () => {
   it('sends a new correlation ID with each API request', () => {
     http.get('api/v1/a').subscribe();
     http.get('api/v1/b').subscribe();
-    const ids = ['api/v1/a', 'api/v1/b'].map((url) =>
-      backend.expectOne(url).request.headers.get('X-Correlation-Id'),
-    );
+    const ids = ['api/v1/a', 'api/v1/b'].map((url) => {
+      const call = backend.expectOne(url);
+      // An open request would stay in the shared progress count of the next tests.
+      call.flush({});
+      return call.request.headers.get('X-Correlation-Id');
+    });
     expect(ids[0]).toMatch(/^[0-9a-f]{32}$/);
     expect(ids[1]).not.toBe(ids[0]);
   });
@@ -161,6 +165,14 @@ describe('a 401', () => {
       expect(login()).toBe(url);
     });
   }
+
+  it('closes the full error page, which would hide the login page', async () => {
+    const errorPage = TestBed.inject(RouteErrorState);
+    errorPage.showApiError(new ApiError(500, 'id-1'));
+    fail(401, null);
+    await settle();
+    expect(errorPage.error()).toBeNull();
+  });
 
   it('opens the login page from the home address', async () => {
     fail(401, null);
