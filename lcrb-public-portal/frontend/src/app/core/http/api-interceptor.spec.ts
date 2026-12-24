@@ -25,7 +25,7 @@ beforeEach(() => {
       provideHttpClient(withInterceptors([apiInterceptor])),
       provideHttpClientTesting(),
       provideRouter([
-        { path: 'login', component: Blank },
+        { path: 'sign-in', component: Blank },
         { path: 'licences', component: Blank },
       ]),
     ],
@@ -141,7 +141,7 @@ describe('a 401', () => {
     expect(TestBed.inject(Router).parseUrl(login()).queryParams).toEqual({
       returnUrl: '/licences?status=active&page=2',
     });
-    expect(login()).toMatch(/^\/login\?/);
+    expect(login()).toMatch(/^\/sign-in\?/);
   });
 
   it('keeps the first page when two calls fail', async () => {
@@ -151,12 +151,12 @@ describe('a 401', () => {
     await settle();
     fail(401, null);
     await settle();
-    expect(login()).toBe('/login?returnUrl=%2Flicences');
+    expect(login()).toBe('/sign-in?returnUrl=%2Flicences');
   });
 
   for (const url of [
-    '/login;mode=demo?returnUrl=%2Flicences',
-    '/login?returnUrl=%2Flicences#help',
+    '/sign-in;mode=demo?returnUrl=%2Flicences',
+    '/sign-in?returnUrl=%2Flicences#help',
   ]) {
     it(`keeps the return address on ${url}`, async () => {
       await TestBed.inject(Router).navigateByUrl(url);
@@ -177,6 +177,6 @@ describe('a 401', () => {
   it('opens the login page from the home address', async () => {
     fail(401, null);
     await settle();
-    expect(login()).toMatch(/^\/login\?/);
+    expect(login()).toMatch(/^\/sign-in\?/);
   });
 });

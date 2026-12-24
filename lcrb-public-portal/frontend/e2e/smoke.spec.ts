@@ -3,12 +3,12 @@ import { expect, test } from './test';
 // Paths are relative to BASE_URL so the same tests run at / and under a prefix such as /lcrb-sandbox/.
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('login');
+  await page.goto('sign-in');
   await page.evaluate(() => localStorage.clear());
 });
 
 test('login shows the role picker for all five roles', async ({ page }) => {
-  await page.goto('login');
+  await page.goto('sign-in');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sign in to Liquor and Cannabis Licensing' }),
   ).toBeVisible();
@@ -19,8 +19,15 @@ test('login shows the role picker for all five roles', async ({ page }) => {
   }
 });
 
+test('the login page opens from the home address and stays after a reload', async ({ page }) => {
+  await page.goto('./');
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Sign in as Licensee/ })).toBeVisible();
+});
+
 test('signing in as a licensee lands on the dashboard', async ({ page }) => {
-  await page.goto('login');
+  await page.goto('sign-in');
   await page.getByRole('button', { name: /Sign in as Licensee/ }).click();
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -41,7 +48,7 @@ test('an unbuilt or unknown route shows Not Found', async ({ page }) => {
 });
 
 test('the notification list scrolls within its height', async ({ page }) => {
-  await page.goto('login');
+  await page.goto('sign-in');
   await page.getByRole('button', { name: /Sign in as Licensee/ }).click();
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: /^Notifications/ }).click();
@@ -66,7 +73,7 @@ test('the skip link moves focus to the main content on every page', async ({ pag
   await page.goto('no-such-page');
   await skipToMain();
 
-  await page.goto('login');
+  await page.goto('sign-in');
   await skipToMain();
 
   await page.getByRole('button', { name: /Sign in as Licensee/ }).click();
@@ -111,7 +118,7 @@ test('every same-origin request on a direct page load stays under the base path'
       outside.push(url.pathname);
     }
   });
-  await page.goto('login');
+  await page.goto('sign-in');
   await page.getByRole('button', { name: /Sign in as Licensee/ }).click();
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByText('Welcome to the LCRB Portal')).toBeVisible();
@@ -126,9 +133,9 @@ test('every same-origin request on a direct page load stays under the base path'
 });
 
 test('pages and assets have the security headers', async ({ page, request }) => {
-  await page.goto('login');
+  await page.goto('sign-in');
   const script = await page.locator('script[src]').first().getAttribute('src');
-  for (const path of ['login', script!, 'icon.svg']) {
+  for (const path of ['sign-in', script!, 'icon.svg']) {
     const headers = (await request.get(path)).headers();
     expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['x-frame-options']).toBe('DENY');
@@ -156,7 +163,7 @@ test('/api keeps the headers of the backend, one time each', async ({ request })
 test('an injected inline script does not run', async ({ browser, baseURL }) => {
   // A page of its own, because the block is expected here.
   const page = await browser.newPage({ baseURL });
-  await page.goto('login');
+  await page.goto('sign-in');
   const ran = await page.evaluate(() => {
     const script = document.createElement('script');
     script.textContent = 'window.injected = true';
