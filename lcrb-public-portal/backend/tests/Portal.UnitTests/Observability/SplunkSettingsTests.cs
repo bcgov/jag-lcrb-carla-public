@@ -7,11 +7,25 @@ public class SplunkSettingsTests
 {
     [Theory]
     [InlineData(null, null)]
-    [InlineData("https://splunk.example:8088", null)]
-    [InlineData(null, "token")]
-    [InlineData("https://splunk.example:8088", " ")]
-    public void Sink_is_off_unless_url_and_token_exist(string? url, string? token) =>
+    [InlineData("", " ")]
+    public void Sink_is_off_without_url_and_token(string? url, string? token) =>
         Assert.Null(SplunkSettings.From(Config(url, token, null)));
+
+    [Theory]
+    [InlineData("https://splunk.example:8088", null)]
+    [InlineData(null, "token-value")]
+    [InlineData("https://splunk.example:8088", " ")]
+    public void Url_or_token_alone_is_an_error_without_the_value(string? url, string? token)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            SplunkSettings.From(Config(url, token, null))
+        );
+
+        Assert.Contains("SPLUNK_COLLECTOR_URL", error.Message);
+        Assert.Contains("SPLUNK_TOKEN", error.Message);
+        Assert.DoesNotContain("splunk.example", error.Message);
+        Assert.DoesNotContain("token-value", error.Message);
+    }
 
     [Fact]
     public void Sink_is_on_with_url_and_token()

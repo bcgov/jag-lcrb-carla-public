@@ -63,7 +63,7 @@ The backend is a modular monolith. It is one service. Each business area is a se
 backend/src/
 ├── Portal.Host/
 │   ├── Program.cs
-│   ├── Configuration/            Typed options
+│   ├── Configuration/            Settings files of each tier
 │   ├── Authentication/           Identity and session
 │   ├── Authorisation/            Permissions and policies
 │   ├── Http/                     Errors, problem details, correlation, security headers
@@ -101,7 +101,7 @@ backend/src/
 
 | Folder | Put here | Example |
 |---|---|---|
-| `Configuration/` | One options class for each integration, bound from environment variables and validated at start-up | `DataverseOptions` |
+| `Configuration/` | Settings files and settings that the host uses. The options class of an integration is in the integration project | `TierSettings` |
 | `Authentication/` | The identity adapter and session handling | Read the signed-in user from the gateway headers |
 | `Authorisation/` | Permission names, the role matrix and policies | `Permissions.LicencesRead` |
 | `Http/` | One exception handler, problem details, the correlation identifier and security headers | `HttpSetup` |
@@ -119,29 +119,21 @@ app.MapLicencesEndpoints();
 
 When the start-up code for one area gets longer than a few lines, move it to an extension method in its folder. Example: `Http/HttpSetup.cs` with `AddPortalHttp()` and `UsePortalHttp()`.
 
-Example: `Configuration/DataverseOptions.cs`
+An integration keeps its options class in its own project, because an integration cannot reference the host. Example: `DataverseOptions.cs` in `Portal.Integrations.Dataverse`, registered in `DataverseModule.cs`:
 
 ```csharp
-namespace Portal.Host.Configuration;
-
-internal sealed class DataverseOptions
-{
-    public const string Section = "Dataverse";
-
-    [Required]
-    public required string Url { get; init; }
-}
-```
-
-```csharp
-builder
-    .Services.AddOptions<DataverseOptions>()
+services
+    .AddOptions<DataverseOptions>()
     .BindConfiguration(DataverseOptions.Section)
+    .Configure<IConfiguration>(
+        (options, configuration) => options.ReadConnection(configuration)
+    )
     .ValidateDataAnnotations()
     .ValidateOnStart();
+services.AddSingleton<IValidateOptions<DataverseOptions>, DataverseConnectionCheck>();
 ```
 
-The service does not start if a required value is missing.
+The service does not start if a required value is missing. The message names the setting and never shows the value.
 
 ## Portal.SharedKernel
 

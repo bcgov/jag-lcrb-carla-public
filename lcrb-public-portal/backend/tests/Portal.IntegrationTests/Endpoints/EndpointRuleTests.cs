@@ -21,7 +21,11 @@ public class EndpointRuleTests(WebApplicationFactory<Program> factory)
     ];
 
     // A new public endpoint goes here only after approval.
-    private static readonly string[] ApprovedAnonymous = [.. ApprovedWithoutVersion];
+    private static readonly string[] ApprovedAnonymous =
+    [
+        .. ApprovedWithoutVersion,
+        "/v1/features",
+    ];
 
     [Fact]
     public void Every_endpoint_has_a_permission_or_is_approved_as_anonymous() =>
