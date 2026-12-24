@@ -520,6 +520,7 @@ services.AddHealthChecks().AddCheck<DataverseHealthCheck>("dataverse", tags: [He
 | `Portal.IntegrationTests` | Endpoints through the host with fake adapters; allowed and denied cases for each role | `LicenceEndpointsTests` |
 | `Portal.ContractTests` | Field names of responses; the saved OpenAPI contract against the code | `PublishedContractTests` |
 | `Portal.ArchitectureTests` | Project references, dependencies, visibility, namespaces and folders | `TypeDependencyTests` |
+| `Portal.TestSupport` | Fakes of the Platform ports, the test host and the test users. No tests | `FakeRecordStore` |
 
 Put a test in the folder that matches the code: `Portal.UnitTests/Licences/Domain/RenewalRulesTests.cs`.
 
@@ -544,6 +545,7 @@ Put a test in the folder that matches the code: `Portal.UnitTests/Licences/Domai
 | Implements a module interface | `Modules/Portal.<Name>/Infrastructure/Repositories` |
 | Changes Platform data into domain types | `Modules/Portal.<Name>/Infrastructure/Mapping` |
 | Calls an external system | `Integrations/Portal.Integrations.<Name>` |
+| Is a fake of a Platform port for tests | `tests/Portal.TestSupport/Fakes` |
 
 ## Known gaps
 

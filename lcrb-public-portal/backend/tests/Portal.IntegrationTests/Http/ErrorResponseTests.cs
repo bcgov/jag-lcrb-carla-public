@@ -7,9 +7,11 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Portal.Platform.Http;
 using Portal.SharedKernel;
+using Portal.TestSupport.Hosting;
 using Serilog.Core;
 using Serilog.Events;
 
@@ -201,46 +203,32 @@ public class ErrorResponseTests(WebApplicationFactory<Program> factory)
                     .ConfigureServices(services =>
                     {
                         services.AddSingleton<ILogEventSink>(sink);
-                        services.AddSingleton<IStartupFilter>(new TestEndpoints());
+                        services.AddSingleton<IStartupFilter>(new SampleEndpoints(MapSamples));
                     })
             )
             .CreateClient();
         return (client, sink);
     }
 
-    // Adds endpoints behind the real middleware, for requests that match no real route.
-    private sealed class TestEndpoints : IStartupFilter
+    private static void MapSamples(IEndpointRouteBuilder endpoints)
     {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) =>
-            app =>
-            {
-                next(app);
-                app.UseRouting();
-                app.UseEndpoints(endpoints =>
-                {
-                    endpoints.MapGet("/test/ok", () => "ok");
-                    endpoints.MapGet("/test/cached", (HttpResponse response) =>
-                    {
-                        response.Headers.CacheControl = "max-age=60";
-                        return "ok";
-                    });
-                    endpoints.MapGet("/test/crash", Crash);
-                    endpoints.MapPost("/test/post-only", (Body body) => body.Name);
-                    endpoints.MapGet("/test/conflict", () =>
-                        Error.Conflict("Already submitted.").ToProblem()
-                    );
-                    endpoints.MapGet("/test/invalid", () =>
-                        Error
-                            .Validation(
-                                new Dictionary<string, string[]> { ["name"] = ["Enter a name."] }
-                            )
-                            .ToProblem()
-                    );
-                });
-            };
-
-        private static string Crash() => throw new InvalidOperationException("secret detail");
+        endpoints.MapGet("/test/ok", () => "ok");
+        endpoints.MapGet("/test/cached", (HttpResponse response) =>
+        {
+            response.Headers.CacheControl = "max-age=60";
+            return "ok";
+        });
+        endpoints.MapGet("/test/crash", Crash);
+        endpoints.MapPost("/test/post-only", (Body body) => body.Name);
+        endpoints.MapGet("/test/conflict", () => Error.Conflict("Already submitted.").ToProblem());
+        endpoints.MapGet("/test/invalid", () =>
+            Error
+                .Validation(new Dictionary<string, string[]> { ["name"] = ["Enter a name."] })
+                .ToProblem()
+        );
     }
+
+    private static string Crash() => throw new InvalidOperationException("secret detail");
 
     private sealed record Body(string Name);
 

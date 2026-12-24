@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Portal.TestSupport.Hosting;
 
 namespace Portal.IntegrationTests.Endpoints;
 
@@ -114,16 +115,5 @@ public class EndpointRuleTests(WebApplicationFactory<Program> factory)
                 .Services.GetRequiredService<EndpointDataSource>()
                 .Endpoints.OfType<RouteEndpoint>(),
         ];
-    }
-
-    private sealed class SampleEndpoints(Action<IEndpointRouteBuilder> map) : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) =>
-            app =>
-            {
-                next(app);
-                app.UseRouting();
-                app.UseEndpoints(map);
-            };
     }
 }

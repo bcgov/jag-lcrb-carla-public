@@ -11,5 +11,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Portal.Host\Portal.Host.csproj" />
+    <ProjectReference Include="..\Portal.TestSupport\Portal.TestSupport.csproj" />
   </ItemGroup>
 </Project>

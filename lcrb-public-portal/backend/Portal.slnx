@@ -31,6 +31,7 @@
     <Project Path="tests/Portal.ArchitectureTests/Portal.ArchitectureTests.csproj" />
     <Project Path="tests/Portal.ContractTests/Portal.ContractTests.csproj" />
     <Project Path="tests/Portal.IntegrationTests/Portal.IntegrationTests.csproj" />
+    <Project Path="tests/Portal.TestSupport/Portal.TestSupport.csproj" />
     <Project Path="tests/Portal.UnitTests/Portal.UnitTests.csproj" />
   </Folder>
 </Solution>
