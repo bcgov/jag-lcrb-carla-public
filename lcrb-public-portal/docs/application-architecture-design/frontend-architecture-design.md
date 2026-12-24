@@ -56,7 +56,8 @@ ESLint (`pnpm lint`) and the boundary check (`pnpm test:tools`) enforce these ru
 5. Only `app.routes.ts` imports a feature.
 6. Outside `data-access`, import data access only through a `*.repository.ts` file.
 7. Only `data-access` imports mock data.
-8. Links use `path('key')` from `route-registry.ts`. Do not write a literal route path.
+8. Only `data-access` and `core/http` import `@angular/common/http`.
+9. Links use `path('key')` from `route-registry.ts`. Do not write a literal route path.
 
 Use the path aliases: `@domain/*`, `@data-access/*`, `@core/*`, `@shared/*`, `@features/*` and `@/*`.
 
@@ -172,26 +173,28 @@ The `notifications` repository is a working example in the application today.
 
 ### api
 
-**Put here:** the API client that is generated from the backend OpenAPI document.
+**Put here:** the API client that `make public-fe-client` generates from `contracts/portal-api-v1.json`.
 
-**Do not:** edit generated files by hand. Generate them again when the API changes.
+**Do not:** edit generated files by hand. Generate them again when the contract changes. A test fails when the client and the contract are different.
 
-**Status:** empty. The backend does not publish a business API yet.
+**Status:** support files only. The backend does not publish a business API yet.
 
 Only repository implementations use the client. A real repository looks like this:
 
 ```ts
 export class HttpLicencesRepository implements LicencesRepository {
-  private readonly client = inject(LicencesApiClient);
+  private readonly api = inject(Api);
   private readonly data = signal<Licence[]>([]);
   readonly licences = this.data.asReadonly();
 
   async load(): Promise<void> {
-    const response = await this.client.getLicences();
+    const response = await this.api.invoke(getLicences);
     this.data.set(response.items.map(toLicence));
   }
 }
 ```
+
+The interceptor in `core/http` adds the correlation ID, shows the progress bar and shows the error message. A repository does not do this work. A failed call gives an `ApiError` from `domain/models`.
 
 Then provide it in `app.config.ts`:
 
@@ -205,13 +208,13 @@ Then provide it in `app.config.ts`:
 
 **Why:** API names and formats can change. A mapper keeps that change in one place. The rest of the application uses domain types only.
 
-**Status:** empty until the API client exists.
+**Status:** empty until the API client has calls.
 
 Example: `data-access/mappers/licence.mapper.ts`
 
 ```ts
 import type { Licence, LicenceStatus } from '@domain/licences/licence';
-import type { LicenceDto } from '../api/models';
+import type { LicenceDto } from '@data-access/api/models';
 
 const STATUS: Record<number, LicenceStatus> = { 1: 'active', 2: 'suspended', 3: 'expired' };
 
@@ -229,13 +232,13 @@ Write a unit test for each mapper.
 
 ## core
 
-**Put here:** services and components that the full application uses once. Examples in the application: `session/`, `layout/` (header, footer), `navigation/`, `errors/`, `progress/`.
+**Put here:** services and components that the full application uses once. Examples in the application: `session/`, `layout/` (header, footer), `navigation/`, `errors/`, `progress/`, `http/` (the interceptor for API calls).
 
 **Do not put here:** code for one feature. Put that code in the feature.
 
 **Rule:** a core service is `providedIn: 'root'`. Core can read repositories through their tokens.
 
-Example: `core/session/session-provider.ts` holds the signed-in user. Pages and guards read it. Only the login page writes it.
+Example: `core/session/session-provider.ts` holds the signed-in user. Pages and guards read it. The login page writes it, and the HTTP interceptor clears it after a 401.
 
 ## shared
 
@@ -519,6 +522,7 @@ To add a route, add a key to the registry first. Then use the key. The boundary 
 |---|---|---|
 | Domain rules, mappers, stores, facades, components | `*.spec.ts` next to the file | Vitest through `ng test` |
 | Import rules | `tests/boundaries.test.ts` | Vitest |
+| API client matches the contract | `tests/api-client.test.ts` | Vitest |
 | User journeys | `e2e/` | Playwright, in a container |
 
 For a store or a facade, provide a fake repository through its token:

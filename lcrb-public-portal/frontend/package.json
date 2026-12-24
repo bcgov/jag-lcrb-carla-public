@@ -12,6 +12,7 @@
     "test:tools": "vitest run --config vitest.tools.config.ts",
     "lint": "eslint .",
     "boundaries": "vitest run --config vitest.tools.config.ts tests/boundaries.test.ts",
+    "api:generate": "ng-openapi-gen --input ../contracts/portal-api-v1.json --output src/app/data-access/api",
     "format": "prettier --write \"{src,tools,tests,e2e}/**/*.{ts,cjs,js,html,css,json}\" \"*.{ts,js}\"",
     "e2e": "playwright test"
   },
@@ -43,6 +44,7 @@
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-boundaries": "7.4.5",
     "jsdom": "30.1.3",
+    "ng-openapi-gen": "1.1.1",
     "postcss": "8.5.32",
     "prettier": "3.9.10",
     "tailwindcss": "4.2.0",

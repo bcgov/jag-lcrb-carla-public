@@ -1,6 +1,7 @@
 /** Mock login: role chooser, then a pre-filled demo sign-in form for the chosen role. */
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { toast } from '@spartan-ng/brain/sonner';
 import { AccessibilityBar } from '@core/layout/accessibility-bar';
 import { BCLogo } from '@shared/ui/bc-gov/bc-logo';
 import { ReferralBanner } from '@shared/ui/one-door/referral-banner';
@@ -214,6 +215,9 @@ export class LoginPage {
   private readonly router = inject(Router);
   private readonly session = injectSession();
 
+  /** Query parameter: the page to open after login. */
+  readonly returnUrl = input<string>();
+
   protected readonly roles = ROLE_LIST;
   protected readonly icons = ROLE_ICON;
   protected readonly selectedRole = signal<RoleConfig | null>(null);
@@ -228,8 +232,17 @@ export class LoginPage {
 
   protected submit(e: Event, role: RoleConfig): void {
     e.preventDefault();
+    toast.dismiss();
     this.session.login({ role: role.id, ...DEMO_IDENTITY[role.id] });
     // Only the dashboard is built so far, so every role lands there.
-    void this.router.navigateByUrl(path('dashboard.home'));
+    void this.router.navigateByUrl(this.safeReturnUrl() ?? path('dashboard.home'));
+  }
+
+  // Anyone can write the query parameter, so only a page of the portal is accepted.
+  private safeReturnUrl(): string | undefined {
+    const url = this.returnUrl();
+    return url && /^\/(?![/\\])/.test(url) && url.split('?')[0] !== path('account.login')
+      ? url
+      : undefined;
   }
 }

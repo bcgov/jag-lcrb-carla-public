@@ -11,6 +11,8 @@
 - [Layout](#layout)
 - [Base path](#base-path)
 - [Security headers and the CSP](#security-headers-and-the-csp)
+- [Update the API client](#update-the-api-client)
+- [API errors](#api-errors)
 - [Adding a feature](#adding-a-feature)
 - [Common issues](#common-issues)
 
@@ -32,6 +34,7 @@ Update this section as features are built or mocks are replaced.
 | Dashboard | Built; stats, activity and renewals are page data. Its presentational parts are in `features/dashboard/components/` |
 | Notifications | Mock repository backed by localStorage (header bell and dashboard) |
 | AI prompt box, assistant button, header search, drafts panel, smart reminders | Render but do nothing yet |
+| API client | Generated from the contract. It has no calls yet, because the contract has no endpoints |
 | Other features | Folder and empty `<feature>.routes.ts` only; their URLs land on Not Found |
 
 ## Prerequisites
@@ -62,8 +65,9 @@ Run from `lcrb-public-portal/frontend/`.
 | `pnpm lint` | ESLint: TypeScript, Angular, template accessibility, layer rules and braces on every `if`/`else`/loop body (`curly`) (`eslint.config.js`) |
 | `pnpm test` | Unit tests (Vitest via `ng test`) |
 | `pnpm build` | Production build to `dist/lcrb-public-portal-frontend/browser` |
-| `pnpm test:tools` | Import-boundary check (`tools/check-boundaries.ts`, allowlist `tools/boundaries-allowlist.json`) |
+| `pnpm test:tools` | Import-boundary check (`tools/check-boundaries.ts`, allowlist `tools/boundaries-allowlist.json`), base-relative paths, and the check that the API client matches the contract |
 | `pnpm boundaries` | The import-boundary check on its own; exits non-zero on a new violation |
+| `pnpm api:generate` | Generate the API client from `contracts/portal-api-v1.json` |
 | `pnpm format` | Prettier on `src`, `tools`, `tests`, `e2e` and the root config files |
 
 ## Make targets
@@ -73,10 +77,11 @@ Run from `lcrb-public-portal/`, where the `Makefile` is.
 | Target | What it does |
 |---|---|
 | `make public-fe-install` | Install dependencies |
+| `make public-fe-client` | Generate the API client. Run it after each contract change |
 | `make public-fe-dev` | ng serve on 4220; `/api/` goes to the backend on 5200 (`make public-be-dev`) |
 | `make public-fe-dev-up` | ng serve in a container with live reload on `PUBLIC_FE_DEV_PORT` (default 4220). Source is bind-mounted; `node_modules` and the Angular cache are named volumes. Also starts the backend `api` container behind `/api/` |
 | `make public-fe-lint` | ESLint only |
-| `make public-fe-test` | Lint, unit tests, production build, boundary check |
+| `make public-fe-test` | Lint, unit tests, production build, boundary check, API client check |
 | `make public-fe-up` | Build and start the nginx container on `PUBLIC_FE_PORT` (default 8100), with the backend `api` container behind `/api/` (no host port). `curl localhost:8100/api/healthz` returns the backend health JSON. Its status is `Degraded` here, because the local backend has no Dataverse settings |
 | `make public-fe-e2e` | Playwright smoke tests (`e2e/`) in a container against the nginx container and the backend |
 | `make public-fe-e2e-sandbox` | Rebuild the nginx image with base href `/lcrb-sandbox/` and run the same smoke tests at `http://web:8080/lcrb-sandbox/`, as behind the gov proxy. Run `make public-fe-up` after it to get the `/` build back |
@@ -84,9 +89,9 @@ Run from `lcrb-public-portal/`, where the `Makefile` is.
 
 ## Layout
 
-- `src/app/core`: shell services and layout (session, header, footer, navigation, errors, overlay, progress).
+- `src/app/core`: shell services and layout (session, header, footer, navigation, errors, overlay, progress) and the HTTP interceptor (`http/`).
 - `src/app/domain`: pure types and rules, no Angular and no browser globals.
-- `src/app/data-access`: repositories; mocks live under `repositories/<module>/mock/`.
+- `src/app/data-access`: repositories; mocks live under `repositories/<module>/mock/`. `api/` is generated: do not edit it.
 - `src/app/shared`: UI primitives, BC Gov components and utilities.
 - `src/app/features/<feature>`: `pages`, `components`, `state`, `facades` and `<feature>.routes.ts`.
 - `src/app/route-registry.ts`: stable route keys; links use `path('key')`.
@@ -163,6 +168,101 @@ Import `test` and `expect` from `e2e/test.ts` in each test file, not from `@play
 
 `inlineCritical` is `false` in `angular.json`. Keep it off. When it is on, the Angular build adds an inline script that loads the stylesheet. The CSP blocks that script, and the page loses its styles. The setting gives no speed here. On 2026-12-23, the median first display of the login page was 128 ms with it on and off, and 3484 ms (on) and 3444 ms (off) on a slow simulated network.
 
+## Update the API client
+
+The client in `src/app/data-access/api/` has a typed function for each backend endpoint and a type for each data class. The tool `ng-openapi-gen` makes it from `contracts/portal-api-v1.json`. Do not edit it by hand.
+
+### When to run it
+
+| Change | Run `make public-fe-client`? |
+|---|---|
+| The contract file changed: a new, changed or removed endpoint or field | Yes, in the same pull request |
+| You merged a branch, and both branches changed the contract | Yes, after the merge |
+| Only the UI changed | No |
+
+The build does not run it. The client is in git, so the pull request shows what changed.
+
+### Steps
+
+Run from `lcrb-public-portal/`.
+
+1. Change the backend endpoint.
+2. Run `make public-be-contract`.
+3. Run `make public-fe-client`.
+4. Correct the frontend code that does not compile. The compiler shows each place that uses a removed or changed field.
+5. Run `make public-be-test` and `make public-fe-test`.
+6. Put the code, the contract and the client in one pull request.
+
+If you forget to generate the client, the test `is equal to the client that the contract gives` fails, here and in CI. It also fails when someone edits the client by hand. Run `make public-fe-client` to correct both.
+
+### Use the client
+
+Only a repository calls the client. Pages, components and stores use the repository. Lint blocks `@angular/common/http` in all other layers.
+
+```ts
+import { Api } from '@data-access/api/api';
+import { getLicence } from '@data-access/api/functions';
+
+export class HttpLicencesRepository implements LicencesRepository {
+  private readonly api = inject(Api);
+
+  async find(id: string): Promise<Licence> {
+    return toLicence(await this.api.invoke(getLicence, { id }));
+  }
+}
+```
+
+`getLicence` is an example. A mapper such as `toLicence` changes the API type into the domain type.
+
+`core/http/api-interceptor.ts` runs for each call to `api/`. Do not repeat its work in a repository:
+
+- It adds a new `X-Correlation-Id`.
+- It shows the top progress bar until the last open request ends.
+- It shows the error message. See [API errors](#api-errors).
+
+The browser sends the session cookie, because `/api/` is on the same address as the page. Nothing sends a failed request again. Do not add a retry to a save, because it can create a duplicate record.
+
+## API errors
+
+The user always sees a message for a failed call. It has the correlation ID, and it stays until the user closes it. Calls that fail with the same title share one message, with the last ID. All text is in `core/errors/error-messages.ts`.
+
+| Status | What happens |
+|---|---|
+| 400 | Message. The caller gets the field errors |
+| 401 | The session is cleared and the login page opens. After login, the user returns to the same page. Data that was not saved is lost |
+| 403, 404, 409 | Message with the reason from the backend, or our text if there is no reason |
+| 502, 503, 504 | Message: the service is not available. The backend has no log entry for the ID |
+| No network | Message: check the connection |
+| Other | General message. The backend reason does not show |
+
+The caller gets an `ApiError` (`domain/models/api-error.ts`). Catch it to stop the work that depends on the call. Do not show a second message.
+
+**Form with field errors:**
+
+```ts
+try {
+  await this.licences.save(form);
+} catch (error) {
+  if (error instanceof ApiError) {
+    this.fieldErrors.set(error.fields); // { name: ['Enter the name.'] }
+  }
+}
+```
+
+**Page that cannot load its data:** open the full error page. It replaces the message and shows the same ID.
+
+```ts
+private readonly routeError = inject(RouteErrorState);
+
+try {
+  this.licence.set(await this.licences.find(id));
+} catch (error) {
+  if (error instanceof ApiError) {
+    this.routeError.showApiError(error);
+  }
+}
+```
+
 ## Adding a feature
 
 1. Add pages under `features/<feature>/pages` and routes in `<feature>.routes.ts`, using registry keys. Put each presentational component in its own file under `features/<feature>/components`, not inside the page file.
@@ -178,5 +278,7 @@ Import `test` and `expect` from `e2e/test.ts` in each test file, not from `@play
 - **Port 8100 in use:** set `PUBLIC_FE_PORT` before `make public-fe-up`.
 - **Port 4220 in use:** stop `pnpm dev` on the host, or set `PUBLIC_FE_DEV_PORT` before `make public-fe-dev-up`.
 - **Dev container does not pick up a new dependency:** run `make public-fe-down`, then `docker volume rm lcrb-public-portal-frontend_dev-node-modules`, then `make public-fe-dev-up`.
+- **A test says that the API client is out of date:** run `make public-fe-client`. See [Update the API client](#update-the-api-client).
+- **`pnpm lint` reports `no-restricted-imports` for `@angular/common/http`:** move the call to a repository.
 - **`pnpm lint` reports `boundaries/dependencies`:** the import crosses a layer; move the code or import through the module's `*.repository.ts`.
 - **A new boundary violation fails `pnpm test:tools`:** fix the import. Only add an entry to `tools/boundaries-allowlist.json` when the reason has been agreed in review.

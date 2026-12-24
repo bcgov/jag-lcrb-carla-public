@@ -1,0 +1,36 @@
+{
+  "openapi": "3.1.1",
+  "info": { "title": "Sample", "version": "v1" },
+  "paths": {
+    "/v1/samples/{id}": {
+      "get": {
+        "operationId": "GetSample",
+        "tags": ["Samples"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/SampleResponse" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SampleResponse": {
+        "type": "object",
+        "required": ["id", "count", "expiryDate"],
+        "properties": {
+          "id": { "type": "string" },
+          "count": { "type": "integer", "format": "int32" },
+          "expiryDate": { "type": ["null", "string"], "format": "date" }
+        }
+      }
+    }
+  }
+}

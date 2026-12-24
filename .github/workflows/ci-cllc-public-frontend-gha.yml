@@ -6,6 +6,7 @@ on:
     branches: [develop, test, p1-portal-redesign]
     paths:
       - 'lcrb-public-portal/frontend/**'
+      - 'lcrb-public-portal/contracts/**'
       - 'cllc-public-app/ClientApp/**'
       - 'cllc-public-app/Dockerfile.frontend.gha'
       - 'cllc-public-app/nginx.conf.gha'

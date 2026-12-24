@@ -7,12 +7,16 @@ PUBLIC_FE_COMPOSE ?= docker compose -f $(PUBLIC_FE_DIR)/docker-compose.yml
 PUBLIC_BE_DIR ?= backend
 PUBLIC_BE_COMPOSE ?= docker compose -f $(PUBLIC_BE_DIR)/docker-compose.yml
 
-.PHONY: public-fe-install public-fe-dev public-fe-lint public-fe-test public-fe-e2e public-fe-e2e-sandbox public-fe-dev-up public-fe-up public-fe-down
+.PHONY: public-fe-install public-fe-client public-fe-dev public-fe-lint public-fe-test public-fe-e2e public-fe-e2e-sandbox public-fe-dev-up public-fe-up public-fe-down
 .PHONY: public-be-build public-be-format public-be-test public-be-contract public-be-dev public-be-dev-up public-be-up public-be-down
 
 ## public frontend: install dependencies (pnpm 12, pinned by packageManager)
 public-fe-install:
 	cd $(PUBLIC_FE_DIR) && pnpm install --frozen-lockfile
+
+## public frontend: generate the API client from contracts/portal-api-v1.json. Run after each contract change
+public-fe-client:
+	cd $(PUBLIC_FE_DIR) && pnpm api:generate
 
 ## public frontend dev mode: ng serve on 4220 (/api goes to the backend on 5200)
 public-fe-dev:
