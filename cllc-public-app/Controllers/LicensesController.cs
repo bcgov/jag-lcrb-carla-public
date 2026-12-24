@@ -874,17 +874,62 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             return new JsonResult(summaries);
         }
 
-        /// GET a licence as PDF.
+        /// <summary>
+        /// Returns the print order index for a given endorsement name. Endorsements not in the predefined order list are assigned the highest index.
+        /// </summary>
+        /// <param name="endorsementName"></param>
+        /// <returns>An integer representing the print order index for the endorsement name.</returns>
+        private static int GetEndorsementPrintOrder(string endorsementName)
+        {
+            var order = new List<string>
+            {
+                "Special Event Area Endorsement",
+                "Lounge Area Endorsement",
+                "On-Site Store Endorsement",
+                "Catering Endorsement",
+                "Off-Site Store Endorsement",
+                "Patron Participation Entertainment Endorsement",
+                "Temporary Use Area Endorsement",
+                "Picnic Area Endorsement",
+                "Temporary Off-Site Sales Endorsement"
+            };
+
+            var index = order.IndexOf(endorsementName);
+
+            return index < 0 ? order.Count : index;
+        }
+
+        /// <summary>
+        /// Returns true if the endorsement's hours of sale should be printed on the licence PDF.
+        /// Only the Special Event Area and Lounge Area endorsements print their hours; all others (including On-Site Store) print just a header.
+        /// </summary>
+        /// <param name="endorsementName">The name of the endorsement.</param>
+        /// <returns>true if the endorsement prints its hours, false if it prints only a header.</returns>
+        private static bool ShouldPrintEndorsementHours(string endorsementName)
+        {
+            return endorsementName == "Special Event Area Endorsement" ||
+                   endorsementName == "Lounge Area Endorsement";
+        }
+
+        /// <summary>
+        /// Returns the PDF representation of a licence.
+        /// </summary>
+        /// <param name="licenceId"></param>
+        /// <param name="filename"></param>
+        /// <returns>PDF file of the licence.</returns>
+        /// <exception cref="Exception"></exception>
         [AllowAnonymous]
         [HttpGet("{licenceId}/pdf/{filename}")]
         public async Task<IActionResult> GetLicencePDF(string licenceId, string filename)
         {
+            // Load the licence (with its child records); nothing can be printed without it.
             var adoxioLicense = await _dataverse.GetLicenceByIdWithChildrenAsync(licenceId);
             if (adoxioLicense == null)
             {
                 throw new Exception("Error getting license.");
             }
 
+            // Format the effective and expiry dates for display (blank if not set).
             var effectiveDateParam = "";
             if (adoxioLicense.adoxio_EffectiveDate.HasValue)
             {
@@ -897,6 +942,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                 expiraryDateParam = adoxioLicense.adoxio_ExpiryDate.Value.ToString("MMMM dd, yyyy");
             }
 
+            // Build the list of active terms and conditions (printed as the licence "restrictions").
             var licenceTermsAndConditions = await _dataverse.GetTermsConditionsByLicenceIdAsync(licenceId, activeOnly: true);
 
             var termsAndConditions = "";
@@ -905,6 +951,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                 termsAndConditions += $"<li>{tcItem.adoxio_TermsandConditions}</li>";
             }
 
+            // Only licences with a third party operator get an extra row for it.
             var thirdPartyText = "";
             if (adoxioLicense.adoxio_ThirdPartyOperatorId != null)
             {
@@ -915,124 +962,103 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             var endorsementsText = "";
             License licenceVM = await adoxioLicense.ToViewModelAsync(_dataverse);
 
-            var licenceHasSEA = -1;
-            var licenceHasLounge = -1;
-            var licenceHasStore = -1;
-            var licenceHasCatering = -1;
-            var licenceHasOffsite = -1;
-            var licenceHasPPEE = -1;
-            var licenceHasTUA = -1;
-            var licenceHasPicnic = -1;
-            var licenceHasTempOffsite = -1;
+            // Get the active endorsements, in the order they should appear on the licence.
+            var activeEndorsements = (licenceVM.Endorsements ?? new List<Endorsement>())
+                .Where(x => x.IsActive)
+                .OrderBy(x => GetEndorsementPrintOrder(x.EndorsementName))
+                .ThenBy(x => x.EndorsementName)
+                .ToList();
 
-            if (licenceVM.Endorsements != null && licenceVM.Endorsements.Count > 0)
+            // Build the endorsements section: hours of sale for some endorsements, otherwise just a header.
+            foreach (var endorsement in activeEndorsements)
             {
-                licenceHasSEA = licenceVM.Endorsements.FindIndex(x => x.EndorsementName == "Special Event Area Endorsement");
-                licenceHasLounge = licenceVM.Endorsements.FindIndex(x => x.EndorsementName == "Lounge Area Endorsement");
-                licenceHasStore = licenceVM.Endorsements.FindIndex(x => x.EndorsementName == "On-Site Store Endorsement");
-                licenceHasCatering = licenceVM.Endorsements.FindIndex(x => x.EndorsementName == "Catering Endorsement");
-                licenceHasOffsite = licenceVM.Endorsements.FindIndex(x => x.EndorsementName == "Off-Site Store Endorsement");
-                licenceHasPPEE = licenceVM.Endorsements.FindIndex(x => x.EndorsementName == "Patron Participation Entertainment Endorsement");
-                licenceHasTUA = licenceVM.Endorsements.FindIndex(x => x.EndorsementName == "Temporary Use Area Endorsement");
-                licenceHasPicnic = licenceVM.Endorsements.FindIndex(x => x.EndorsementName == "Picnic Area Endorsement");
-                licenceHasTempOffsite = licenceVM.Endorsements.FindIndex(x => x.EndorsementName == "Temporary Off-Site Sales Endorsement");
+                var hoursHtml = "";
 
-                if (licenceHasSEA > -1)
+                if (ShouldPrintEndorsementHours(endorsement.EndorsementName))
                 {
-                    endorsementsText += await licenceVM.Endorsements[licenceHasSEA].ToHtmlAsync(_dataverse);
+                    hoursHtml = await endorsement.HeaderWithHoursOfSaleHtmlAsync(_dataverse);
                 }
 
-                if (licenceHasLounge > -1)
+                if (string.IsNullOrEmpty(hoursHtml))
                 {
-                    endorsementsText += await licenceVM.Endorsements[licenceHasLounge].ToHtmlAsync(_dataverse);
+                    endorsementsText += endorsement.HeaderSimpleHtml();
                 }
-
-                if (licenceHasStore > -1)
+                else
                 {
-                    endorsementsText += licenceVM.Endorsements[licenceHasStore].SimpleHeader();
-                }
-
-                if (licenceHasCatering > -1)
-                {
-                    endorsementsText += licenceVM.Endorsements[licenceHasCatering].SimpleHeader();
-                }
-
-                if (licenceHasOffsite > -1)
-                {
-                    endorsementsText += licenceVM.Endorsements[licenceHasCatering].SimpleHeader();
-                }
-
-                if (licenceHasPPEE > -1)
-                {
-                    endorsementsText += licenceVM.Endorsements[licenceHasPPEE].SimpleHeader();
-                }
-
-                if (licenceHasTUA > -1)
-                {
-                    endorsementsText += licenceVM.Endorsements[licenceHasTUA].SimpleHeader();
-                }
-
-                if (licenceHasPicnic > -1)
-                {
-                    endorsementsText += licenceVM.Endorsements[licenceHasPicnic].SimpleHeader();
-                }
-
-                if (licenceHasTempOffsite > -1)
-                {
-                    endorsementsText += licenceVM.Endorsements[licenceHasTempOffsite].SimpleHeader();
+                    endorsementsText += hoursHtml;
                 }
             }
 
-            if (licenceHasSEA < 0 && licenceHasLounge < 0)
+            // Load the service areas of the licence and of each active endorsement, de-duplicated.
+            // A failure here is logged and rethrown, so an incomplete licence is never generated or uploaded.
+            IList<DV::Gov.Lclb.Cllb.Interfaces.adoxio_servicearea> allServiceAreas = new List<DV::Gov.Lclb.Cllb.Interfaces.adoxio_servicearea>();
+
+            try
             {
-                IList<DV::Gov.Lclb.Cllb.Interfaces.adoxio_servicearea> allServiceAreas = null;
+                // Endorsement service areas are printed here, as capacity, rather than under each endorsement.
+                var licenceAreasTask = _dataverse.GetServiceAreasByLicenceIdAsync(licenceId, activeOnly: true);
 
-                try
-                {
-                    allServiceAreas = await _dataverse.GetServiceAreasByLicenceIdAsync(licenceId, activeOnly: true);
-                }
-                catch (Exception e)
-                {
-                    _logger.LogError(e, $"Error loading service areas for {adoxioLicense.adoxio_name}");
-                }
+                var endorsementAreaTasks = activeEndorsements
+                    .Where(x => !string.IsNullOrEmpty(x.EndorsementId))
+                    .Select(x => _dataverse.GetServiceAreasByEndorsementIdAsync(x.EndorsementId, activeOnly: true))
+                    .ToList();
 
-                if (allServiceAreas != null && allServiceAreas.Count > 0)
-                {
-                    var filteredServiceAreas = allServiceAreas
-                        .Where(area => area.adoxio_areacategory != DV::Gov.Lclb.Cllb.Interfaces.adoxio_servicearea_adoxio_areacategory.No)
-                        .Where(area => area.adoxio_arealocation != null && area.adoxio_capacity != null)
-                        .Where(area => area.adoxio_TemporaryExtensionArea != true)
-                        .OrderBy(area => area.adoxio_areanumber);
+                await Task.WhenAll(endorsementAreaTasks.Cast<Task>().Append(licenceAreasTask));
 
-                    serviceAreaText += $@"<h3 style=""text-align: center;"">CAPACITY</h3>";
-                    serviceAreaText += "<table style='border: black 0px; padding:2px; border-collapse: separate; border-spacing: 2px;'><tr>";
-
-                    var cells = 0;
-                    var leftover = 0;
-
-                    foreach (var area in filteredServiceAreas)
-                    {
-                        cells++;
-
-                        serviceAreaText += $@"<td class='area'><table style='padding:0px; margin: 0px; width:100%; border: 0px solid white;'><tr><td>{area.adoxio_arealocation}</td><td>{area.adoxio_capacity}</td></tr></table></td>";
-
-                        leftover = cells % 4;
-
-                        if (leftover == 0)
-                        {
-                            serviceAreaText += "</tr><tr>";
-                        }
-                    }
-
-                    for (int i = 0; i < leftover; i++)
-                    {
-                        serviceAreaText += "<td class='space'>&nbsp;</td>";
-                    }
-
-                    serviceAreaText += "</tr></table>";
-                }
+                allServiceAreas = licenceAreasTask.Result
+                    .Concat(endorsementAreaTasks.SelectMany(x => x.Result))
+                    .GroupBy(area => area.Id)
+                    .Select(group => group.First())
+                    .ToList();
+            }
+            catch (Exception e)
+            {
+                // Rethrow rather than print a licence that is missing its capacity section.
+                _logger.LogError(e, $"Error loading service areas for {adoxioLicense.adoxio_name}");
+                throw;
             }
 
+            // Keep only the areas that are printed as capacity: service areas with a location and capacity, excluding temporary extension areas.
+            var filteredServiceAreas = allServiceAreas
+                .Where(area => area.adoxio_areacategory == DV::Gov.Lclb.Cllb.Interfaces.adoxio_servicearea_adoxio_areacategory.YesService)
+                .Where(area => area.adoxio_arealocation != null && area.adoxio_capacity != null)
+                .Where(area => area.adoxio_TemporaryExtensionArea != true)
+                .OrderBy(area => area.adoxio_areanumber)
+                .ToList();
+
+            // Build the capacity section as a table with 4 areas per row, padding the last row with empty cells.
+            if (filteredServiceAreas.Count > 0)
+            {
+                serviceAreaText += $@"<h3 style=""text-align: center;"">CAPACITY</h3>";
+                serviceAreaText += "<table style='border: black 0px; padding:2px; border-collapse: separate; border-spacing: 2px;'><tr>";
+
+                var cells = 0;
+                var leftover = 0;
+
+                foreach (var area in filteredServiceAreas)
+                {
+                    cells++;
+
+                    serviceAreaText += $@"<td class='area'><table style='padding:0px; margin: 0px; width:100%; border: 0px solid white;'><tr><td>{area.adoxio_arealocation}</td><td>{area.adoxio_capacity}</td></tr></table></td>";
+
+                    leftover = cells % 4;
+
+                    if (leftover == 0)
+                    {
+                        serviceAreaText += "</tr><tr>";
+                    }
+                }
+
+                for (int i = 0; i < leftover; i++)
+                {
+                    serviceAreaText += "<td class='space'>&nbsp;</td>";
+                }
+
+                serviceAreaText += "</tr></table>";
+            }
+
+            // Build the licence-level hours of sale table (hours not tied to an endorsement).
+            // Retail store licence types don't print hours of sale.
             var storeHours = "";
 
             var hoursList = await _dataverse.GetHoursOfSaleByLicenceIdNoEndorsementAsync(licenceId);
@@ -1079,8 +1105,10 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                         </tr></table>";
             }
 
+            // Collect the values that get merged into the PDF template.
             Dictionary<string, string> parameters = new Dictionary<string, string>();
 
+            // Manufacturer licences print their sub-category instead of the generic licence type.
             var licenceType = adoxioLicense.adoxio_LicenceType?.Name;
             if (licenceType == LicenceType.Manufacturer.ToString() && !string.IsNullOrEmpty(licenceVM.LicenseSubCategory))
             {
@@ -1099,6 +1127,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
             parameters.Add("storeHours", storeHours);
             parameters.Add("printDate", DateUtility.GetPacificToday().ToString("MMMM dd, yyyy"));
 
+            // Marketing and Agent licences have no establishment, so use the licensee's address; others use the establishment's.
             switch (adoxioLicense.adoxio_LicenceType?.Name)
             {
                 case "Marketing":
@@ -1118,6 +1147,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     break;
             }
 
+            // Cannabis-related licence types use the "Cannabis" wording in the template; everything else uses "Liquor".
             switch (adoxioLicense.adoxio_LicenceType?.Name)
             {
                 case "Section 119 Authorization":
@@ -1131,6 +1161,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     break;
             }
 
+            // Section 119 documents are called "Authorization"; everything else is a "Licence".
             switch (adoxioLicense.adoxio_LicenceType?.Name)
             {
                 case "Section 119 Authorization":
@@ -1142,11 +1173,14 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     break;
             }
 
+            // Generate the PDF from the template and return it.
             try
             {
                 var templateName = "liquor_licence";
                 byte[] data = await _pdfClient.GetPdf(parameters, templateName);
 
+                // Save a copy of the PDF to the licence's document folder if it has changed.
+                // An upload failure is logged but doesn't prevent the PDF from being returned.
                 try
                 {
                     var hash = await _pdfClient.GetPdfHash(parameters, templateName);

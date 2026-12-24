@@ -527,8 +527,7 @@ namespace Gov.Lclb.Cllb.Public.Controllers
                     var licence = await _dataverse.GetLicenceByIdAsync(licenceGuid.ToString());
                     if (licence != null)
                     {
-                        var licVM = await licence.ToViewModelAsync(_dataverse);
-                        renewLicenseNumber = licVM.LicenseNumber ?? "";
+                        renewLicenseNumber = licence.adoxio_LicenceNumber ?? "";
                     }
                 }
             }
