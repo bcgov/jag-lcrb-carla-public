@@ -125,7 +125,7 @@ describe('the message on the screen', () => {
 
 describe('a 401', () => {
   const login = () => TestBed.inject(Router).url;
-  const settle = () => TestBed.inject(Router).navigated && new Promise((r) => setTimeout(r));
+  const settle = () => new Promise((r) => setTimeout(r));
 
   it('clears the session and opens the login page with the current page', async () => {
     const session = TestBed.inject(SessionProvider);
@@ -148,5 +148,23 @@ describe('a 401', () => {
     fail(401, null);
     await settle();
     expect(login()).toBe('/login?returnUrl=%2Flicences');
+  });
+
+  for (const url of [
+    '/login;mode=demo?returnUrl=%2Flicences',
+    '/login?returnUrl=%2Flicences#help',
+  ]) {
+    it(`keeps the return address on ${url}`, async () => {
+      await TestBed.inject(Router).navigateByUrl(url);
+      fail(401, null);
+      await settle();
+      expect(login()).toBe(url);
+    });
+  }
+
+  it('opens the login page from the home address', async () => {
+    fail(401, null);
+    await settle();
+    expect(login()).toMatch(/^\/login\?/);
   });
 });

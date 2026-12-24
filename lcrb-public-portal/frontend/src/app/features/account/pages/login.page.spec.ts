@@ -81,7 +81,12 @@ describe('LoginPage', () => {
     ['https://example.com', '/dashboard'],
     ['//example.com', '/dashboard'],
     ['/\\\\example.com', '/dashboard'],
+    ['/licences#documents', '/licences#documents'],
     ['/login?returnUrl=%2Flogin', '/dashboard'],
+    ['/login#help', '/dashboard'],
+    ['/login;mode=demo', '/dashboard'],
+    ['/', '/dashboard'],
+    ['/?a=b', '/dashboard'],
     // Angular gives a list when the parameter is in the address two times.
     [['/dashboard', '/licences'], '/dashboard'],
   ] as const) {

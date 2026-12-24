@@ -1,5 +1,11 @@
-/** Route helpers shared by app.routes.ts and the feature route files. */
-import type { Route, UrlMatcher, UrlSegment } from '@angular/router';
+/** Route helpers. */
+import {
+  PRIMARY_OUTLET,
+  type Route,
+  type Router,
+  type UrlMatcher,
+  type UrlSegment,
+} from '@angular/router';
 import { ROUTES, type RouteKey } from '@/app/route-registry';
 
 /** A ported page, lazy loaded. */
@@ -9,6 +15,12 @@ export function page(
   extra: Partial<Route> = {},
 ): Route {
   return { path, loadComponent, ...extra };
+}
+
+/** The page of a URL as `routePath` gives it: no query, fragment or matrix parameters. */
+export function pagePath(router: Router, url: string): string {
+  const segments = router.parseUrl(url).root.children[PRIMARY_OUTLET]?.segments ?? [];
+  return segments.map((segment) => segment.path).join('/');
 }
 
 // Matches a lazy feature's registry URLs by key prefix without consuming a segment or loading the chunk first.

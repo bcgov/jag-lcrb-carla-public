@@ -5,10 +5,11 @@ import { Router } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { catchError, finalize, throwError } from 'rxjs';
 import { errorMessage } from '@core/errors/error-messages';
+import { pagePath } from '@core/navigation/route-page';
 import { doneRequest, startRequest } from '@core/progress/progress-bus';
 import { SessionProvider } from '@core/session/session-provider';
 import { ApiError } from '@domain/models/api-error';
-import { path } from '@/app/route-registry';
+import { path, routePath } from '@/app/route-registry';
 
 /** No leading slash, so it also works under a base href such as /lcrb-sandbox/. */
 export const API_ROOT = 'api';
@@ -73,9 +74,8 @@ function showMessage(error: ApiError): void {
 }
 
 function openLogin(router: Router): void {
-  const login = path('account.login');
   const returnUrl = (router.currentNavigation()?.finalUrl ?? router.url).toString();
-  if (returnUrl.split('?')[0] !== login) {
-    void router.navigate([login], { queryParams: { returnUrl } });
+  if (pagePath(router, returnUrl) !== routePath('account.login')) {
+    void router.navigate([path('account.login')], { queryParams: { returnUrl } });
   }
 }

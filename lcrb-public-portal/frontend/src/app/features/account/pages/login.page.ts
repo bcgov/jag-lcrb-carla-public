@@ -5,6 +5,7 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { AccessibilityBar } from '@core/layout/accessibility-bar';
 import { BCLogo } from '@shared/ui/bc-gov/bc-logo';
 import { ReferralBanner } from '@shared/ui/one-door/referral-banner';
+import { pagePath } from '@core/navigation/route-page';
 import { injectSession, type Session } from '@core/session/session-provider';
 import { Button } from '@shared/ui/primitives/button';
 import { type IconName } from '@shared/ui/primitives/icons';
@@ -12,7 +13,7 @@ import { Input } from '@shared/ui/primitives/input';
 import { Label } from '@shared/ui/primitives/label';
 import { LucideIcon } from '@shared/ui/primitives/lucide-icon';
 import { ROLE_LIST, type RoleConfig, type UserRole } from '@domain/roles';
-import { path } from '@/app/route-registry';
+import { path, routePath } from '@/app/route-registry';
 
 const ROLE_ICON: Record<UserRole, IconName> = {
   licensee: 'Building2',
@@ -238,12 +239,12 @@ export class LoginPage {
     void this.router.navigateByUrl(this.safeReturnUrl() ?? path('dashboard.home'));
   }
 
-  // Anyone can write the query parameter, so only a page of the portal is accepted.
+  // Anyone can write the query parameter, so only a page of the portal is accepted. Home redirects to login.
   private safeReturnUrl(): string | undefined {
     const url = this.returnUrl();
     return typeof url === 'string' &&
       /^\/(?![/\\])/.test(url) &&
-      url.split('?')[0] !== path('account.login')
+      ![routePath('shell.home'), routePath('account.login')].includes(pagePath(this.router, url))
       ? url
       : undefined;
   }
