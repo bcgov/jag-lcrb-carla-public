@@ -39,6 +39,7 @@ public sealed class PortalHost : WebApplicationFactory<Program>
             services
                 .AddAuthentication(TestSignIn.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestSignIn>(TestSignIn.SchemeName, null);
+            // The framework runs this check before the feature gate until the host has its own sign-in.
             services.AddAuthorization();
             if (Samples is not null)
             {

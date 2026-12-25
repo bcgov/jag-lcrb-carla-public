@@ -514,9 +514,11 @@ Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
 - `host.As(user)` gives a client with a user. `host.CreateClient()` gives a client with no user.
 - `host.Records`, `host.Cache` and `host.Flags` are the fakes of this host.
 - Set `Samples` only when the test needs an endpoint that does not exist.
-- The backend has no real sign-in yet. A 401 or 403 in a test has no problem details body until it does.
+- The backend has no real sign-in yet. Until it does, a test has two limits:
+  - A 401 or 403 has no problem details body.
+  - The access check runs before the feature gate. A disabled feature with a permission gives a 401 or 403 to a user with no access, and not a 404.
 
-`FakeRecordStore` applies the conditions, the sort order, the limit and the column list of a query. It follows the write rules of the real store. It has these limits:
+`FakeRecordStore` applies the conditions, the sort order, the limit and the column list of a query. It follows the read and write rules of the real store: a read of more than 5,000 rows needs `Take`, and a bulk write saves batches of 1,000 rows. It has these limits:
 
 - It does not know the Dataverse tables. If a column name is wrong in the code and in the test, the test passes. Check the query with the live tests.
 - It does not join. Put the joined value in the row with the key `alias.column`.

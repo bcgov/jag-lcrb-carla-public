@@ -9,10 +9,17 @@ public sealed class FakeRecordStore : IRecordStore
     // The real store saves bulk writes in batches of this size; each batch is all or nothing.
     private const int BatchSize = 1000;
 
+    // The real store reads one page only.
+    private const int PageSize = 5000;
+
     private readonly List<Record> rows = [];
     private readonly Dictionary<(string Table, string Column), RecordOption[]> options = [];
 
-    public void Add(params Record[] records) => rows.AddRange(records.Select(WithoutNulls));
+    public void Add(params Record[] records)
+    {
+        RequireKnownValues(records);
+        rows.AddRange(records.Select(WithoutNulls));
+    }
 
     public void SetOptions(string table, string column, params RecordOption[] values) =>
         options[(table, column)] = values;
@@ -30,8 +37,18 @@ public sealed class FakeRecordStore : IRecordStore
                 (condition, Wanted: condition.Values.Select(Wanted).ToArray())
             )
             .ToList();
-        IEnumerable<Record> found = Rows(query.Table)
-            .Where(row => conditions.All(item => Matches(row, item.condition, item.Wanted)));
+        IEnumerable<Record> found =
+        [
+            .. Rows(query.Table)
+                .Where(row => conditions.All(item => Matches(row, item.condition, item.Wanted))),
+        ];
+        if (query.Top is null && found.Count() > PageSize)
+        {
+            throw new InvalidOperationException(
+                $"The read of {query.Table} has more than one page; use Take or a narrower filter"
+            );
+        }
+
         // The sort is stable, so the first sort column goes last.
         foreach (var sort in query.Sorts.Reverse())
         {
@@ -112,6 +129,7 @@ public sealed class FakeRecordStore : IRecordStore
         RequireOneTable(records);
         foreach (var batch in records.Chunk(BatchSize))
         {
+            RequireKnownValues(batch);
             if (batch.Any(record => IndexOf(record) < 0))
             {
                 throw new InvalidOperationException("A record to update does not exist");
@@ -226,6 +244,35 @@ public sealed class FakeRecordStore : IRecordStore
         {
             Values = record.Values.Where(pair => pair.Value is not null).ToDictionary(),
         };
+
+    // The value types that the real store can send.
+    private static void RequireKnownValues(IEnumerable<Record> records)
+    {
+        var unknown = records
+            .SelectMany(record => record.Values.Values)
+            .FirstOrDefault(value =>
+                value
+                    is not (
+                        null
+                        or string
+                        or bool
+                        or int
+                        or long
+                        or decimal
+                        or double
+                        or DateTime
+                        or Guid
+                        or RecordLink
+                        or OptionValue
+                        or IEnumerable<OptionValue>
+                        or MoneyValue
+                    )
+            );
+        if (unknown is not null)
+        {
+            throw new NotSupportedException($"Record value type {unknown.GetType().Name}");
+        }
+    }
 
     private static void RequireOneTable(IReadOnlyList<Record> records)
     {

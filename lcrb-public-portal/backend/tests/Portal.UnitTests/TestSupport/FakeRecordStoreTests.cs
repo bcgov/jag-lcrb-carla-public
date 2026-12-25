@@ -137,6 +137,38 @@ public class FakeRecordStoreTests
     }
 
     [Fact]
+    public async Task Read_with_no_limit_fails_above_one_page()
+    {
+        store.Add(Rows(5000));
+        Assert.Equal(5000, (await Query(new RecordQuery(Table, "name"))).Count);
+
+        store.Add(Row());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Query(new RecordQuery(Table, "name"))
+        );
+        Assert.Single(await Query(new RecordQuery(Table, "name").Take(1)));
+    }
+
+    [Fact]
+    public async Task Write_with_an_unknown_value_type_changes_nothing()
+    {
+        var row = Row(("name", "Old"));
+        store.Add(row);
+        var wrong = Row(("name", DayOfWeek.Monday));
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => store.CreateAsync(wrong, Token));
+        await Assert.ThrowsAsync<NotSupportedException>(() =>
+            store.CreateManyAsync([Row(), wrong], Token)
+        );
+        await Assert.ThrowsAsync<NotSupportedException>(() =>
+            store.UpdateManyAsync([row with { Values = wrong.Values }], Token)
+        );
+
+        Assert.Equal("Old", Assert.Single(store.Rows(Table)).Values["name"]);
+    }
+
+    [Fact]
     public async Task Only_the_named_columns_with_a_value_come_back()
     {
         store.Add(Row(("name", "A"), ("empty", null), ("secret", "x"), ("type.name", "Joined")));
