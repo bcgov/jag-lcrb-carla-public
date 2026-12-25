@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Portal.Platform.Data;
+using Portal.TestSupport.Fakes;
 
 namespace Portal.IntegrationTests.Dataverse;
 
@@ -16,7 +17,7 @@ public class CacheEndpointTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Clear_on_the_management_port_returns_204_and_clears_the_cache()
     {
-        var cache = new CountingCache();
+        var cache = new FakeReferenceCache();
 
         var response = await Post(Client(cache, localPort: ManagementPort));
 
@@ -27,7 +28,7 @@ public class CacheEndpointTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Clear_on_the_service_port_is_not_found()
     {
-        var cache = new CountingCache();
+        var cache = new FakeReferenceCache();
 
         var response = await Post(Client(cache, localPort: 8080));
 
@@ -38,7 +39,7 @@ public class CacheEndpointTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Clear_is_not_mapped_without_a_management_port()
     {
-        var cache = new CountingCache();
+        var cache = new FakeReferenceCache();
         var client = factory
             .WithWebHostBuilder(host =>
                 host.ConfigureServices(services => services.AddSingleton<IReferenceCache>(cache))
@@ -54,13 +55,13 @@ public class CacheEndpointTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Clear_accepts_post_only()
     {
-        var response = await Client(new CountingCache(), localPort: ManagementPort)
+        var response = await Client(new FakeReferenceCache(), localPort: ManagementPort)
             .GetAsync(ClearPath, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
     }
 
-    private HttpClient Client(CountingCache cache, int localPort) =>
+    private HttpClient Client(FakeReferenceCache cache, int localPort) =>
         factory
             .WithWebHostBuilder(host =>
                 host.UseSetting("MANAGEMENT_PORT", ManagementPort.ToString())
@@ -90,12 +91,5 @@ public class CacheEndpointTests(WebApplicationFactory<Program> factory)
                 );
                 next(app);
             };
-    }
-
-    private sealed class CountingCache : IReferenceCache
-    {
-        public int Clears { get; private set; }
-
-        public void Clear() => Clears++;
     }
 }

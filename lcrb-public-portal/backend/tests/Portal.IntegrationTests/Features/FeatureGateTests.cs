@@ -4,8 +4,10 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Portal.Platform.Features;
+using Portal.TestSupport.Hosting;
 
 namespace Portal.IntegrationTests.Features;
 
@@ -44,7 +46,7 @@ public class FeatureGateTests(WebApplicationFactory<Program> factory)
             .WithWebHostBuilder(host =>
                 host.UseSetting("FeatureManagement:AiAssistant", flag)
                     .ConfigureServices(services =>
-                        services.AddSingleton<IStartupFilter>(new GatedEndpoint())
+                        services.AddSingleton<IStartupFilter>(new SampleEndpoints(MapGated))
                     )
             )
             .CreateClient()
@@ -54,22 +56,11 @@ public class FeatureGateTests(WebApplicationFactory<Program> factory)
                 TestContext.Current.CancellationToken
             );
 
-    // Matched before the host pipeline runs, so the host's own gate must stop the request.
-    private sealed class GatedEndpoint : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) =>
-            app =>
-            {
-                app.UseRouting();
-                next(app);
-                app.UseEndpoints(endpoints =>
-                    endpoints
-                        .MapGroup("/test/gated")
-                        .RequireFeature(FeatureFlags.AiAssistant)
-                        .MapPost("/item", (Body body) => body.Name)
-                );
-            };
-    }
+    private static void MapGated(IEndpointRouteBuilder endpoints) =>
+        endpoints
+            .MapGroup("/test/gated")
+            .RequireFeature(FeatureFlags.AiAssistant)
+            .MapPost("/item", (Body body) => body.Name);
 
     private sealed record Body(string Name);
 }

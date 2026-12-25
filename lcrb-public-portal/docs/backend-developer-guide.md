@@ -16,6 +16,7 @@
 - [Errors, correlation ID and security headers](#errors-correlation-id-and-security-headers)
 - [Add an endpoint](#add-an-endpoint)
 - [Feature flags](#feature-flags)
+- [Write tests with the shared setup](#write-tests-with-the-shared-setup)
 - [Logging](#logging)
 - [Layout](#layout)
 - [Architecture rules enforced by tests](#architecture-rules-enforced-by-tests)
@@ -45,7 +46,7 @@ Update this section as modules and adapters are built.
 | SharedKernel | `Error` and `Result` |
 | Code style | `.editorconfig` (file-scoped namespaces and no unused `using`, enforced in the build); CSharpier format check in `make public-be-test` |
 | Local run | Development environment for `make public-be-dev` and both containers; live-reload container with `dotnet watch` |
-| Tests | Architecture tests; health tests in the unit (JSON writer), integration (endpoints) and contract (field names) projects; contract and endpoint rule tests (see [Add an endpoint](#add-an-endpoint)); logging tests in the unit (Splunk switch, levels, endpoint, timing handler) and integration (request line, no personal data) projects |
+| Tests | Shared fakes, test host and test users (see [Write tests with the shared setup](#write-tests-with-the-shared-setup)); architecture tests; health tests in the unit (JSON writer), integration (endpoints) and contract (field names) projects; contract and endpoint rule tests (see [Add an endpoint](#add-an-endpoint)); logging tests in the unit (Splunk switch, levels, endpoint, timing handler) and integration (request line, no personal data) projects |
 | CI | `ci-cllc-public-api-gha.yml`: checks job (CSharpier check, all tests), then image `public-portal-backend` with `VERSION=1.0.<run_number>` |
 | Integration library | Dataverse uses the client of the shared library. The other library clients are not referenced yet: see [Shared integration library](#shared-integration-library) |
 | OpenAPI contract | `contracts/portal-api-v1.json`. It has one endpoint, `GET /v1/features`. The Postman collection is `docs/postman/portal-api.postman_collection.json` |
@@ -461,6 +462,88 @@ endpoints.MapGroup("/assistant").RequireFeature(FeatureFlags.AiAssistant);
 
 In a handler, use `IFeatureFlags`. Do not use the package `Microsoft.FeatureManagement` in a module. An architecture test checks this.
 
+## Write tests with the shared setup
+
+`tests/Portal.TestSupport` has the code that all test projects share. It needs no live Dataverse and no real sign-in.
+
+| Class | Use |
+|---|---|
+| `FakeRecordStore` | Replaces `IRecordStore`. It keeps rows in memory |
+| `FakeReferenceCache` | Replaces `IReferenceCache`. It counts the calls of `Clear` |
+| `FakeFeatureFlags` | Replaces `IFeatureFlags`. Each flag is off until the test calls `TurnOn` |
+| `PortalHost` | Starts the API in memory with the three fakes |
+| `TestUsers` | One user for each role |
+| `SampleEndpoints` | Adds endpoints that exist only in a test |
+
+**Unit test.** Give the fake to the class that you test. This example tests the repository of [Example: read Dataverse data in a module](#example-read-dataverse-data-in-a-module):
+
+```csharp
+var records = new FakeRecordStore();
+records.Add(
+    new Record(
+        "adoxio_licencetype",
+        Guid.NewGuid(),
+        new Dictionary<string, object?>
+        {
+            ["adoxio_name"] = "Food Primary",
+            ["statecode"] = new OptionValue(0),
+        }
+    )
+);
+
+var types = await new LicenceTypeRepository(records).ListActiveAsync(Token);
+
+Assert.Equal("Food Primary", Assert.Single(types).Name);
+```
+
+**API test.** Make a new `PortalHost` for each test, because the fakes keep their data:
+
+```csharp
+await using var host = new PortalHost
+{
+    Samples = app =>
+        app.MapGet("/test/police-only", () => "ok")
+            .RequireAuthorization(policy => policy.RequireRole(TestUsers.Police.Role)),
+};
+
+var response = await host.As(TestUsers.Licensee).GetAsync("/test/police-only", Token);
+
+Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+```
+
+- `host.As(user)` gives a client with a user. `host.CreateClient()` gives a client with no user.
+- `host.Records`, `host.Cache` and `host.Flags` are the fakes of this host.
+- Set `Samples` only when the test needs an endpoint that does not exist.
+- The backend has no real sign-in yet. Until it does, a test has two limits:
+  - A 401 or 403 has no problem details body.
+  - The access check runs before the feature gate. A disabled feature with a permission gives a 401 or 403 to a user with no access, and not a 404.
+
+`FakeRecordStore` applies the conditions, the sort order, the limit and the column list of a query. It follows the read and write rules of the real store: a read of more than 5,000 rows needs `Take`, and a bulk write saves batches of 1,000 rows. It has these limits:
+
+- It does not know the Dataverse tables. If a column name is wrong in the code and in the test, the test passes. Check the query with the live tests.
+- It does not join. Put the joined value in the row with the key `alias.column`.
+- It sorts a choice column by its number. Dataverse sorts it by its label.
+- It does not run Dataverse workflows or plugins.
+
+**Add a fake.** When you add a port to `Portal.Platform`:
+
+1. Add the fake to `tests/Portal.TestSupport/Fakes`.
+2. Register it in `PortalHost`.
+3. Run `make public-be-test`. `FakeTests` fails and names the port if the fake is missing.
+
+An interface in the `Application/Ports` folder of a module is internal, so it needs no shared fake. Test the real repository of the module with `FakeRecordStore`.
+
+**Name a test by its business rule:**
+
+| Part | Pattern | Example |
+|---|---|---|
+| Folder | The feature | `Portal.UnitTests/Licences/` |
+| Class, for a rule that must stay the same as in the current portal | The rule and `ParityTests` | `RenewalWindowParityTests` |
+| Class, for a new rule | The rule and `Tests` | `RenewalWindowTests` |
+| Method | The condition and the result | `Licence_expired_more_than_30_days_cannot_renew` |
+
+The renewal rule is only an example of a name. If a parity test fails, do not change the expected result to make it pass. First ask if the business wants the change.
+
 ## Logging
 
 Serilog writes the logs, set up in `src/Portal.Host/Observability/`.
@@ -500,7 +583,7 @@ backend/
 │   ├── Portal.Platform/        Observability, Data (the data port), Http (error responses)
 │   ├── Modules/                Portal.Identity, ReferenceData, Accounts, Licences, Applications, SpecialEvents, LegalEntity, Partners, Staff, Assistant
 │   └── Integrations/           Portal.Integrations.Dataverse, Documents, Pdf, Geocoding, Registries, Payments, IdentityDirectory, OneStop, Notifications
-├── tests/                      Portal.UnitTests, Portal.IntegrationTests, Portal.ContractTests, Portal.ArchitectureTests
+├── tests/                      Portal.UnitTests, Portal.IntegrationTests, Portal.ContractTests, Portal.ArchitectureTests; Portal.TestSupport (shared, no tests)
 ├── Directory.Build.props       net10.0, nullable, implicit usings, warnings as errors
 ├── Directory.Packages.props    Central package versions
 ├── global.json                 SDK 10 and the test runner
@@ -528,6 +611,7 @@ Each module has `Endpoints/`, `Application/{Commands,Queries,Authorisation,Ports
 | Module `Domain` types use no ASP.NET Core, EF Core, Microsoft.Extensions, Dataverse, shared library, HTTP or JSON types | `TypeDependencyTests` |
 | Only `Portal.Integrations.Dataverse` uses Dataverse types; no code makes its own `ServiceClient`; no code reads all columns; every `IRecordStore` method is async | `DataAccessTests` |
 | A module's only public type is its `<Name>Module` class; module types live in the module namespace or one of its four layers | `TypeDependencyTests` |
+| Every public interface in `Portal.Platform` has a fake in `Portal.TestSupport` | `FakeTests` |
 
 ## Code style
 
@@ -554,6 +638,7 @@ New packages go in `Directory.Packages.props`; ask before adding one. Only `Port
 |---|---|---|
 | `Install the [8.0.100] .NET SDK` | Building from outside `backend/`, so the legacy `global.json` applies | Run from `backend/` or through the Make targets |
 | `Testing with VSTest target is no longer supported` | `dotnet test` run without the `global.json` test runner setting | Run from `backend/`; keep the `test.runner` entry in `global.json` |
+| `Add a fake to Portal.TestSupport/Fakes for: ...` | A new port in `Portal.Platform` has no fake | See [Write tests with the shared setup](#write-tests-with-the-shared-setup) |
 | `Zero tests ran` with exit code 8 | A test project has no tests; Microsoft.Testing.Platform treats this as a failure | Add a real test before adding the project to the solution |
 | `NU1903` build error for a package you did not add | A transitive package has a known vulnerability, and warnings are errors | Pin a patched version in `Directory.Packages.props` (transitive pinning is on). Do not suppress the warning |
 | `... - Was not formatted.` from `make public-be-test` | CSharpier check failed | Run `make public-be-format` |

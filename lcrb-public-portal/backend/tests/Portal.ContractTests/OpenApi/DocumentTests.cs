@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Portal.TestSupport.Hosting;
 
 namespace Portal.ContractTests.OpenApi;
 
@@ -94,7 +96,7 @@ public class DocumentTests(WebApplicationFactory<Program> factory)
         var host = factory.WithWebHostBuilder(host =>
             host.UseSetting("MANAGEMENT_PORT", "8081")
                 .ConfigureServices(services =>
-                    services.AddSingleton<IStartupFilter>(new SampleEndpoints())
+                    services.AddSingleton<IStartupFilter>(new SampleEndpoints(MapSamples))
                 )
         );
         var json = await Contract.GenerateAsync(
@@ -104,29 +106,20 @@ public class DocumentTests(WebApplicationFactory<Program> factory)
         return JsonSerializer.Deserialize<JsonElement>(json);
     }
 
-    private sealed class SampleEndpoints : IStartupFilter
+    private static void MapSamples(IEndpointRouteBuilder endpoints)
     {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) =>
-            app =>
-            {
-                next(app);
-                app.UseRouting();
-                app.UseEndpoints(endpoints =>
-                {
-                    var samples = endpoints.MapGroup("/v1/samples");
-                    var known = samples.MapGroup("/{id}").RequireAuthorization("samples.read");
-                    known
-                        .MapGet("", (string id) => TypedResults.Ok(new Sample(id, 1)))
-                        .ProducesProblem(StatusCodes.Status404NotFound);
-                    known
-                        .MapPut("", (string id, Sample sample) => TypedResults.NoContent())
-                        .RequireAuthorization("samples.write");
-                    samples
-                        .MapPost("/open", (Sample sample) => TypedResults.NoContent())
-                        .AllowAnonymous()
-                        .ProducesValidationProblem();
-                });
-            };
+        var samples = endpoints.MapGroup("/v1/samples");
+        var known = samples.MapGroup("/{id}").RequireAuthorization("samples.read");
+        known
+            .MapGet("", (string id) => TypedResults.Ok(new Sample(id, 1)))
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        known
+            .MapPut("", (string id, Sample sample) => TypedResults.NoContent())
+            .RequireAuthorization("samples.write");
+        samples
+            .MapPost("/open", (Sample sample) => TypedResults.NoContent())
+            .AllowAnonymous()
+            .ProducesValidationProblem();
     }
 
     private sealed record Sample(string Id, int Count);

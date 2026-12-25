@@ -62,6 +62,7 @@ public class StructureTests
             "tests/Portal.IntegrationTests/Portal.IntegrationTests.csproj",
             "tests/Portal.ContractTests/Portal.ContractTests.csproj",
             "tests/Portal.ArchitectureTests/Portal.ArchitectureTests.csproj",
+            "tests/Portal.TestSupport/Portal.TestSupport.csproj",
         ];
 
     public static TheoryData<string> Modules => [.. Backend.Modules];
