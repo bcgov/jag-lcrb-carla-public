@@ -54,6 +54,10 @@
                 "fonts": true
               }
             },
+            "component-page": {
+              "browser": "e2e/component-page/main.ts",
+              "tsConfig": "e2e/component-page/tsconfig.json"
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,

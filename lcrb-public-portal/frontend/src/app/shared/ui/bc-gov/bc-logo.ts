@@ -27,5 +27,5 @@ import { cn } from '@shared/util/utils';
 export class BCLogo {
   readonly userClass = input<string | undefined>(undefined, { alias: 'class' });
   readonly reversed = input(false, { transform: booleanAttribute });
-  protected readonly imgClass = computed(() => cn('h-10 w-auto md:h-12', this.userClass()));
+  protected readonly imgClass = computed(() => cn('h-9 w-auto', this.userClass()));
 }

@@ -62,7 +62,7 @@ const VISIBLE_LIMIT = 3;
     @if (drafts().length > 0) {
       <section aria-labelledby="drafts-heading" class="mb-12">
         <div class="mb-4 flex items-center gap-2">
-          <svg lucide="FileClock" class="h-5 w-5 text-[#38598A]" aria-hidden="true"></svg>
+          <svg lucide="FileClock" class="h-5 w-5 text-bc-blue-light" aria-hidden="true"></svg>
           <h2 id="drafts-heading" class="text-lg font-semibold">Pick up where you left off</h2>
           <span class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
             >{{ drafts().length }} {{ drafts().length === 1 ? 'draft' : 'drafts' }}</span
@@ -122,7 +122,7 @@ const VISIBLE_LIMIT = 3;
               type="button"
               variant="ghost"
               size="sm"
-              class="text-[#38598A]"
+              class="text-bc-blue-light"
               [attr.aria-expanded]="expanded()"
               aria-controls="drafts-list"
               (click)="expanded.set(!expanded())"

@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "files": ["main.ts", "../../src/types/lucide-icons.d.ts"]
+}

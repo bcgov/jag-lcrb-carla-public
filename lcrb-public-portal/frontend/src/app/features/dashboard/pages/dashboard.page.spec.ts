@@ -68,10 +68,10 @@ describe('DashboardPage', () => {
     const unread = NOTICES.filter((n) => !n.read).length;
     expect(stats[3].textContent).toContain(String(unread));
     expect(stats[1].getAttribute('class')).toBe(
-      'block p-6 rounded-lg border transition-colors hover:border-[#013366] bg-[#FEF1D8] border-[#F5A623]',
+      'block p-6 rounded-lg border transition-colors hover:border-primary bg-bc-warning-bg border-bc-warning',
     );
     expect(stats[0].getAttribute('class')).toBe(
-      'block p-6 rounded-lg border transition-colors hover:border-[#013366] bg-white',
+      'block p-6 rounded-lg border transition-colors hover:border-primary bg-white',
     );
 
     const activity = [...el.querySelectorAll('a[dashboardActivityItem]')];
@@ -159,7 +159,7 @@ describe('StartHere', () => {
     ]);
     const action = el.querySelector('a[data-slot="button"]') as HTMLAnchorElement;
     expect(action.getAttribute('href')).toBe('/establishment-planner');
-    expect(action.className).toContain('bg-[#013366] text-white hover:bg-[#013366]/90');
+    expect(action.className).toContain('bg-primary text-white hover:bg-primary-hover');
     (
       el.querySelector(
         'button[aria-label="Dismiss: New here? Start with the Planner"]',
@@ -186,7 +186,7 @@ describe('AIAssistant (inline)', () => {
     const el = fixture.nativeElement as HTMLElement;
     const input = el.querySelector('input') as HTMLInputElement;
     expect(input.placeholder).toBe('Enter a prompt here');
-    expect(input.className).toContain('h-14 pl-4 pr-24 text-base rounded-lg border-2 border-muted');
+    expect(input.className).toContain('h-14 pl-4 pr-24 text-base rounded-lg border-2 border-input');
     expect([...el.querySelectorAll('.sr-only')].map((s) => s.textContent)).toEqual([
       'AI suggestions',
       'Voice input',

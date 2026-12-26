@@ -46,10 +46,10 @@ function isDismissed(id: string): boolean {
       </button>
       <div class="flex items-start gap-3 pr-8">
         @if (iconSlot()) {
-          <div class="mt-0.5 shrink-0 text-[#013366]"><ng-content select="[icon]" /></div>
+          <div class="mt-0.5 shrink-0 text-primary"><ng-content select="[icon]" /></div>
         }
         <div class="flex min-w-0 flex-col gap-2">
-          <p class="font-semibold text-[#013366]">{{ title() }}</p>
+          <p class="font-semibold text-primary">{{ title() }}</p>
           <div class="text-foreground/90"><ng-content /></div>
           @if (actionsSlot()) {
             <div class="mt-1 flex flex-wrap items-center gap-2">
@@ -71,7 +71,7 @@ export class DismissibleNotice {
   protected readonly visible = signal(false);
   protected readonly asideClass = computed(() =>
     cn(
-      'relative rounded-xl border border-[#013366]/20 bg-[#F1F8FE] p-5 text-sm leading-relaxed',
+      'relative rounded-xl border border-primary/20 bg-bc-light-blue p-5 text-sm leading-relaxed',
       this.userClass(),
     ),
   );

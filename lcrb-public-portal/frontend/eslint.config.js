@@ -129,6 +129,13 @@ export default tseslint.config(
   {
     files: ['**/*.html'],
     extends: [...angular.configs.templateRecommended, ...angular.configs.templateAccessibility],
+    rules: {
+      // These buttons draw their own content; a <label for> or an aria-label names them.
+      '@angular-eslint/template/elements-content': [
+        'error',
+        { allowList: ['uiCheckbox', 'uiRadioGroupItem', 'uiSwitch'] },
+      ],
+    },
   },
   prettier,
   // After prettier, which turns curly off.

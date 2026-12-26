@@ -52,10 +52,10 @@ export class ActivityItem {
     () =>
       `w-10 h-10 rounded-full flex items-center justify-center ${
         this.type() === 'application'
-          ? 'bg-[#013366]/10 text-[#013366]'
+          ? 'bg-primary/10 text-primary'
           : this.type() === 'licence'
-            ? 'bg-[#2E8540]/10 text-[#2E8540]'
-            : 'bg-[#FCBA19]/20 text-[#013366]'
+            ? 'bg-bc-success/10 text-bc-success'
+            : 'bg-bc-gold/20 text-primary'
       }`,
   );
 }

@@ -1,69 +1,79 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import '@bcgov/design-tokens/css-prefixed/variables.css';
 
 @custom-variant dark (&:is(.dark *));
 
-/* BC Government Design System Colors */
+/* B.C. Design System values, mapped to the theme names the components use. */
 :root {
   /* Primary BC Gov Colors */
-  --bc-blue: #013366;
-  --bc-gold: #fcba19;
-  --bc-blue-light: #38598a;
-  --bc-blue-dark: #002244;
+  --bc-blue: var(--bcds-theme-primary-blue);
+  --bc-gold: var(--bcds-theme-primary-gold);
+  --bc-blue-light: var(--bcds-surface-color-primary-hover);
+  --bc-blue-dark: var(--bcds-surface-color-primary-pressed);
 
   /* Typography Colors */
-  --bc-text-primary: #2d2d2d;
-  --bc-text-secondary: #474543;
-  --bc-text-link: #255a90;
+  --bc-text-primary: var(--bcds-typography-color-primary);
+  --bc-text-secondary: var(--bcds-typography-color-secondary);
+  --bc-text-link: var(--bcds-typography-color-link);
 
   /* Support Colors */
-  --bc-info: #f7f9fc;
-  --bc-info-border: #255a90;
-  --bc-danger: #ce3e39;
-  --bc-danger-bg: #f4e1e2;
-  --bc-success: #2e8540;
-  --bc-success-bg: #f6fff8;
-  --bc-warning: #f5a623;
-  --bc-warning-bg: #fef1d8;
+  --bc-info: var(--bcds-support-surface-color-info);
+  --bc-info-border: var(--bcds-support-border-color-info);
+  --bc-danger: var(--bcds-support-border-color-danger);
+  --bc-danger-bg: var(--bcds-support-surface-color-danger);
+  --bc-success: var(--bcds-support-border-color-success);
+  --bc-success-bg: var(--bcds-support-surface-color-success);
+  --bc-warning: var(--bcds-support-border-color-warning);
+  --bc-warning-bg: var(--bcds-support-surface-color-warning);
+  --bc-light-blue: var(--bcds-surface-color-background-light-blue);
+  --bc-dark: var(--bcds-theme-gray-110);
+  --bc-gold-light: var(--bcds-theme-gold-60);
 
   /* Surface Colors */
-  --background: #ffffff;
-  --foreground: #2d2d2d;
-  --card: #ffffff;
-  --card-foreground: #2d2d2d;
-  --popover: #ffffff;
-  --popover-foreground: #2d2d2d;
-  --primary: #013366;
-  --primary-foreground: #ffffff;
-  --secondary: #f2f2f2;
-  --secondary-foreground: #2d2d2d;
-  --muted: #f7f7f7;
-  --muted-foreground: #474543;
-  --accent: #fcba19;
-  --accent-foreground: #2d2d2d;
-  --destructive: #ce3e39;
-  --destructive-foreground: #ffffff;
-  --border: #d9d9d9;
-  --input: #d9d9d9;
-  --ring: #255a90;
-  --radius: 4px;
+  --background: var(--bcds-surface-color-background-white);
+  --foreground: var(--bcds-typography-color-primary);
+  --card: var(--bcds-surface-color-background-white);
+  --card-foreground: var(--bcds-typography-color-primary);
+  --popover: var(--bcds-surface-color-menus-default);
+  --popover-foreground: var(--bcds-typography-color-primary);
+  --primary: var(--bcds-surface-color-primary-button-default);
+  --primary-hover: var(--bcds-surface-color-primary-button-hover);
+  --primary-foreground: var(--bcds-typography-color-primary-invert);
+  --secondary: var(--bcds-surface-color-secondary-hover);
+  --secondary-foreground: var(--bcds-typography-color-primary);
+  --muted: var(--bcds-surface-color-background-light-gray);
+  --muted-foreground: var(--bcds-typography-color-secondary);
+  --accent: var(--bcds-surface-color-menus-hover);
+  --accent-foreground: var(--bcds-typography-color-primary);
+  --destructive: var(--bcds-surface-color-primary-danger-button-default);
+  --destructive-hover: var(--bcds-surface-color-primary-danger-button-hover);
+  --destructive-foreground: var(--bcds-typography-color-primary-invert);
+  --disabled: var(--bcds-surface-color-forms-disabled);
+  --disabled-foreground: var(--bcds-typography-color-disabled);
+  --border: var(--bcds-surface-color-border-default);
+  /* The medium border, because the light one has less than 3:1 contrast on white. */
+  --input: var(--bcds-surface-color-border-medium);
+  --input-hover: var(--bcds-surface-color-border-dark);
+  --ring: var(--bcds-surface-color-border-active);
+  --radius: var(--bcds-layout-border-radius-medium);
 
   /* Chart Colors */
-  --chart-1: #013366;
-  --chart-2: #38598a;
-  --chart-3: #fcba19;
-  --chart-4: #2e8540;
-  --chart-5: #ce3e39;
+  --chart-1: var(--bc-blue);
+  --chart-2: var(--bc-blue-light);
+  --chart-3: var(--bc-gold);
+  --chart-4: var(--bc-success);
+  --chart-5: var(--bc-danger);
 
   /* Sidebar */
-  --sidebar: #ffffff;
-  --sidebar-foreground: #2d2d2d;
-  --sidebar-primary: #013366;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f2f2f2;
-  --sidebar-accent-foreground: #2d2d2d;
-  --sidebar-border: #d9d9d9;
-  --sidebar-ring: #255a90;
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
 @theme inline {
@@ -76,6 +86,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -84,9 +95,13 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-input-hover: var(--input-hover);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -111,6 +126,17 @@
   --color-bc-gold: var(--bc-gold);
   --color-bc-blue-light: var(--bc-blue-light);
   --color-bc-blue-dark: var(--bc-blue-dark);
+  --color-bc-light-blue: var(--bc-light-blue);
+  --color-bc-dark: var(--bc-dark);
+  --color-bc-gold-light: var(--bc-gold-light);
+  --color-bc-text-link: var(--bc-text-link);
+  --color-bc-info: var(--bc-info);
+  --color-bc-info-border: var(--bc-info-border);
+  --color-bc-danger-bg: var(--bc-danger-bg);
+  --color-bc-success: var(--bc-success);
+  --color-bc-success-bg: var(--bc-success-bg);
+  --color-bc-warning: var(--bc-warning);
+  --color-bc-warning-bg: var(--bc-warning-bg);
 }
 
 @layer base {
@@ -136,6 +162,7 @@
   --ring: #0033cc;
   --bc-text-secondary: #1a1a1a;
   --bc-text-link: #0b3d91;
+  --disabled-foreground: #595959;
 }
 
 .high-contrast * {
@@ -158,7 +185,7 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }
@@ -174,8 +201,7 @@ body[data-guided-mode] .guided-options [role='option'] {
 /* BC Sans font-face */
 @font-face {
   font-family: 'BC Sans';
-  src: url('https://www2.gov.bc.ca/StaticWebResources/static/gov3/fonts/BCSans/BCsans-regular.woff2')
-    format('woff2');
+  src: url('@bcgov/bc-sans/fonts/BCSans-Regular.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -183,8 +209,7 @@ body[data-guided-mode] .guided-options [role='option'] {
 
 @font-face {
   font-family: 'BC Sans';
-  src: url('https://www2.gov.bc.ca/StaticWebResources/static/gov3/fonts/BCSans/BCSans-Bold.woff2')
-    format('woff2');
+  src: url('@bcgov/bc-sans/fonts/BCSans-Bold.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -192,8 +217,7 @@ body[data-guided-mode] .guided-options [role='option'] {
 
 @font-face {
   font-family: 'BC Sans';
-  src: url('https://www2.gov.bc.ca/StaticWebResources/static/gov3/fonts/BCSans/BCSans-Italic.woff2')
-    format('woff2');
+  src: url('@bcgov/bc-sans/fonts/BCSans-Italic.woff2') format('woff2');
   font-weight: 400;
   font-style: italic;
   font-display: swap;

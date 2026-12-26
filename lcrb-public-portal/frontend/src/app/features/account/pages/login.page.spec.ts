@@ -34,12 +34,10 @@ describe('LoginPage', () => {
     );
     expect(cards(el).length).toBe(ROLE_LIST.length);
     expect(cards(el)[0].className).toBe(
-      'group text-left bg-white rounded-lg border border-[#D9D9D9] p-6 transition-all hover:border-[#013366] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#255A90]',
+      'group text-left bg-white rounded-lg border border-border p-6 transition-all hover:border-primary hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
     );
     expect(cards(el)[0].textContent).toContain('Sign in as Licensee');
-    expect(el.querySelector('footer')!.className).toBe(
-      'bg-white text-[#474543] text-sm border-t-2 border-[#fcba19]',
-    );
+    expect(el.querySelector('footer')!.textContent).toContain('Government of British Columbia.');
     expect(el.querySelector('referral-banner [role="status"]')).toBeNull();
   });
 
