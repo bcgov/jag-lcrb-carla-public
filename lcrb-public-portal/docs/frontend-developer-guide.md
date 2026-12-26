@@ -296,6 +296,18 @@ The shared components are in `src/app/shared/ui/primitives/`. Use them in all fe
 5. If you add or change a shared component, add it to `e2e/component-page/component-page.ts`, with its states.
 6. Add your page to the list `PAGES` in `e2e/accessibility.spec.ts`.
 
+### Tabs that load data
+
+Angular creates the content of all tabs at once, and shows only the open tab. If a tab loads data, put its content in an `@if`. Then the content is created only when the user opens the tab:
+
+```html
+<div uiTabsContent value="history">
+  @if (tab() === 'history') {
+    <licence-history />
+  }
+</div>
+```
+
 ### Tests
 
 `make public-fe-e2e` does these checks for each page in the list:

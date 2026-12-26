@@ -1,4 +1,4 @@
-// Tabs with [(value)] on the root; only the active panel is rendered.
+// Tabs with [(value)] on the root; only the active panel is in the page. Angular still creates the content of the other panels.
 import {
   afterRenderEffect,
   booleanAttribute,

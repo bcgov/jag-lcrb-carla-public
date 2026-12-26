@@ -242,6 +242,57 @@ describe('select', () => {
   });
 });
 
+describe('select with options that change', () => {
+  @Component({
+    imports: [...SELECT],
+    template: `<span id="type-label">Licence type</span>
+      <ui-select value="1">
+        <button uiSelectTrigger id="trigger" aria-labelledby="type-label">
+          <span uiSelectValue placeholder="Choose"></span>
+        </button>
+        <ng-template uiSelectContent>
+          @if (label()) {
+            <ui-select-item value="1" [disabled]="disabled()">{{ label() }}</ui-select-item>
+          }
+        </ng-template>
+      </ui-select>`,
+  })
+  class Host {
+    label = signal('Food Primary');
+    disabled = signal(false);
+  }
+  const list = () => document.querySelector<HTMLElement>('.cdk-overlay-container [role="listbox"]');
+
+  it('shows the new text of the selected option while it is closed', async () => {
+    const { get, host, settle } = await render(Host);
+    expect(get('#trigger').textContent).toContain('Food Primary');
+    host.label.set('Restaurant');
+    await settle();
+    expect(get('#trigger').textContent).toContain('Restaurant');
+  });
+
+  it('names the list from aria-labelledby', async () => {
+    const { click } = await render(Host);
+    await click('#trigger');
+    expect(list()!.getAttribute('aria-label')).toBe('Licence type');
+  });
+
+  it.each([
+    ['is empty', '', false],
+    ['has only disabled options', 'Food Primary', true],
+  ])('Escape closes the list when it %s', async (_case, label, disabled) => {
+    const { get, press, host, settle } = await render(Host);
+    host.label.set(label);
+    host.disabled.set(disabled);
+    await settle();
+    await press(get('#trigger'), 'Enter');
+    expect(document.activeElement).toBe(list());
+    await press(list()!, 'Escape');
+    expect(list()).toBeNull();
+    expect(document.activeElement).toBe(get('#trigger'));
+  });
+});
+
 describe('input and text area', () => {
   @Component({
     imports: [Input, Textarea],

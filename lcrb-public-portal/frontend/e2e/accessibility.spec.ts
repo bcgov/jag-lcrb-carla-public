@@ -166,6 +166,14 @@ test('a tooltip stays open for the keyboard focus, and a click does not keep it 
   await expect(tooltip).toHaveCount(0);
 });
 
+test('an open select shows all options when there is room', async ({ page }) => {
+  await page.goto(COMPONENT_PAGE);
+  await page.getByLabel('Licence type').click();
+  for (const name of ['Food Primary', 'Liquor Primary', 'Cannabis Retail Store']) {
+    await expect(page.getByRole('option', { name })).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test('Tab leaves an open select in one step', async ({ page }) => {
   await page.goto(COMPONENT_PAGE);
   const select = page.getByLabel('Licence type');

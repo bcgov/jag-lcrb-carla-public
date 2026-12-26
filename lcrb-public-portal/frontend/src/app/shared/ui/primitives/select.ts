@@ -3,6 +3,7 @@ import { Overlay, type OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterEveryRender,
   afterNextRender,
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -62,11 +63,10 @@ export class SelectContent {
         [class]="contentClass()"
         style="display: flex; flex-direction: column; outline: none; box-sizing: border-box"
         [style.--select-trigger-width.px]="triggerWidth()"
-        [style.--select-trigger-height.px]="triggerHeight()"
         (keydown)="onListKeydown($event)"
       >
         <div
-          class="p-1 h-[var(--select-trigger-height)] w-full min-w-[var(--select-trigger-width)] scroll-my-1"
+          class="p-1 w-full min-w-[var(--select-trigger-width)] scroll-my-1"
           style="position: relative; flex: 1; overflow: hidden auto"
         >
           @if (content(); as c) {
@@ -96,7 +96,6 @@ export class Select {
   private overlayRef: OverlayRef | null = null;
   private triggerEl: HTMLElement | null = null;
   protected readonly triggerWidth = signal(0);
-  protected readonly triggerHeight = signal(0);
 
   protected readonly contentClass = computed(() =>
     cn(
@@ -127,7 +126,6 @@ export class Select {
     this.listLabel.set(accessibleLabel(this.triggerEl));
     const rect = this.triggerEl.getBoundingClientRect();
     this.triggerWidth.set(rect.width);
-    this.triggerHeight.set(rect.height);
     if (!this.overlayRef) {
       this.overlayRef = this.overlay.create({
         positionStrategy: this.overlay
@@ -156,10 +154,11 @@ export class Select {
       },
       { injector: this.injector },
     );
-    // Focus the selected item, or the first.
+    // Focus the selected item or the first one. Without an enabled item, focus the list, so that Escape works.
     setTimeout(() => {
       const items = this.items();
-      (items.find((i) => i.getAttribute('data-state') === 'checked') ?? items[0])?.focus();
+      const list = this.overlayRef?.overlayElement.querySelector<HTMLElement>('[role="listbox"]');
+      (items.find((i) => i.getAttribute('data-state') === 'checked') ?? items[0] ?? list)?.focus();
     });
   }
 
@@ -224,8 +223,13 @@ export class Select {
 
 /** The label of the field, used to name its list of options. */
 function accessibleLabel(trigger: HTMLElement): string | null {
+  const labelledBy = (trigger.getAttribute('aria-labelledby') ?? '')
+    .split(/\s+/)
+    .map((id) => document.getElementById(id)?.textContent?.trim())
+    .filter(Boolean)
+    .join(' ');
   const label = (trigger as HTMLButtonElement).labels?.[0]?.textContent?.trim();
-  return trigger.getAttribute('aria-label') ?? label ?? null;
+  return labelledBy || trigger.getAttribute('aria-label') || label || null;
 }
 
 @Component({
@@ -330,7 +334,8 @@ export class SelectItem {
   );
 
   constructor() {
-    afterNextRender(() =>
+    // After each render, because the text of an option can change.
+    afterEveryRender(() =>
       this.select.registerLabel(
         this.value(),
         this.textEl().nativeElement.textContent?.trim() ?? '',
