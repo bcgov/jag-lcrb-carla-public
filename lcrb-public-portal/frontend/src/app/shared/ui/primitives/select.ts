@@ -212,8 +212,11 @@ export class Select {
           ? Math.min(items.length - 1, current + 1)
           : Math.max(0, current - 1);
       items[next]?.focus();
-    } else if (event.key === 'Escape' || event.key === 'Tab') {
+    } else if (event.key === 'Escape') {
       event.preventDefault();
+      this.hide();
+    } else if (event.key === 'Tab') {
+      // The focus goes back to the trigger, and the browser then moves it to the next field.
       this.hide();
     }
   }

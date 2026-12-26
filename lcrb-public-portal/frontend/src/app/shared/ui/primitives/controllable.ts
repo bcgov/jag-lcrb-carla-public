@@ -1,12 +1,16 @@
 // Controlled or uncontrolled state: a bound value wins and a user action only emits; without a binding the component keeps its own state.
-import { ApplicationRef, computed, inject, signal, type Signal } from '@angular/core';
+import { ApplicationRef, computed, inject, linkedSignal, type Signal } from '@angular/core';
 
 export function controllable<T>(
   prop: Signal<T | undefined>,
   defaultProp: Signal<T>,
   onChange: (value: T) => void,
 ) {
-  const own = signal<{ value: T } | null>(null);
+  // Each change of the binding drops the own state, so a page can also clear the value.
+  const own = linkedSignal<T | undefined, { value: T } | null>({
+    source: prop,
+    computation: () => null,
+  });
   const value = computed<T>(() => {
     const bound = prop();
     if (bound !== undefined) {

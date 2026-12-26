@@ -1,13 +1,18 @@
 // Tabs with [(value)] on the root; only the active panel is rendered.
 import {
+  afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
+  contentChildren,
   Directive,
   ElementRef,
+  forwardRef,
   inject,
   input,
   model,
+  signal,
 } from '@angular/core';
 import { cn } from '@shared/util/utils';
 import { ClassMerge } from '@shared/util/class-merge';
@@ -28,6 +33,19 @@ export class Tabs {
   readonly userClass = input<string | undefined>(undefined, { alias: 'class' });
   readonly baseId = `ui-tabs-${++tabsId}`;
   protected readonly hostClass = computed(() => cn('flex flex-col gap-2', this.userClass()));
+  private readonly triggers = contentChildren(
+    forwardRef(() => TabsTrigger),
+    { descendants: true },
+  );
+  /** The one tab that the Tab key reaches: the open tab, or the first enabled one. */
+  readonly tabStop = signal<TabsTrigger | undefined>(undefined);
+
+  constructor() {
+    afterRenderEffect(() => {
+      const enabled = this.triggers().filter((trigger) => !trigger.disabled());
+      this.tabStop.set(enabled.find((t) => t.value() === this.value()) ?? enabled[0]);
+    });
+  }
 }
 
 @Directive({
@@ -73,11 +91,12 @@ export class TabsList extends ClassMerge {
     role: 'tab',
     'data-slot': 'tabs-trigger',
     'data-orientation': 'horizontal',
-    '[attr.id]': 'id() ?? tabs.baseId + "-trigger-" + value()',
+    '[attr.id]': 'tabs.baseId + "-trigger-" + value()',
     '[attr.aria-controls]': 'tabs.baseId + "-content-" + value()',
     '[attr.aria-selected]': 'active() ? "true" : "false"',
     '[attr.data-state]': 'active() ? "active" : "inactive"',
-    '[attr.tabindex]': 'active() ? null : -1',
+    '[attr.tabindex]': 'tabs.tabStop() === this ? 0 : -1',
+    '[disabled]': 'disabled()',
     '(mousedown)': 'onMousedown($event)',
     '(click)': 'tabs.value.set(value())',
   },
@@ -85,8 +104,7 @@ export class TabsList extends ClassMerge {
 export class TabsTrigger extends ClassMerge {
   protected readonly tabs = inject(Tabs);
   readonly value = input.required<string>();
-  /** A consumer id overrides the generated one. */
-  readonly id = input<string | undefined>(undefined);
+  readonly disabled = input(false, { transform: booleanAttribute });
   protected readonly active = computed(() => this.tabs.value() === this.value());
   protected onMousedown(event: MouseEvent): void {
     if (event.button === 0 && !event.ctrlKey) {
@@ -107,7 +125,7 @@ export class TabsTrigger extends ClassMerge {
     'data-slot': 'tabs-content',
     'data-orientation': 'horizontal',
     tabindex: '0',
-    '[attr.id]': 'id() ?? tabs.baseId + "-content-" + value()',
+    '[attr.id]': 'tabs.baseId + "-content-" + value()',
     '[attr.aria-labelledby]': 'tabs.baseId + "-trigger-" + value()',
     '[attr.data-state]': 'active() ? "active" : "inactive"',
     '[hidden]': '!active()',
@@ -120,7 +138,6 @@ export class TabsTrigger extends ClassMerge {
 export class TabsContent {
   protected readonly tabs = inject(Tabs);
   readonly value = input.required<string>();
-  readonly id = input<string | undefined>(undefined);
   readonly userClass = input<string | undefined>(undefined, { alias: 'class' });
   protected readonly active = computed(() => this.tabs.value() === this.value());
   protected readonly hostClass = computed(() =>

@@ -28,7 +28,7 @@ async function render<T>(host: new () => T) {
     get(selector).click();
     await settle();
   };
-  return { host: fixture.componentInstance, get, press, click };
+  return { host: fixture.componentInstance, get, press, click, settle };
 }
 
 afterEach(() => {
@@ -127,6 +127,46 @@ describe('radio group', () => {
   });
 });
 
+describe('radio group tab stop', () => {
+  @Component({
+    imports: [...RADIO_GROUP],
+    template: `<div uiRadioGroup aria-label="Choice" [value]="choice()">
+      @for (item of items(); track item.value) {
+        <button
+          uiRadioGroupItem
+          [attr.aria-label]="item.value"
+          [value]="item.value"
+          [disabled]="item.disabled"
+        ></button>
+      }
+    </div>`,
+  })
+  class Host {
+    choice = signal<string | undefined>(undefined);
+    items = signal([
+      { value: 'a', disabled: true },
+      { value: 'b', disabled: false },
+      { value: 'c', disabled: false },
+    ]);
+  }
+  const tabStops = () =>
+    [...document.querySelectorAll('[role="radio"][tabindex="0"]')].map((r) =>
+      r.getAttribute('aria-label'),
+    );
+
+  it.each([
+    ['nothing is selected', undefined, 'b'],
+    ['the selected item is disabled', 'a', 'b'],
+    ['the value matches no item', 'x', 'b'],
+    ['an enabled item is selected', 'c', 'c'],
+  ])('is one enabled item when %s', async (_case, choice, expected) => {
+    const { host, settle } = await render(Host);
+    host.choice.set(choice);
+    await settle();
+    expect(tabStops()).toEqual([expected]);
+  });
+});
+
 describe('select', () => {
   @Component({
     imports: [...SELECT],
@@ -171,6 +211,25 @@ describe('select', () => {
     expect(host.value()).toBe('2');
     expect(trigger.textContent).toContain('Licence two');
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('shows the placeholder again when the page clears the value', async () => {
+    const { get, press, host, settle } = await render(Host);
+    await press(get('#trigger'), 'Enter');
+    await press(options()[0], 'Enter');
+    expect(get('#trigger').textContent).toContain('Licence one');
+    host.value.set(undefined);
+    await settle();
+    expect(get('#trigger').textContent).toContain('Choose a licence');
+  });
+
+  it('Tab closes the list and does not stop the browser', async () => {
+    const { get, press } = await render(Host);
+    await press(get('#trigger'), 'Enter');
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    options()[0].dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(get('#trigger'));
   });
 
   it('Escape closes the list and keeps the value', async () => {

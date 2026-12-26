@@ -114,8 +114,8 @@ describe('tabs', () => {
     imports: [...TABS],
     template: `<div uiTabs [(value)]="tab">
       <div uiTabsList aria-label="Sections">
-        <button uiTabsTrigger value="a" id="ta">A</button>
-        <button uiTabsTrigger value="b" id="tb">B</button>
+        <button uiTabsTrigger class="ta" value="a">A</button>
+        <button uiTabsTrigger class="tb" value="b">B</button>
       </div>
       <div uiTabsContent value="a">Panel A</div>
       <div uiTabsContent value="b">Panel B</div>
@@ -129,18 +129,48 @@ describe('tabs', () => {
     const { get, host, settle } = await render(Host);
     const panel = (tab: string) =>
       document.getElementById(get(tab).getAttribute('aria-controls')!)!;
-    expect(get('#ta').getAttribute('aria-selected')).toBe('true');
-    expect(panel('#ta').textContent).toContain('Panel A');
-    expect(panel('#ta').getAttribute('role')).toBe('tabpanel');
-    expect(panel('#tb').hidden).toBe(true);
-    get('#ta').focus();
-    get('#ta').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(get('.ta').getAttribute('aria-selected')).toBe('true');
+    expect(panel('.ta').textContent).toContain('Panel A');
+    expect(panel('.ta').getAttribute('role')).toBe('tabpanel');
+    expect(panel('.ta').getAttribute('aria-labelledby')).toBe(get('.ta').id);
+    expect(panel('.tb').hidden).toBe(true);
+    get('.ta').focus();
+    get('.ta').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await settle();
     expect(host.tab()).toBe('b');
-    expect(document.activeElement).toBe(get('#tb'));
-    expect(panel('#tb').textContent).toContain('Panel B');
-    expect(panel('#ta').hidden).toBe(true);
+    expect(document.activeElement).toBe(get('.tb'));
+    expect(panel('.tb').textContent).toContain('Panel B');
+    expect(panel('.ta').hidden).toBe(true);
   });
+});
+
+describe('tabs without a selected tab', () => {
+  @Component({
+    imports: [...TABS],
+    template: `<div uiTabs [value]="tab()">
+      <div uiTabsList aria-label="Sections">
+        <button uiTabsTrigger value="a" disabled>A</button>
+        <button uiTabsTrigger value="b">B</button>
+        <button uiTabsTrigger value="c">C</button>
+      </div>
+    </div>`,
+  })
+  class Host {
+    tab = signal<string | undefined>(undefined);
+  }
+
+  it.each([undefined, 'a', 'x'])(
+    'the first enabled tab takes the focus (value %s)',
+    async (tab) => {
+      const { host, settle } = await render(Host);
+      host.tab.set(tab);
+      await settle();
+      const stops = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].filter(
+        (t) => t.tabIndex === 0,
+      );
+      expect(stops.map((t) => t.textContent)).toEqual(['B']);
+    },
+  );
 });
 
 describe('alert dialog', () => {
@@ -177,22 +207,47 @@ describe('alert dialog', () => {
 describe('tooltip', () => {
   @Component({
     imports: [Tooltip],
-    template: `<button id="help" [uiTooltip]="tip" delayDuration="0">Help</button>
+    template: `<button id="help" aria-describedby="fee-note" [uiTooltip]="tip" delayDuration="0">
+        Help
+      </button>
       <ng-template #tip>More details</ng-template>`,
   })
   class Host {}
   const tip = () => document.querySelector<HTMLElement>('[role="tooltip"]');
+  /** The test environment does not report `:focus-visible`; the browser tests check the real one. */
+  const focusWithKeyboard = (el: HTMLElement) => {
+    vi.spyOn(el, 'matches').mockReturnValue(true);
+    el.focus();
+  };
 
   it('opens on focus, describes its trigger, and Escape closes it', async () => {
     const { get, settle } = await render(Host);
-    get('#help').dispatchEvent(new FocusEvent('focus'));
+    focusWithKeyboard(get('#help'));
     await settle();
     expect(tip()!.textContent).toContain('More details');
-    expect(get('#help').getAttribute('aria-describedby')).toBe(tip()!.id);
+    expect(get('#help').getAttribute('aria-describedby')).toBe(`fee-note ${tip()!.id}`);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await settle();
     expect(tip()).toBeNull();
     expect(document.querySelectorAll('ui-tooltip-content').length).toBe(0);
+    expect(get('#help').getAttribute('aria-describedby')).toBe('fee-note');
+  });
+
+  it('stays open while the trigger has the focus or the pointer', async () => {
+    const { get, settle } = await render(Host);
+    const help = get('#help');
+    focusWithKeyboard(help);
+    help.dispatchEvent(new Event('pointerenter'));
+    help.dispatchEvent(new Event('pointerleave'));
+    await settle(200);
+    expect(tip()).not.toBeNull();
+    help.dispatchEvent(new Event('pointerenter'));
+    help.blur();
+    await settle(200);
+    expect(tip()).not.toBeNull();
+    help.dispatchEvent(new Event('pointerleave'));
+    await settle(200);
+    expect(tip()).toBeNull();
   });
 
   it('stays open while the pointer is on the tooltip', async () => {

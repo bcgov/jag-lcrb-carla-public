@@ -84,7 +84,8 @@ test('open lists, dialogs and tooltips have no violations', async ({ page }) => 
   await expectNoViolations(page);
   await page.getByRole('button', { name: 'Keep' }).click();
 
-  await page.getByRole('button', { name: 'Fees' }).focus();
+  await expect(page.getByRole('button', { name: 'Open alert dialog' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('tooltip')).toBeVisible();
   await expectNoViolations(page);
 });
@@ -140,6 +141,45 @@ test('the select works with the keyboard only', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(select).toHaveText('Liquor Primary');
   await expect(select).toBeFocused();
+});
+
+test('a tooltip stays open for the keyboard focus, and a click does not keep it open', async ({
+  page,
+}) => {
+  await page.goto(COMPONENT_PAGE);
+  const fees = page.getByRole('button', { name: 'Fees' });
+  const tooltip = page.getByRole('tooltip');
+  await page.getByRole('button', { name: 'Open alert dialog' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(fees).toBeFocused();
+  await expect(tooltip).toBeVisible();
+  await fees.hover();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(400);
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press('Shift+Tab');
+  await expect(tooltip).toHaveCount(0);
+
+  await fees.click();
+  await page.mouse.move(0, 0);
+  await expect(fees).toBeFocused();
+  await expect(tooltip).toHaveCount(0);
+});
+
+test('Tab leaves an open select in one step', async ({ page }) => {
+  await page.goto(COMPONENT_PAGE);
+  const select = page.getByLabel('Licence type');
+  for (const [key, next] of [
+    ['Tab', '#checkbox-default'],
+    ['Shift+Tab', '#textarea-error'],
+  ]) {
+    await select.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('option', { name: 'Food Primary' })).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(page.locator(next)).toBeFocused();
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+  }
 });
 
 test('the accessibility bar changes the text size and the contrast, and keeps them', async ({

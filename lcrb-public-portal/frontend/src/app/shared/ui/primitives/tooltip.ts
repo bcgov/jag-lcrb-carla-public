@@ -78,12 +78,11 @@ const CLOSE_DELAY_MS = 150;
   host: {
     'data-slot': 'tooltip-trigger',
     '[attr.data-state]': 'open() ? "delayed-open" : "closed"',
-    '(pointerenter)': 'scheduleOpen()',
-    '[attr.aria-describedby]': 'open() ? id : null',
-    '(pointerleave)': 'scheduleClose()',
+    '(pointerenter)': 'onHover(true)',
+    '(pointerleave)': 'onHover(false)',
     '(document:keydown.escape)': 'close()',
-    '(focus)': 'show()',
-    '(blur)': 'close()',
+    '(focus)': 'onFocus(true)',
+    '(blur)': 'onFocus(false)',
   },
 })
 export class Tooltip {
@@ -97,6 +96,9 @@ export class Tooltip {
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private overlayRef: OverlayRef | null = null;
   private contentRef: ComponentRef<TooltipContent> | null = null;
+  private focused = false;
+  /** The pointer is on the trigger or on the tooltip. */
+  private hovered = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -106,14 +108,34 @@ export class Tooltip {
     });
   }
 
-  protected scheduleOpen(): void {
-    this.clearTimer();
-    this.timer = setTimeout(() => this.show(), this.delayDuration());
+  protected onHover(on: boolean): void {
+    this.hovered = on;
+    if (on && !this.open()) {
+      this.clearTimer();
+      this.timer = setTimeout(() => this.show(), this.delayDuration());
+    } else {
+      this.closeWhenLeft();
+    }
   }
 
-  protected scheduleClose(): void {
-    this.clearTimer();
-    this.timer = setTimeout(() => this.close(), CLOSE_DELAY_MS);
+  protected onFocus(on: boolean): void {
+    // Only the keyboard focus, so a click does not keep the tooltip open.
+    this.focused = on && this.el.matches(':focus-visible');
+    if (this.focused) {
+      this.show();
+    } else {
+      this.closeWhenLeft();
+    }
+  }
+
+  /** Closes after a short time, if the trigger has no keyboard focus and no pointer. */
+  private closeWhenLeft(): void {
+    if (!this.focused && !this.hovered) {
+      this.clearTimer();
+      this.timer = setTimeout(() => this.close(), CLOSE_DELAY_MS);
+    } else if (this.open()) {
+      this.clearTimer();
+    }
   }
 
   private clearTimer(): void {
@@ -139,11 +161,12 @@ export class Tooltip {
     this.contentRef = ref;
     ref.setInput('content', this.uiTooltip());
     ref.setInput('id', this.id);
-    ref.instance.hovered.subscribe((on) => (on ? this.clearTimer() : this.scheduleClose()));
+    ref.instance.hovered.subscribe((on) => this.onHover(on));
     ref.setInput('extraClass', this.tooltipClass());
     ref.changeDetectorRef.detectChanges();
     this.overlayRef.attach(new TemplatePortal(ref.instance.panel(), this.vcr));
     this.open.set(true);
+    this.describe(true);
   }
 
   protected close(): void {
@@ -152,5 +175,21 @@ export class Tooltip {
     this.contentRef?.destroy();
     this.contentRef = null;
     this.open.set(false);
+    this.describe(false);
+  }
+
+  /** Adds or removes the tooltip in the description, and keeps the other parts. */
+  private describe(on: boolean): void {
+    const ids = (this.el.getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .filter((id) => id && id !== this.id);
+    if (on) {
+      ids.push(this.id);
+    }
+    if (ids.length) {
+      this.el.setAttribute('aria-describedby', ids.join(' '));
+    } else {
+      this.el.removeAttribute('aria-describedby');
+    }
   }
 }
