@@ -45,7 +45,7 @@ function timeAgo(iso: string): string {
         uiPopoverTrigger
         variant="ghost"
         size="icon"
-        class="relative text-[#013366] hover:bg-[#f2f2f2]"
+        class="relative text-primary hover:bg-secondary"
         [attr.aria-label]="
           'Notifications' + (feed().unread > 0 ? ', ' + feed().unread + ' unread' : '')
         "
@@ -53,7 +53,7 @@ function timeAgo(iso: string): string {
         <svg lucide="Bell" class="h-5 w-5"></svg>
         @if (feed().unread > 0) {
           <span
-            class="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#D8292F] px-1 text-[11px] font-semibold text-white"
+            class="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[0.6875rem] font-semibold text-white"
           >
             {{ feed().unread > 9 ? '9+' : feed().unread }}
           </span>
@@ -67,7 +67,7 @@ function timeAgo(iso: string): string {
               <button
                 type="button"
                 (click)="feed().markAll()"
-                class="flex items-center gap-1 text-xs font-medium text-[#013366] hover:underline"
+                class="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
               >
                 <svg lucide="CheckCheck" class="h-3.5 w-3.5"></svg> Mark all read
               </button>
@@ -78,7 +78,7 @@ function timeAgo(iso: string): string {
                 (click)="toggleMuted()"
                 [attr.aria-pressed]="muted()"
                 [title]="muted() ? 'Notice chime is off' : 'Notice chime is on'"
-                class="text-muted-foreground transition-colors hover:text-[#013366]"
+                class="text-muted-foreground transition-colors hover:text-primary"
               >
                 @if (muted()) {
                   <svg lucide="VolumeX" class="h-4 w-4"></svg>
@@ -106,7 +106,7 @@ function timeAgo(iso: string): string {
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center justify-between gap-2">
                         <span
-                          class="text-[11px] font-medium uppercase tracking-wide text-[#38598A]"
+                          class="text-[0.6875rem] font-medium uppercase tracking-wide text-bc-blue-light"
                           >{{ item.categoryLabel }}</span
                         >
                         <span class="shrink-0 text-xs text-muted-foreground">{{
@@ -138,7 +138,7 @@ function timeAgo(iso: string): string {
         <div class="border-t bg-popover px-4 py-2.5">
           <a
             [routerLink]="path('dashboard.notices')"
-            class="block text-center text-xs font-medium text-[#013366] hover:underline"
+            class="block text-center text-xs font-medium text-primary hover:underline"
             >View all notices</a
           >
         </div>
@@ -171,7 +171,7 @@ export class NotificationBell {
   }
 
   protected dotClass(read: boolean): string {
-    return cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', read ? 'bg-transparent' : 'bg-[#D8292F]');
+    return cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', read ? 'bg-transparent' : 'bg-destructive');
   }
 
   protected titleClass(read: boolean): string {

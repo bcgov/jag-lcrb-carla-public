@@ -24,13 +24,13 @@ const GROUP_ORDER: SearchKind[] = ['licence', 'application', 'sep', 'lg-referral
     <button
       type="button"
       (click)="open.set(true)"
-      class="flex items-center gap-2 rounded-md border border-[#dbdcdc] bg-white px-3 py-1.5 text-sm text-[#606060] transition-colors hover:bg-[#f2f2f2] hover:text-[#013366]"
-      aria-label="Search the portal"
+      class="flex items-center gap-2 rounded-md border border-border bg-white px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-primary"
     >
+      <span class="sr-only lg:hidden">Search the portal</span>
       <svg lucide="Search" class="h-4 w-4" aria-hidden="true"></svg>
       <span class="hidden lg:inline">Search…</span>
       <kbd
-        class="hidden lg:inline rounded bg-[#f2f2f2] px-1.5 py-0.5 text-xs font-medium text-[#606060]"
+        class="hidden lg:inline rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
         >⌘K</kbd
       >
     </button>

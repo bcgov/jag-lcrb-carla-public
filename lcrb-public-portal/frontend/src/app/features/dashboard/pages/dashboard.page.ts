@@ -93,7 +93,7 @@ const buildReminderItems = (unreadNoticeCount: number): ReminderContextItem[] =>
 
           <!-- AI Prompt Section -->
           <div class="text-center mb-12">
-            <h2 class="text-2xl md:text-3xl font-medium text-[#38598A] italic mb-8">
+            <h2 class="text-2xl md:text-3xl font-medium text-bc-blue-light italic mb-8">
               What would you like to do today?
             </h2>
 
@@ -169,7 +169,7 @@ const buildReminderItems = (unreadNoticeCount: number): ReminderContextItem[] =>
               <h3 class="text-lg font-semibold text-foreground">Recent Activity</h3>
               <a
                 [href]="path('applications.list')"
-                class="inline-flex items-center gap-1 text-sm font-medium text-[#013366] hover:underline"
+                class="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
               >
                 View all applications
                 <svg lucide="ArrowRight" class="h-4 w-4"></svg>

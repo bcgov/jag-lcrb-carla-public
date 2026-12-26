@@ -9,7 +9,7 @@ import { RouterLink } from '@angular/router';
   host: { style: 'display: contents' },
   template: `
     <div class="min-h-screen flex flex-col bg-background">
-      <div class="bg-[#013366] border-b-2 border-[#FCBA19]">
+      <div class="bg-primary border-b-2 border-bc-gold">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <a routerLink="/" class="text-white font-semibold hover:underline"
             >Liquor and Cannabis Licensing Portal</a
@@ -22,7 +22,7 @@ import { RouterLink } from '@angular/router';
         class="flex-1 flex items-center justify-center px-4 py-16 focus:outline-none"
       >
         <div class="max-w-lg w-full text-center">
-          <p class="text-5xl font-bold text-[#013366]">404</p>
+          <p class="text-5xl font-bold text-primary">404</p>
           <h1 class="mt-4 text-2xl font-semibold text-foreground text-balance">
             We couldn't find that page
           </h1>
@@ -33,7 +33,7 @@ import { RouterLink } from '@angular/router';
           <div class="mt-8">
             <a
               routerLink="/"
-              class="inline-block rounded-md bg-[#013366] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#012a52] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FCBA19] focus-visible:ring-offset-2"
+              class="inline-block rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-bc-gold focus-visible:ring-offset-2"
               >Go to home page</a
             >
           </div>

@@ -9,7 +9,7 @@ import { RouteErrorState } from './route-error';
   template: `
     <div class="min-h-screen flex flex-col bg-background">
       <!-- Minimal brand bar (no context dependencies) -->
-      <div class="bg-[#013366] border-b-2 border-[#FCBA19]">
+      <div class="bg-primary border-b-2 border-bc-gold">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <span class="text-white font-semibold">Liquor and Cannabis Licensing Portal</span>
         </div>
@@ -22,10 +22,10 @@ import { RouteErrorState } from './route-error';
       >
         <div class="max-w-lg w-full text-center">
           <div
-            class="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-[#F4E1E2]"
+            class="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-bc-danger-bg"
           >
             <svg
-              class="h-7 w-7 text-[#CE3E39]"
+              class="h-7 w-7 text-destructive"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -52,13 +52,13 @@ import { RouteErrorState } from './route-error';
             <button
               type="button"
               (click)="state.reset()"
-              class="w-full sm:w-auto rounded-md bg-[#013366] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#012a52] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FCBA19] focus-visible:ring-offset-2"
+              class="w-full sm:w-auto rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-bc-gold focus-visible:ring-offset-2"
             >
               Try again
             </button>
             <a
               href="./"
-              class="w-full sm:w-auto rounded-md border border-[#013366] px-5 py-2.5 text-sm font-medium text-[#013366] hover:bg-[#013366]/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FCBA19] focus-visible:ring-offset-2"
+              class="w-full sm:w-auto rounded-md border border-primary px-5 py-2.5 text-sm font-medium text-primary hover:bg-primary/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-bc-gold focus-visible:ring-offset-2"
               >Go to home page</a
             >
           </div>

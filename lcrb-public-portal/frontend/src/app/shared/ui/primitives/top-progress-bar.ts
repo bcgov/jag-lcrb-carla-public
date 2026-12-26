@@ -20,7 +20,7 @@ import { doneProgress, startProgress, subscribeProgress } from '@core/progress/p
       aria-hidden="true"
     >
       <div
-        class="h-full bg-[#FCBA19] shadow-[0_0_8px_rgba(252,186,25,0.7)] transition-[width] duration-200 ease-out"
+        class="h-full bg-bc-gold shadow-[0_0_8px] shadow-bc-gold/70 transition-[width] duration-200 ease-out"
         [style.width.%]="round(progress() * 100)"
       ></div>
     </div>

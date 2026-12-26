@@ -113,16 +113,16 @@ const ANNOUNCEMENTS_NAV: NavLink = { name: 'Announcements', href: path('dashboar
       <bc-accessibility-bar />
 
       <!-- Top bar with BC Gov branding — white surface per the BC Gov Design System -->
-      <div class="bg-white text-[#2d2d2d] border-b border-[#dbdcdc]">
+      <div class="bg-white text-foreground border-b border-border">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="flex items-center justify-between h-16 md:h-20">
+          <div class="flex items-center justify-between min-h-16 py-2">
             <a
               [routerLink]="roleConfig().home"
-              class="flex items-center gap-3 md:gap-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#255A90] rounded"
+              class="flex items-center gap-3 md:gap-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring rounded"
             >
               <bc-logo />
               <span
-                class="text-base md:text-lg lg:text-xl font-semibold tracking-tight text-[#013366] border-l border-[#dbdcdc] pl-3 md:pl-4"
+                class="text-base md:text-lg lg:text-xl xl:text-2xl leading-tight font-bold text-foreground border-l border-border pl-3 md:pl-4"
               >
                 Liquor and Cannabis Licensing
               </span>
@@ -132,7 +132,7 @@ const ANNOUNCEMENTS_NAV: NavLink = { name: 'Announcements', href: path('dashboar
             <div class="hidden md:flex items-center gap-3">
               <global-search />
               <span
-                class="rounded-full bg-[#013366] text-white px-3 py-1 text-xs font-medium uppercase tracking-wide"
+                class="rounded-full bg-primary text-white px-3 py-1 text-xs font-medium uppercase tracking-wide"
               >
                 {{ roleConfig().shortLabel }}
               </span>
@@ -140,18 +140,18 @@ const ANNOUNCEMENTS_NAV: NavLink = { name: 'Announcements', href: path('dashboar
               <button
                 uiButton
                 variant="ghost"
-                class="text-[#2d2d2d] hover:bg-[#f2f2f2] gap-2 h-auto py-2"
+                class="text-foreground hover:bg-secondary gap-2 h-auto py-2"
                 [uiDropdownMenuTrigger]="userMenu"
                 align="end"
               >
                 <div
-                  class="w-8 h-8 rounded bg-[#013366] text-white flex items-center justify-center text-sm font-medium"
+                  class="w-8 h-8 rounded bg-primary text-white flex items-center justify-center text-sm font-medium"
                 >
                   {{ initials() }}
                 </div>
-                <div class="text-left">
+                <div class="sr-only text-left lg:not-sr-only">
                   <div class="text-sm font-medium">{{ displayName() }}</div>
-                  <div class="text-xs text-[#606060]">{{ displayOrg() }}</div>
+                  <div class="text-xs text-muted-foreground">{{ displayOrg() }}</div>
                 </div>
                 <svg lucide="ChevronDown" class="h-4 w-4"></svg>
               </button>
@@ -178,7 +178,7 @@ const ANNOUNCEMENTS_NAV: NavLink = { name: 'Announcements', href: path('dashboar
                 uiSheetTrigger
                 variant="ghost"
                 size="icon"
-                class="md:hidden text-[#013366] hover:bg-[#f2f2f2]"
+                class="md:hidden text-primary hover:bg-secondary"
               >
                 <svg lucide="Menu" class="h-6 w-6"></svg>
                 <span class="sr-only">Open menu</span>
@@ -186,44 +186,45 @@ const ANNOUNCEMENTS_NAV: NavLink = { name: 'Announcements', href: path('dashboar
               <ui-sheet-content
                 *uiSheetPortal
                 side="right"
-                class="w-80 bg-white text-[#2d2d2d] border-l border-[#dbdcdc]"
+                class="w-80 overflow-y-auto bg-white p-4 text-foreground border-l border-border"
               >
-                <div class="flex flex-col h-full">
-                  <div class="flex items-center justify-between mb-8">
-                    <span class="text-lg font-semibold text-[#013366]">Menu</span>
-                  </div>
+                <div class="flex min-h-full flex-col">
+                  <h2 uiSheetTitle class="mb-6 text-lg font-bold text-foreground">Menu</h2>
 
-                  <div class="p-4 bg-[#f2f2f2] border border-[#dbdcdc] rounded-lg mb-6">
+                  <div class="p-4 bg-secondary border border-border rounded-lg mb-6">
                     <div class="flex items-center gap-3">
                       <div
-                        class="w-10 h-10 rounded bg-[#013366] text-white flex items-center justify-center font-bold"
+                        class="w-10 h-10 rounded bg-primary text-white flex items-center justify-center font-bold"
                       >
                         {{ initials() }}
                       </div>
                       <div>
-                        <div class="font-medium text-[#2d2d2d]">{{ displayName() }}</div>
-                        <div class="text-sm text-[#606060]">{{ roleConfig().shortLabel }}</div>
+                        <div class="font-medium text-foreground">{{ displayName() }}</div>
+                        <div class="text-sm text-muted-foreground">
+                          {{ roleConfig().shortLabel }}
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  <nav class="flex flex-col gap-1">
+                  <nav aria-label="Main" class="flex flex-col gap-1">
                     @for (item of navigation(); track item.name) {
                       @if (asGroup(item); as group) {
                         <div class="mt-2">
                           <div
-                            class="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-[#606060]"
+                            class="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
                           >
                             {{ group.name }}
                           </div>
                           @for (child of group.children; track child.name) {
                             <a
                               [routerLink]="child.href"
+                              [attr.aria-current]="isActive(child.href) ? 'page' : null"
                               [class]="
                                 'flex items-center px-4 py-3 pl-6 rounded-lg transition-colors ' +
                                 (isActive(child.href)
-                                  ? 'bg-[#FCBA19] text-[#013366] font-medium'
-                                  : 'text-[#2d2d2d] hover:bg-[#f2f2f2]')
+                                  ? 'bg-primary text-white font-medium'
+                                  : 'text-foreground hover:bg-secondary')
                               "
                               (click)="mobileMenuOpen.set(false)"
                               >{{ child.name }}</a
@@ -233,11 +234,12 @@ const ANNOUNCEMENTS_NAV: NavLink = { name: 'Announcements', href: path('dashboar
                       } @else {
                         <a
                           [routerLink]="asLink(item).href"
+                          [attr.aria-current]="isActive(asLink(item).href) ? 'page' : null"
                           [class]="
                             'flex items-center justify-between px-4 py-3 rounded-lg transition-colors ' +
                             (isActive(asLink(item).href)
-                              ? 'bg-[#FCBA19] text-[#013366] font-medium'
-                              : 'text-[#2d2d2d] hover:bg-[#f2f2f2]')
+                              ? 'bg-primary text-white font-medium'
+                              : 'text-foreground hover:bg-secondary')
                           "
                           (click)="mobileMenuOpen.set(false)"
                         >
@@ -251,17 +253,17 @@ const ANNOUNCEMENTS_NAV: NavLink = { name: 'Announcements', href: path('dashboar
                     }
                   </nav>
 
-                  <div class="mt-auto pt-6 border-t border-[#dbdcdc]">
+                  <div class="mt-auto pt-6 border-t border-border">
                     <a
                       [routerLink]="path('account.settings')"
-                      class="block px-4 py-3 text-[#2d2d2d] hover:bg-[#f2f2f2] rounded-lg"
+                      class="block px-4 py-3 text-foreground hover:bg-secondary rounded-lg"
                       (click)="mobileMenuOpen.set(false)"
                       >Account Settings</a
                     >
                     <button
                       type="button"
                       (click)="handleSignOut()"
-                      class="block w-full text-left px-4 py-3 text-[#a12622] hover:bg-[#f2f2f2] rounded-lg"
+                      class="block w-full text-left px-4 py-3 text-destructive hover:bg-secondary rounded-lg"
                     >
                       Sign Out
                     </button>
@@ -274,19 +276,22 @@ const ANNOUNCEMENTS_NAV: NavLink = { name: 'Announcements', href: path('dashboar
       </div>
 
       <!-- Navigation bar — white surface with gold accent per the BC Gov Design System -->
-      <nav class="hidden md:block bg-white text-[#2d2d2d] border-b-2 border-[#fcba19]">
+      <nav
+        aria-label="Main"
+        class="hidden md:block bg-white text-foreground border-b-2 border-bc-gold"
+      >
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="flex items-center gap-1 h-12">
+          <div class="flex min-h-12 flex-wrap items-center gap-1 py-1">
             @for (item of navigation(); track item.name) {
               @if (asGroup(item); as group) {
                 <button
                   type="button"
                   [attr.aria-current]="groupActive(group) ? 'page' : null"
                   [class]="
-                    'flex items-center gap-1 px-4 py-2 rounded text-sm font-medium transition-colors ' +
+                    'flex min-h-10 items-center gap-1 px-4 py-2 rounded text-sm font-medium transition-colors ' +
                     (groupActive(group)
-                      ? 'bg-[#013366] text-white'
-                      : 'text-[#013366] hover:bg-[#f2f2f2]')
+                      ? 'bg-primary text-white'
+                      : 'text-primary hover:bg-secondary')
                   "
                   [uiDropdownMenuTrigger]="groupMenu"
                   align="start"
@@ -306,10 +311,10 @@ const ANNOUNCEMENTS_NAV: NavLink = { name: 'Announcements', href: path('dashboar
                   [routerLink]="asLink(item).href"
                   [attr.aria-current]="isActive(asLink(item).href) ? 'page' : null"
                   [class]="
-                    'relative flex items-center gap-2 px-4 py-2 rounded text-sm font-medium transition-colors ' +
+                    'relative flex min-h-10 items-center gap-2 px-4 py-2 rounded text-sm font-medium transition-colors ' +
                     (isActive(asLink(item).href)
-                      ? 'bg-[#013366] text-white'
-                      : 'text-[#013366] hover:bg-[#f2f2f2]')
+                      ? 'bg-primary text-white'
+                      : 'text-primary hover:bg-secondary')
                   "
                 >
                   {{ item.name }}
@@ -328,7 +333,7 @@ const ANNOUNCEMENTS_NAV: NavLink = { name: 'Announcements', href: path('dashboar
     <ng-template #badge let-link>
       @if (link.href === announcementsHref && unreadAnnouncements() > 0) {
         <span
-          class="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#D8292F] px-1.5 text-xs font-semibold text-white"
+          class="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-semibold text-white"
         >
           {{ unreadAnnouncements() }}
           <span class="sr-only"> new announcements</span>

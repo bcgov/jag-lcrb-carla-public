@@ -13,6 +13,7 @@
 - [Security headers and the CSP](#security-headers-and-the-csp)
 - [Update the API client](#update-the-api-client)
 - [API errors](#api-errors)
+- [Shared components and accessibility](#shared-components-and-accessibility)
 - [Adding a feature](#adding-a-feature)
 - [Common issues](#common-issues)
 
@@ -98,7 +99,8 @@ Run from `lcrb-public-portal/`, where the `Makefile` is.
 - `nginx/templates/default.conf.template`: the `/lcrb…/` prefix rewrite (see [Base path](#base-path)), SPA fallback, `/healthz` for the container and `/nginx_status`, the legacy probe path still used by the deployment manifests, and the `/api/` proxy to `BACKEND_URL`. The image entrypoint renders it into `conf.d` at start and substitutes only `BACKEND_URL`. Hashed JS, CSS and fonts are cached for a year; images in `public/` keep stable names, so they are served with `no-cache` and revalidate.
 - `nginx/security-headers.conf`: the security headers of the pages and assets. Each location that sets its own header must include it, because nginx drops inherited headers there.
 - `proxy.conf.mjs`: the same `/api/` proxy for `ng serve`.
-- `e2e/`, `tests/`, `tools/`: Playwright smoke tests, the import-boundary and base-relative path tests, and the boundary checker.
+- `e2e/`, `tests/`, `tools/`: Playwright smoke and accessibility tests, the repo checks (import boundaries, base-relative paths, theme), and the boundary checker.
+- `e2e/component-page/`: a page that shows each shared component, for the browser tests only. See [Shared components and accessibility](#shared-components-and-accessibility).
 - `eslint.config.js`: lint config. `boundaries/dependencies` enforces the layer imports in the editor; `tools/eslint-alias-resolver.cjs` resolves the tsconfig path aliases for it. Domain-to-Angular imports, literal route paths, browser globals in domain and import cycles are checked only by `pnpm test:tools`.
 
 ## Base path
@@ -134,7 +136,7 @@ The Content Security Policy (CSP) tells the browser what a page can load and run
 |---|---|---|
 | `default-src 'self'` | Scripts, API calls and all other types, from the portal only | A script from a CDN, an inline `<script>`, an `onclick="..."` attribute, a call to an external API, an embedded frame |
 | `style-src 'self' 'unsafe-inline'` | Styles from the portal, and inline styles, because Angular adds component styles inline | A stylesheet from a different site |
-| `font-src` | Fonts from the portal and `www2.gov.bc.ca` (BC Sans) | Google Fonts |
+| `font-src 'self'` | Fonts from the portal. BC Sans comes from the package `@bcgov/bc-sans` | Google Fonts |
 | `img-src 'self' data:` | Images from the portal and `data:` images | Map tiles, an image from a different site, a `blob:` preview of an upload |
 | `form-action 'self'` | Forms that post to the portal | A form that posts to a payment site |
 | `frame-ancestors 'none'` | Nothing | A different page that shows the portal in a frame |
@@ -156,7 +158,7 @@ The Content Security Policy (CSP) tells the browser what a page can load and run
 | The same changes | `make public-fe-e2e-sandbox` | The same tests under `/lcrb-sandbox/` |
 | To look at a page yourself | `make public-fe-up`, then open `http://localhost:8100` with the browser console open | A message for each blocked item |
 
-The CI workflow does not run the browser tests, so run them locally.
+The CI workflow also runs `make public-fe-e2e`. If a test fails, CI builds no image and does not deploy. Run the tests locally first, because a local run is faster to correct. CI does not run `make public-fe-e2e-sandbox`.
 
 Import `test` and `expect` from `e2e/test.ts` in each test file, not from `@playwright/test`. It has a guard that fails the test when the CSP blocks something. The guard sees only the pages and actions in the tests, so a new page needs a test.
 
@@ -265,12 +267,64 @@ try {
 }
 ```
 
+## Shared components and accessibility
+
+The shared components are in `src/app/shared/ui/primitives/`. Use them in all features. Do not make a new button, field or dialog in a feature.
+
+| Group | Components |
+|---|---|
+| Forms | button, input, text area, select, checkbox, radio group, switch, label |
+| Layout | card, table, tabs, badge |
+| Messages | alert (default, success, warning, destructive), tooltip, toast |
+| Overlays | dialog, alert dialog, sheet, popover, dropdown menu |
+
+**Code examples:** `frontend/e2e/component-page/component-page.ts` shows how to use each main component, with its label and its states. Copy the example from there.
+
+### Theme
+
+- The colours, the borders and the corner radius come from `@bcgov/design-tokens`. `src/styles.css` maps the official values to our theme names.
+- Use the theme classes, such as `bg-primary`, `text-muted-foreground` and `border-input`. Do not use a colour code. `tests/theme.test.ts` fails when a component has one.
+- Use `rem` text sizes, such as `text-sm`. Do not use `px`. The same test finds `px` text sizes.
+- Buttons and fields are 40 px high. Use `size="lg"` for 48 px. Do not use `size="sm"` in a form.
+
+### Rules for a new page or component
+
+1. Give each field a `<label uiLabel for="...">`. This includes the select, the checkbox, the radio button and the switch.
+2. For a field with an error, set `aria-invalid="true"`. Connect the message with `aria-describedby`.
+3. Give an icon button an `aria-label`. If a button shows text, the accessible name must contain that text.
+4. Make sure that all functions work with the keyboard only.
+5. If you add or change a shared component, add it to `e2e/component-page/component-page.ts`, with its states.
+6. Add your page to the list `PAGES` in `e2e/accessibility.spec.ts`.
+
+### Tabs that load data
+
+Angular creates the content of all tabs at once, and shows only the open tab. If a tab loads data, put its content in an `@if`. Then the content is created only when the user opens the tab:
+
+```html
+<div uiTabsContent value="history">
+  @if (tab() === 'history') {
+    <licence-history />
+  }
+</div>
+```
+
+### Tests
+
+`make public-fe-e2e` does these checks for each page in the list:
+
+- No WCAG 2.1 A or AA violations, in normal and high contrast. The tool is axe.
+- No sideways scroll on a 320 px and a 768 px screen, and at 200% browser text size.
+
+An automated check finds only some defects. Also do a short manual check with the keyboard and a screen reader. The tool does not check the contrast of borders, or if text is cut off.
+
+To see the component page during development, run `pnpm ng serve --build-target lcrb-public-portal-frontend:build:development,component-page --port 4230`, and open http://localhost:4230. The production build does not contain this page. `tests/component-page.test.ts` proves it.
+
 ## Adding a feature
 
 1. Add pages under `features/<feature>/pages` and routes in `<feature>.routes.ts`, using registry keys. Put each presentational component in its own file under `features/<feature>/components`, not inside the page file.
 2. Wire the feature in `app.routes.ts` with `featureMatcher('<feature>')` and a lazy `loadChildren`.
 3. If the feature loads something from a different site, follow [Security headers and the CSP](#security-headers-and-the-csp).
-4. Add a browser test for the page in `e2e/`.
+4. Add a browser test for the page in `e2e/`, and add the page to `e2e/accessibility.spec.ts`.
 5. Run `make public-fe-test` and `make public-fe-e2e`.
 
 ## Common issues

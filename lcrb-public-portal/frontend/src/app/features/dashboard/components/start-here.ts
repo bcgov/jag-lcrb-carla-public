@@ -42,7 +42,7 @@ const STEPS = [
         uiButton
         size="sm"
         [routerLink]="path('public.establishment-planner')"
-        class="bg-[#013366] text-white hover:bg-[#013366]/90"
+        class="bg-primary text-white hover:bg-primary-hover"
       >
         Open the Establishment Planner
         <svg lucide="ArrowRight" class="ml-1.5 h-4 w-4" aria-hidden="true"></svg>
@@ -56,13 +56,13 @@ const STEPS = [
           <li class="flex gap-3">
             <span
               aria-hidden="true"
-              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#013366] text-xs font-semibold text-white"
+              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white"
               >{{ i + 1 }}</span
             >
             <div class="min-w-0">
               <a
                 [routerLink]="step.href"
-                class="font-medium text-[#013366] underline-offset-2 hover:underline"
+                class="font-medium text-primary underline-offset-2 hover:underline"
                 >{{ step.title }}</a
               >
               <p class="text-muted-foreground">{{ step.body }}</p>

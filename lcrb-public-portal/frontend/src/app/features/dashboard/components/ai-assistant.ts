@@ -37,7 +37,7 @@ const defaultSuggestions = [
         <button
           uiButton
           (click)="isOpen.set(true)"
-          class="fixed bottom-6 right-6 h-14 w-14 rounded-full bg-[#013366] hover:bg-[#38598A] shadow-lg z-50"
+          class="fixed bottom-6 right-6 h-14 w-14 rounded-full bg-primary hover:bg-primary-hover shadow-lg z-50"
         >
           <svg lucide="MessageSquare" class="h-6 w-6"></svg>
           <span class="sr-only">Open AI Assistant</span>
@@ -48,7 +48,7 @@ const defaultSuggestions = [
           class="fixed bottom-6 right-6 w-96 max-w-[calc(100vw-3rem)] bg-white rounded-lg shadow-2xl border z-50 flex flex-col max-h-[600px]"
         >
           <div
-            class="flex items-center justify-between p-4 border-b bg-[#013366] text-white rounded-t-lg"
+            class="flex items-center justify-between p-4 border-b bg-primary text-white rounded-t-lg"
           >
             <div class="flex items-center gap-2">
               <svg lucide="Sparkles" class="h-5 w-5"></svg>
@@ -58,7 +58,7 @@ const defaultSuggestions = [
               uiButton
               variant="ghost"
               size="icon"
-              class="text-white hover:bg-[#38598A] h-8 w-8"
+              class="text-white hover:bg-primary-hover h-8 w-8"
               (click)="isOpen.set(false)"
             >
               <svg lucide="X" class="h-4 w-4"></svg>
@@ -68,7 +68,7 @@ const defaultSuggestions = [
           <div class="flex-1 overflow-y-auto p-4 space-y-4 min-h-[200px]">
             @if (messages().length === 0) {
               <div class="text-center text-muted-foreground py-8">
-                <svg lucide="Sparkles" class="h-8 w-8 mx-auto mb-2 text-[#013366]"></svg>
+                <svg lucide="Sparkles" class="h-8 w-8 mx-auto mb-2 text-primary"></svg>
                 <p class="text-sm">
                   I am an AI assistant that can help you find information, navigate the portal, and
                   complete applications.
@@ -85,12 +85,12 @@ const defaultSuggestions = [
             @if (isLoading()) {
               <div class="bg-muted p-3 rounded-lg mr-8">
                 <div class="flex gap-1">
-                  <span class="w-2 h-2 bg-[#013366] rounded-full animate-bounce"></span>
+                  <span class="w-2 h-2 bg-primary rounded-full animate-bounce"></span>
                   <span
-                    class="w-2 h-2 bg-[#013366] rounded-full animate-bounce [animation-delay:0.1s]"
+                    class="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:0.1s]"
                   ></span>
                   <span
-                    class="w-2 h-2 bg-[#013366] rounded-full animate-bounce [animation-delay:0.2s]"
+                    class="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:0.2s]"
                   ></span>
                 </div>
               </div>
@@ -125,7 +125,7 @@ const defaultSuggestions = [
                 type="submit"
                 size="icon"
                 [disabled]="!input().trim() || isLoading()"
-                class="bg-[#013366] hover:bg-[#38598A]"
+                class="bg-primary hover:bg-primary-hover"
               >
                 <svg lucide="Send" class="h-4 w-4"></svg>
               </button>
@@ -143,7 +143,7 @@ const defaultSuggestions = [
             [value]="input()"
             (input)="input.set($any($event.target).value)"
             [placeholder]="placeholder()"
-            class="h-14 pl-4 pr-24 text-base rounded-lg border-2 border-muted focus:border-[#013366] transition-colors"
+            class="h-14 pl-4 pr-24 text-base rounded-lg border-2 border-input focus:border-primary transition-colors"
           />
           <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
             <button
@@ -151,7 +151,7 @@ const defaultSuggestions = [
               type="button"
               variant="ghost"
               size="icon"
-              class="h-10 w-10 text-muted-foreground hover:text-[#013366]"
+              class="h-10 w-10 text-muted-foreground hover:text-primary"
             >
               <svg lucide="Sparkles" class="h-5 w-5"></svg>
               <span class="sr-only">AI suggestions</span>
@@ -161,7 +161,7 @@ const defaultSuggestions = [
               type="button"
               variant="ghost"
               size="icon"
-              class="h-10 w-10 text-muted-foreground hover:text-[#013366]"
+              class="h-10 w-10 text-muted-foreground hover:text-primary"
             >
               <svg lucide="Mic" class="h-5 w-5"></svg>
               <span class="sr-only">Voice input</span>
@@ -191,7 +191,7 @@ export class AIAssistant implements OnInit {
   protected messageClass(message: Message): string {
     return cn(
       'p-3 rounded-lg text-sm',
-      message.role === 'user' ? 'bg-[#013366] text-white ml-8' : 'bg-muted mr-8',
+      message.role === 'user' ? 'bg-primary text-white ml-8' : 'bg-muted mr-8',
     );
   }
 

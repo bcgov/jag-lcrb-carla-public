@@ -47,6 +47,17 @@ services:
       retries: 3
       start_period: 180s
 
+  # The page that shows each shared component, for the browser tests only.
+  component-page:
+    build:
+      context: .
+      args:
+        CONFIGURATION: production,component-page
+    image: lcrb-public-portal-frontend-component-page
+    profiles: ["test"]
+    environment:
+      BACKEND_URL: http://api:8080
+
   playwright:
     image: mcr.microsoft.com/playwright:v1.65.0-noble
     profiles: ["test"]
@@ -56,9 +67,12 @@ services:
     ipc: host
     environment:
       BASE_URL: "${BASE_URL:-http://web:8080}"
+      COMPONENT_PAGE_URL: http://component-page:8080
       CI: "1"
     depends_on:
       web:
+        condition: service_healthy
+      component-page:
         condition: service_healthy
     entrypoint: ["node_modules/.bin/playwright", "test"]
 

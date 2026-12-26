@@ -41,8 +41,8 @@ export class QuickActionCard {
     cn(
       'flex flex-col justify-between p-6 rounded-lg transition-all duration-200 group min-h-[160px]',
       this.variant() === 'default'
-        ? 'bg-[#E8E8E8] hover:bg-[#D9D9D9] text-foreground'
-        : 'bg-[#013366] hover:bg-[#38598A] text-white',
+        ? 'bg-secondary hover:bg-border text-foreground'
+        : 'bg-primary hover:bg-primary-hover text-white',
     ),
   );
   protected readonly descriptionClass = computed(() =>
@@ -57,7 +57,7 @@ export class QuickActionCard {
     ),
   );
   protected readonly iconClass = computed(() =>
-    cn('h-5 w-5', this.variant() === 'default' ? 'text-[#013366]' : 'text-white'),
+    cn('h-5 w-5', this.variant() === 'default' ? 'text-primary' : 'text-white'),
   );
 }
 

@@ -13,14 +13,14 @@ import { LucideIcon } from '../primitives/lucide-icon';
     @if (from() === 'one-door') {
       <div
         role="status"
-        class="mb-8 flex items-start gap-3 rounded-lg border border-[#013366]/30 bg-white px-4 py-3 text-sm shadow-sm"
+        class="mb-8 flex items-start gap-3 rounded-lg border border-primary/30 bg-white px-4 py-3 text-sm shadow-sm"
       >
-        <span class="mt-0.5 rounded-md bg-[#FCBA19] p-1.5 text-[#013366]" aria-hidden="true">
+        <span class="mt-0.5 rounded-md bg-bc-gold p-1.5 text-primary" aria-hidden="true">
           <svg lucide="ArrowLeftRight" class="h-4 w-4"></svg>
         </span>
         <div>
-          <p class="font-semibold text-[#013366]">Transferred from the BC Government assistant</p>
-          <p class="text-[#474543]">
+          <p class="font-semibold text-primary">Transferred from the BC Government assistant</p>
+          <p class="text-muted-foreground">
             You've been connected to the Liquor and Cannabis Regulation Branch. Sign in to continue
             — your request will be waiting for you.
           </p>

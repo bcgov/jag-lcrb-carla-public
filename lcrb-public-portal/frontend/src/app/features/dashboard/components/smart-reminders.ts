@@ -127,11 +127,11 @@ function buildDeterministicNudges(items: ReminderContextItem[], today: string): 
     } @else {
       <div class="space-y-3 text-left">
         <div class="flex items-center gap-1.5">
-          <svg lucide="Sparkles" class="h-4 w-4 text-[#013366]" aria-hidden="true"></svg>
-          <span class="text-sm font-semibold text-[#013366]">Smart reminders</span>
+          <svg lucide="Sparkles" class="h-4 w-4 text-primary" aria-hidden="true"></svg>
+          <span class="text-sm font-semibold text-primary">Smart reminders</span>
           @if (refined()) {
             <span
-              class="rounded-full bg-[#013366]/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[#013366]"
+              class="rounded-full bg-primary/10 px-2 py-0.5 text-[0.625rem] font-medium uppercase tracking-wide text-primary"
             >
               AI
             </span>
@@ -141,7 +141,7 @@ function buildDeterministicNudges(items: ReminderContextItem[], today: string): 
               type="button"
               (click)="refine()"
               [disabled]="refining()"
-              class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-[#013366] disabled:opacity-70"
+              class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary disabled:opacity-70"
             >
               @if (refining()) {
                 <svg lucide="Loader2" class="h-3 w-3 animate-spin" aria-hidden="true"></svg>
@@ -167,7 +167,7 @@ function buildDeterministicNudges(items: ReminderContextItem[], today: string): 
               <div class="flex items-center gap-2">
                 <span class="font-semibold text-foreground">{{ n.title }}</span>
                 <span
-                  class="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide {{
+                  class="rounded-full px-2 py-0.5 text-[0.625rem] font-medium uppercase tracking-wide {{
                     styles.chip
                   }}"
                 >
@@ -177,7 +177,7 @@ function buildDeterministicNudges(items: ReminderContextItem[], today: string): 
               <p class="mt-0.5 text-sm text-muted-foreground">{{ n.body }}</p>
               <a
                 [routerLink]="tree(n.ctaHref)"
-                class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-[#013366] hover:underline"
+                class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
               >
                 {{ n.ctaLabel }}
                 <svg lucide="ArrowRight" class="h-3.5 w-3.5" aria-hidden="true"></svg>
