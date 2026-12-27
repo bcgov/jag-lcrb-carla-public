@@ -1,4 +1,5 @@
 // Controlled or uncontrolled state: a bound value wins and a user action only emits; without a binding the component keeps its own state.
+// A value bound to undefined looks the same as no binding. To refuse a choice, bind an empty string.
 import { ApplicationRef, computed, inject, linkedSignal, type Signal } from '@angular/core';
 
 export function controllable<T>(

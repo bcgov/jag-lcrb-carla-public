@@ -14,6 +14,7 @@
 - [Update the API client](#update-the-api-client)
 - [API errors](#api-errors)
 - [Shared components and accessibility](#shared-components-and-accessibility)
+- [Form engine](#form-engine)
 - [Adding a feature](#adding-a-feature)
 - [Common issues](#common-issues)
 
@@ -36,6 +37,7 @@ Update this section as features are built or mocks are replaced.
 | Notifications | Mock repository backed by localStorage (header bell and dashboard) |
 | AI prompt box, assistant button, header search, drafts panel, smart reminders | Render but do nothing yet |
 | API client | Generated from the contract. It has one call, `v1FeaturesGet`. No page uses it yet |
+| Form engine | Built. No page uses it yet. The file field does not upload; the page must do it |
 | Other features | Folder and empty `<feature>.routes.ts` only; their URLs land on Not Found |
 
 ## Prerequisites
@@ -318,6 +320,69 @@ Angular creates the content of all tabs at once, and shows only the open tab. If
 An automated check finds only some defects. Also do a short manual check with the keyboard and a screen reader. The tool does not check the contrast of borders, or if text is cut off.
 
 To see the component page during development, run `pnpm ng serve --build-target lcrb-public-portal-frontend:build:development,component-page --port 4230`, and open http://localhost:4230. The production build does not contain this page. `tests/component-page.test.ts` proves it.
+
+## Form engine
+
+The form engine shows a step form from a configuration. Use it for each form with more than one step. The engine shows the steps, checks the answers and adds the review step. Your page adds the header and the footer, saves the draft, uploads the files and sends the form.
+
+| Folder | Content |
+|---|---|
+| `domain/forms/flow-config.ts` | The types of a configuration |
+| `domain/forms/flow-rules.ts` | The conditions and the checks. They have no Angular code, so a test can use them. |
+| `domain/forms/business-fields.ts` | The fields that get data from the business account |
+| `shared/forms/form-engine.ts` | The component `<form-engine>` |
+
+**Example:** `frontend/e2e/component-page/sample-form.ts` has a form with each field type, and a page that uses the engine.
+
+### Write a configuration
+
+1. Give each step an `id` and a title.
+2. Put the fields in sections. Use `columns` for two or three fields in a row.
+3. Set the `type` of each field: `text`, `email`, `tel`, `number`, `date`, `time`, `textarea`, `select`, `radio`, `checkbox`, `checkbox-group` or `file`.
+4. Give each field a unique `name`. The answers use this name.
+5. To show a field or a section only for some answers, use `visibleWhenEquals`. The engine does not check or send a hidden field.
+6. Add the checks in `validation`. The types `email` and `tel` check their format without a rule.
+7. Do not add a review step. The engine adds it, with the summary, the fee and the two declarations.
+
+The backend must check the same rules again. The checks in the browser are only for the user.
+
+### Fields with data from the account
+
+If the page gives `business`, the field name decides what the field shows:
+
+| Field name | What the user sees |
+|---|---|
+| `legalEntityName`, `legalName`, `businessName`, `legalBusinessName`, `bceidBusinessName` | The legal name, locked |
+| `businessNumber`, `bceidBusinessNumber` | The business number, locked |
+| `incorporationNumber` | The incorporation number, locked. "Not applicable" if the business has none. |
+| `entityType`, `businessType`, `legalEntityType` | The type of legal entity, locked. If no option matches, the user selects one. |
+| `licenceNumber`, `licenseNumber` | A list of the licences. The selected licence also fills `establishmentName`. |
+| `establishmentName` with the type `select` | A list of the establishments |
+
+Do not use these names for other data.
+
+### Use the engine in a page
+
+| Input | Content |
+|---|---|
+| `config` | The configuration |
+| `prefill` | Known answers |
+| `draft` | The draft that existed when the page opened. Do not pass later saves back. |
+| `business` | The account data |
+| `files` | The files of each file field, with the state `uploading`, `ready` or `failed` |
+| `fileLimits` | The file types and the maximum size. The default is PDF or image, 25 MB. |
+| `showSave` | Set it to `false` if the page has no drafts |
+| `submitting` | Set it to `true` while the page sends the form |
+
+| Output | What the page does |
+|---|---|
+| `answersChange`, `stepChange`, `save` | Save the draft |
+| `discardDraft` | Delete the draft |
+| `fileSelected`, `fileRemoved` | Upload or delete the file, then change `files` |
+| `submitForm` | Send the answers. They have only the fields that the user saw. |
+| `askAssistant` | Open the assistant with the question |
+
+To see the sample form, start the component page as in [Tests](#tests), and open http://localhost:4230/#form.
 
 ## Adding a feature
 

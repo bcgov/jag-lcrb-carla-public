@@ -16,6 +16,9 @@ import { BrnSonnerImports, type ToasterProps } from '@spartan-ng/brain/sonner';
       '--normal-bg': 'var(--popover)',
       '--normal-text': 'var(--popover-foreground)',
       '--normal-border': 'var(--border)',
+      '--error-bg': 'var(--bc-danger-bg)',
+      '--error-text': 'var(--foreground)',
+      '--error-border': 'var(--destructive)',
     }"
   />`,
 })

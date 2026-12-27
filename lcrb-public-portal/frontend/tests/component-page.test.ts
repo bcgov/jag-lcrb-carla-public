@@ -18,5 +18,6 @@ describe('component page', () => {
 
   it.skipIf(!existsSync(dist))('is not in the production build', () => {
     expect(filesWith(dist, 'Shared components')).toEqual([]);
+    expect(filesWith(dist, 'Sample form')).toEqual([]);
   });
 });
