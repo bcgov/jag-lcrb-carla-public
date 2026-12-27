@@ -1,5 +1,5 @@
 // Layer boundaries checked by tools/check-boundaries.ts against tools/boundaries-allowlist.json.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -110,6 +110,17 @@ describe('the project', () => {
 
   it('has no violation outside the allowlist', () => {
     expect(found.filter((v) => !allowlist.includes(v))).toEqual([]);
+  });
+
+  it('keeps the form engine free of the session, the repositories and the other app code', () => {
+    const dirs = ['src/app/shared/forms', 'src/app/domain/forms'];
+    const imports = dirs.flatMap((dir) =>
+      readdirSync(path.join(root, dir))
+        .filter((file) => !file.endsWith('.spec.ts'))
+        .flatMap((file) => importsOf(readFileSync(path.join(root, dir, file), 'utf8'))),
+    );
+    expect(imports.length).toBeGreaterThan(0);
+    expect(imports.filter((i) => /^@(core|data-access|features)\/|^@\/|http/.test(i))).toEqual([]);
   });
 
   it('has no stale allowlist entry (remove fixed violations from tools/boundaries-allowlist.json)', () => {

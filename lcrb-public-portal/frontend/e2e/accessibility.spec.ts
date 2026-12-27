@@ -21,6 +21,7 @@ const PAGES: Record<string, (page: Page) => Promise<unknown>> = {
   dashboard: signIn,
   'not found': (page) => page.goto('no-such-page'),
   components: (page) => page.goto(COMPONENT_PAGE),
+  'sample form': (page) => page.goto(`${COMPONENT_PAGE}/#form`),
 };
 
 const expectNoViolations = async (page: Page) => {
