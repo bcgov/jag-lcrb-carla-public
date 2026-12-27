@@ -488,6 +488,47 @@ describe('business and file fields', () => {
     expect(host.saves[0].answers).toEqual({ licenceNumber: '100', establishmentName: 'New name' });
   });
 
+  describe('with a known licence and establishment', () => {
+    const two: BusinessData = {
+      ...BUSINESS,
+      licences: [
+        ...BUSINESS.licences,
+        { number: '200', establishmentName: 'Harbour Bistro', type: 'Food Primary' },
+      ],
+    };
+    const known = (h: Host) => {
+      h.business.set(two);
+      h.prefill.set({ licenceNumber: '100', establishmentName: 'Harbour Pub' });
+    };
+    const name = () =>
+      (document.querySelector('#field-establishmentName') as HTMLInputElement).value;
+
+    it.each([
+      [{ licenceNumber: '200' }, 'Harbour Bistro'],
+      [{ licenceNumber: '200', establishmentName: 'Own name' }, 'Own name'],
+      [{ legalName: 'Other' }, 'Harbour Pub'],
+    ])('the draft %j gives the establishment %s', async (answers, expected) => {
+      const { click } = await openForm((h) => {
+        known(h);
+        h.draft.set({ answers, step: 0 });
+      });
+      await click('Resume draft');
+      expect(name()).toBe(expected);
+    });
+
+    it('a different licence changes the establishment, and the draft gets both', async () => {
+      const { click, host } = await openForm(known);
+      await click(undefined, '#field-licenceNumber');
+      await click(undefined, '[role=option]:nth-of-type(2), ui-select-item:nth-of-type(2)');
+      expect(name()).toBe('Harbour Bistro');
+      await click('Save & Continue Later');
+      expect(host.saves[0].answers).toEqual({
+        licenceNumber: '200',
+        establishmentName: 'Harbour Bistro',
+      });
+    });
+  });
+
   it('a draft with only a licence also gets the establishment', async () => {
     const { get, click } = await openForm((h) =>
       h.draft.set({ answers: { licenceNumber: '100' }, step: 0 }),

@@ -75,11 +75,14 @@ export class FlowState {
   });
   /** What the user entered, with the known answers. A draft has these answers. */
   private readonly entered = computed<Answers>(() => {
-    const known = { ...this.prefill(), ...this.progress().edits };
-    const linked = Object.entries(known).map(([name, value]) =>
-      linkedAnswers(name, value, this.business()),
-    );
-    return Object.assign({}, ...linked, known);
+    const withLinked = (answers: Answers): Answers =>
+      Object.assign(
+        {},
+        ...Object.entries(answers).map(([name, v]) => linkedAnswers(name, v, this.business())),
+        answers,
+      );
+    // The licence of the user also decides the establishment, so its link wins over a known answer.
+    return { ...withLinked(this.prefill()), ...withLinked(this.progress().edits) };
   });
 
   readonly steps = computed(() => [
