@@ -44,7 +44,7 @@ export interface FieldValidation {
   /** The same date as another field, or later. */
   afterField?: { field: string; message?: string };
   pattern?: { re: RegExp; message: string };
-  /** Returns an error message, or undefined for a valid value. */
+  /** Returns an error message, or undefined for a valid value. It also gets empty values. */
   validate?: (value: unknown, answers: Answers) => string | undefined;
 }
 

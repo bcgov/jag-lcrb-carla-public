@@ -137,6 +137,27 @@ describe('checks', () => {
     expect(fieldError(field('a', { type: 'tel' }), { a: '123' })).toMatch(/valid phone/);
   });
 
+  it('runs the own check of a field also for an empty answer', () => {
+    const f = field('a', {
+      validation: { validate: (v, all) => (all['kind'] === 'x' && !v ? 'Needed' : undefined) },
+    });
+    expect(fieldError(f, { kind: 'x' })).toBe('Needed');
+    expect(fieldError(f, { kind: 'y' })).toBeUndefined();
+  });
+
+  it.each(['abc', '1e999', '12a'])('refuses the stored number %s', (value) => {
+    expect(fieldError(field('a', { type: 'number' }), { a: value })).toBe('Enter a number.');
+    expect(errorOf(value, { min: 1 })).toBe('Enter a number.');
+  });
+
+  it('gives the same result each time for a pattern with the g or y option', () => {
+    for (const re of [/^\d{3}$/g, /\d{3}/y]) {
+      const rules = { pattern: { re, message: 'No' } };
+      expect([1, 2, 3].map(() => errorOf('123', rules))).toEqual([undefined, undefined, undefined]);
+      expect(errorOf('12', rules)).toBe('No');
+    }
+  });
+
   it.each(['----------', '(250) 555-12', '250 555 010'])('refuses the phone number %s', (phone) => {
     expect(errorOf(phone, { phone: true })).toMatch(/at least 10 digits/);
   });
@@ -174,6 +195,15 @@ describe('files', () => {
     [[plan('ready')], undefined],
   ])('%j gives %s', (files, error) => {
     expect(fieldError(field('a', { type: 'file', required: true }), { a: files })).toBe(error);
+  });
+
+  it('runs the own check of a file field when all files are ready', () => {
+    const one = field('a', {
+      type: 'file',
+      validation: { validate: (v) => ((v as unknown[]).length > 1 ? 'One file' : undefined) },
+    });
+    expect(fieldError(one, { a: [plan('ready'), plan('ready')] })).toBe('One file');
+    expect(fieldError(one, { a: [plan('ready')] })).toBeUndefined();
   });
 
   it('accepts a file by its extension', () => {

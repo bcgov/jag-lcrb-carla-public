@@ -341,7 +341,7 @@ The form engine shows a step form from a configuration. Use it for each form wit
 3. Set the `type` of each field: `text`, `email`, `tel`, `number`, `date`, `time`, `textarea`, `select`, `radio`, `checkbox`, `checkbox-group` or `file`.
 4. Give each field a unique `name`. The answers use this name.
 5. To show a field or a section only for some answers, use `visibleWhenEquals`. The engine does not check or send a hidden field.
-6. Add the checks in `validation`. The types `email` and `tel` check their format without a rule.
+6. Add the checks in `validation`. The types `email` and `tel` check their format without a rule. Your own check in `validate` also gets empty answers.
 7. Do not add a review step. The engine adds it, with the summary, the fee and the two declarations.
 
 The backend must check the same rules again. The checks in the browser are only for the user.

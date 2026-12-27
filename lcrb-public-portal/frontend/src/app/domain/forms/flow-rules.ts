@@ -85,7 +85,7 @@ export function fieldError(field: FieldConfig, answers: Answers): string | undef
   if (isEmpty(value)) {
     const required = rules.required || field.required;
     if (!required) {
-      return undefined;
+      return rules.validate?.(value, answers);
     }
     if (typeof required === 'string') {
       return required;
@@ -102,7 +102,7 @@ export function fieldError(field: FieldConfig, answers: Answers): string | undef
     }
     return files.some((file) => file.status === 'failed')
       ? 'Remove the file that failed, then select it again.'
-      : undefined;
+      : rules.validate?.(value, answers);
   }
 
   const text = String(value);
@@ -120,6 +120,10 @@ export function fieldError(field: FieldConfig, answers: Answers): string | undef
   }
   if ((rules.phone || field.type === 'tel') && !PHONE.test(text)) {
     return 'Enter a valid phone number (at least 10 digits).';
+  }
+  const isNumber = field.type === 'number' || rules.min !== undefined || rules.max !== undefined;
+  if (isNumber && !Number.isFinite(Number(value))) {
+    return 'Enter a number.';
   }
   if (rules.min !== undefined && Number(value) < rules.min) {
     return `Must be ${rules.min} or greater.`;
@@ -139,7 +143,8 @@ export function fieldError(field: FieldConfig, answers: Answers): string | undef
       return rules.afterField.message ?? 'Must be on or after the start date.';
     }
   }
-  if (rules.pattern && !rules.pattern.re.test(text)) {
+  // Unlike test(), search() keeps no position between two checks.
+  if (rules.pattern && text.search(rules.pattern.re) === -1) {
     return rules.pattern.message;
   }
   return rules.validate?.(value, answers);

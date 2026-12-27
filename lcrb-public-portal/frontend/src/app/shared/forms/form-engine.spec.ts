@@ -448,6 +448,26 @@ describe('business and file fields', () => {
     });
   });
 
+  it('a known licence also gives its establishment, and a name of the user stays', async () => {
+    const name = () =>
+      (document.querySelector('#field-establishmentName') as HTMLInputElement).value;
+    const { type, click, host } = await openForm((h) => h.prefill.set({ licenceNumber: '100' }));
+    expect(name()).toBe('Harbour Pub');
+    await type('establishmentName', '');
+    expect(name()).toBe('');
+    await type('establishmentName', 'New name');
+    await click('Save & Continue Later');
+    expect(host.saves[0].answers).toEqual({ licenceNumber: '100', establishmentName: 'New name' });
+  });
+
+  it('a draft with only a licence also gets the establishment', async () => {
+    const { get, click } = await openForm((h) =>
+      h.draft.set({ answers: { licenceNumber: '100' }, step: 0 }),
+    );
+    await click('Resume draft');
+    expect((get('#field-establishmentName') as HTMLInputElement).value).toBe('Harbour Pub');
+  });
+
   it('a locked entity type has its label, also for radio buttons', async () => {
     const { get } = await openForm((h) =>
       h.config.set({

@@ -72,10 +72,13 @@ export class FlowState {
     computation: () => START,
   });
   /** What the user entered, with the known answers. A draft has these answers. */
-  private readonly entered = computed<Answers>(() => ({
-    ...this.prefill(),
-    ...this.progress().edits,
-  }));
+  private readonly entered = computed<Answers>(() => {
+    const known = { ...this.prefill(), ...this.progress().edits };
+    const linked = Object.entries(known).map(([name, value]) =>
+      linkedAnswers(name, value, this.business()),
+    );
+    return Object.assign({}, ...linked, known);
+  });
 
   readonly steps = computed(() => [
     ...withBusinessData(this.config().steps, this.business(), this.entered()),
