@@ -127,6 +127,24 @@ describe('checks', () => {
     expect(fieldError(box, { a: true })).toBeUndefined();
   });
 
+  it.each(['false', 'true', 1])('a checkbox with the stored value %j is not checked', (value) => {
+    const box = field('a', { type: 'checkbox', required: true });
+    expect(fieldError(box, { a: value })).toBe('You must check this box to continue.');
+    expect(summaryRows([step([box])], { a: value })).toEqual([]);
+  });
+
+  it.each([
+    ['select', 'old', 'x'],
+    ['radio', 'old', 'x'],
+    ['checkbox-group', ['x', 'old'], ['x']],
+    ['checkbox-group', 'x', ['x']],
+  ] as const)('a %s refuses the stored value %j, which is not an option', (type, old, value) => {
+    const f = field('a', { type, options: [{ value: 'x', label: 'X' }] });
+    expect(fieldError(f, { a: old })).toBe('Select an option from the list.');
+    expect(fieldError(f, { a: value })).toBeUndefined();
+    expect(fieldError(f, {})).toBeUndefined();
+  });
+
   it('uses the custom message of a required field', () => {
     const f = field('a', { required: true, validation: { required: 'Enter the name.' } });
     expect(fieldError(f, {})).toBe('Enter the name.');

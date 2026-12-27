@@ -379,6 +379,22 @@ describe('field types', () => {
     },
   );
 
+  it.each([{ x: ['old', 'a'] }, { x: 'a' }])(
+    'a checkbox group drops the old value of the draft %j',
+    async ({ x }) => {
+      const { get, click, host } = await open((h) => {
+        h.config.set(formOf('checkbox-group'));
+        h.draft.set({ answers: { x }, step: 0 });
+      });
+      await click('Resume draft');
+      await click('Next');
+      expect(get('#field-x-error').textContent).toContain('Select an option from the list');
+      await click(undefined, '#field-x-b');
+      expect(host.changes.at(-1)!.answers['x']).toEqual(Array.isArray(x) ? ['a', 'b'] : ['b']);
+      expect(get('#field-x-error')).toBeNull();
+    },
+  );
+
   it('a checkbox group keeps all selected values', async () => {
     const { click, host } = await open((h) => h.config.set(formOf('checkbox-group')));
     await click(undefined, '#field-x-a');

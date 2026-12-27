@@ -78,11 +78,26 @@ export function withoutHidden(steps: FlowStep[], answers: Answers): Answers {
   return kept;
 }
 
+/** A checkbox shows as checked only for `true`, so other stored values are no answer. */
+const hasAnswer = (field: FieldConfig, answers: Answers): boolean =>
+  field.type === 'checkbox' ? answers[field.name] === true : !isEmpty(answers[field.name]);
+
+/** False for a stored value that the form cannot show, for example after a change of the options. */
+function isOption(field: FieldConfig, value: unknown): boolean {
+  if (!['select', 'radio', 'checkbox-group'].includes(field.type)) {
+    return true;
+  }
+  if (Array.isArray(value) !== (field.type === 'checkbox-group')) {
+    return false;
+  }
+  return [value].flat().every((v) => optionsOf(field).some((o) => o.value === String(v)));
+}
+
 /** The error message of a field, or undefined for a valid answer. */
 export function fieldError(field: FieldConfig, answers: Answers): string | undefined {
   const rules = field.validation ?? {};
   const value = answers[field.name];
-  if (isEmpty(value)) {
+  if (!hasAnswer(field, answers)) {
     const required = rules.required || field.required;
     if (!required) {
       return rules.validate?.(value, answers);
@@ -95,6 +110,9 @@ export function fieldError(field: FieldConfig, answers: Answers): string | undef
       : 'This field is required.';
   }
 
+  if (!isOption(field, value)) {
+    return 'Select an option from the list.';
+  }
   if (field.type === 'file') {
     const files = value as FormFile[];
     if (files.some((file) => file.status === 'uploading')) {
@@ -184,7 +202,7 @@ export function fileError(file: File, limits: FileLimits): string | undefined {
 export const summaryRows = (steps: FlowStep[], answers: Answers): SummaryRow[] =>
   steps
     .flatMap((step) => visibleFields(step, answers))
-    .filter((field) => !isEmpty(answers[field.name]))
+    .filter((field) => hasAnswer(field, answers))
     .map((field) => {
       const labelOf = (value: unknown) =>
         field.type === 'file'

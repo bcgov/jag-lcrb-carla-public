@@ -250,7 +250,13 @@ export class FormField {
   protected readonly id = computed(() => fieldId(this.field().name));
   protected readonly value = computed(() => this.state.answers()[this.field().name]);
   protected readonly textValue = computed(() => String(this.value() ?? ''));
-  protected readonly selected = computed(() => (this.value() as string[] | undefined) ?? []);
+  /** Without the old values that are no longer an option, because the user cannot clear them. */
+  protected readonly selected = computed(() => {
+    const value = this.value();
+    return Array.isArray(value)
+      ? value.map(String).filter((v) => this.options().some((o) => o.value === v))
+      : [];
+  });
   protected readonly options = computed(() => optionsOf(this.field()));
   protected readonly isGroup = computed(() =>
     ['radio', 'checkbox-group'].includes(this.field().type),
