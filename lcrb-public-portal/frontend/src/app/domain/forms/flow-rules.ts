@@ -23,7 +23,7 @@ export interface SummaryRow {
 
 const BC_POSTAL = /^[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE = /^[\d\s\-+()]{10,}$/;
+const PHONE = /^[\s\-+()]*(\d[\s\-+()]*){10,}$/;
 
 const isEmpty = (value: unknown): boolean =>
   value === undefined ||
@@ -56,19 +56,26 @@ export const visibleFields = (step: FlowStep, answers: Answers): FieldConfig[] =
     .filter((section) => isVisible(section, answers))
     .flatMap((section) => section.fields.filter((field) => isVisible(field, answers)));
 
-/** Drops the answers of hidden fields, also when a hidden field controls a different field. */
+/** Drops the answers of hidden fields. A hidden answer can show or hide other fields, so it repeats until nothing changes. */
 export function withoutHidden(steps: FlowStep[], answers: Answers): Answers {
-  const all = steps.flatMap((step) => step.sections.flatMap((section) => section.fields));
-  const shown = new Set(
-    steps.flatMap((step) => visibleFields(step, answers)).map((field) => field.name),
+  const names = new Set(
+    steps.flatMap((step) => step.sections.flatMap((s) => s.fields.map((field) => field.name))),
   );
-  const hidden = all.filter(({ name }) => !shown.has(name) && name in answers);
-  if (hidden.length === 0) {
-    return answers;
+  let kept = answers;
+  // The limit stops two conditions that contradict each other.
+  for (let round = 0; round <= names.size; round++) {
+    const shown = new Set(
+      steps.flatMap((step) => visibleFields(step, kept)).map((field) => field.name),
+    );
+    const next = Object.fromEntries(
+      Object.entries(answers).filter(([name]) => shown.has(name) || !names.has(name)),
+    );
+    if (Object.keys(next).join() === Object.keys(kept).join()) {
+      break;
+    }
+    kept = next;
   }
-  const rest = { ...answers };
-  hidden.forEach(({ name }) => delete rest[name]);
-  return withoutHidden(steps, rest);
+  return kept;
 }
 
 /** The error message of a field, or undefined for a valid answer. */
@@ -154,7 +161,10 @@ export const stepErrors = (step: FlowStep, answers: Answers): FieldError[] =>
 /** The first check of a file. The backend checks it again. */
 export function fileError(file: File, limits: FileLimits): string | undefined {
   const accepted = limits.accept.split(',').some((type) => {
-    const wanted = type.trim();
+    const wanted = type.trim().toLowerCase();
+    if (wanted.startsWith('.')) {
+      return file.name.toLowerCase().endsWith(wanted);
+    }
     return wanted.endsWith('/*') ? file.type.startsWith(wanted.slice(0, -1)) : file.type === wanted;
   });
   if (!accepted) {

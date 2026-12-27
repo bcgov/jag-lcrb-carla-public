@@ -99,6 +99,7 @@ export const fieldId = (name: string): string => `field-${name}`;
             class="bg-muted text-muted-foreground pr-9"
             [id]="id()"
             [value]="f.locked!.text"
+            [attr.aria-labelledby]="id() + '-label'"
             [attr.aria-describedby]="describedBy()"
           />
           <svg

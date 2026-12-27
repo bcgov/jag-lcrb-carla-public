@@ -285,6 +285,12 @@ describe('form engine', () => {
     for (const name of ['Submitting…', 'Back', 'Save & Continue Later']) {
       expect(button(name)!.disabled, name).toBe(true);
     }
+    const blocked = (selector: string) => !!document.querySelector(selector)!.closest('[inert]');
+    expect(blocked('step-indicator button')).toBe(true);
+    expect(blocked('#field-__confirmAccuracy')).toBe(true);
+    host.submitting.set(false);
+    await settle();
+    expect(blocked('step-indicator button')).toBe(false);
   });
 
   it('gives the page the question for the assistant', async () => {
@@ -440,6 +446,36 @@ describe('business and file fields', () => {
       establishmentName: 'Harbour Pub',
       plan: [READY],
     });
+  });
+
+  it('a locked entity type has its label, also for radio buttons', async () => {
+    const { get } = await openForm((h) =>
+      h.config.set({
+        ...EVENT,
+        steps: [
+          {
+            id: 'x',
+            title: 'X',
+            sections: [
+              {
+                title: 'X',
+                fields: [
+                  {
+                    name: 'entityType',
+                    label: 'Entity type',
+                    type: 'radio',
+                    options: [{ value: 'corp', label: 'Corporation' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const input = get('#field-entityType') as HTMLInputElement;
+    expect(input.value).toBe('Corporation');
+    expect(get('#' + input.getAttribute('aria-labelledby')).textContent).toBe('Entity type');
   });
 
   const choose = (input: HTMLElement, files: File[]) => {

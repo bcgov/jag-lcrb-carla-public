@@ -74,80 +74,83 @@ const INFO_VARIANT: Record<string, AlertVariant> = {
     <page-hero [title]="config().title" [description]="config().subtitle" />
 
     <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <step-indicator class="mb-8 block" />
+      <!-- While the page sends the form, the user cannot change the step or the answers. -->
+      <div [attr.inert]="submitting() ? '' : null">
+        <step-indicator class="mb-8 block" />
 
-      <div
-        #content
-        role="group"
-        tabindex="-1"
-        class="outline-none"
-        [attr.aria-label]="contentLabel()"
-      >
-        <validation-summary />
-        <div class="space-y-6">
-          @if (state.isReview()) {
-            <div uiAlert>
-              <svg lucide="Info" aria-hidden="true"></svg>
-              <div uiAlertTitle>Review your application</div>
-              <div uiAlertDescription>
-                Please confirm the details below are correct before submitting. You can go back to
-                any step to make changes.
+        <div
+          #content
+          role="group"
+          tabindex="-1"
+          class="outline-none"
+          [attr.aria-label]="contentLabel()"
+        >
+          <validation-summary />
+          <div class="space-y-6">
+            @if (state.isReview()) {
+              <div uiAlert>
+                <svg lucide="Info" aria-hidden="true"></svg>
+                <div uiAlertTitle>Review your application</div>
+                <div uiAlertDescription>
+                  Please confirm the details below are correct before submitting. You can go back to
+                  any step to make changes.
+                </div>
               </div>
-            </div>
-            <form-section title="Summary" description="Information you have entered">
-              @if (state.summary().length === 0) {
-                <p class="text-muted-foreground text-sm">
-                  No information entered yet. Go back to complete the form.
-                </p>
-              } @else {
-                <dl class="divide-y">
-                  @for (row of state.summary(); track $index) {
-                    <div class="grid gap-1 py-2 text-sm sm:grid-cols-3">
-                      <dt class="text-muted-foreground">{{ row.label }}</dt>
-                      <dd class="font-medium break-words whitespace-pre-line sm:col-span-2">
-                        {{ row.value }}
-                      </dd>
+              <form-section title="Summary" description="Information you have entered">
+                @if (state.summary().length === 0) {
+                  <p class="text-muted-foreground text-sm">
+                    No information entered yet. Go back to complete the form.
+                  </p>
+                } @else {
+                  <dl class="divide-y">
+                    @for (row of state.summary(); track $index) {
+                      <div class="grid gap-1 py-2 text-sm sm:grid-cols-3">
+                        <dt class="text-muted-foreground">{{ row.label }}</dt>
+                        <dd class="font-medium break-words whitespace-pre-line sm:col-span-2">
+                          {{ row.value }}
+                        </dd>
+                      </div>
+                    }
+                  </dl>
+                }
+              </form-section>
+              @if (config().fee) {
+                <form-section title="Fees">
+                  <dl class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                      <dt class="text-muted-foreground">Application Fee</dt>
+                      <dd class="font-medium">{{ config().fee }}</dd>
                     </div>
-                  }
-                </dl>
+                    <div class="flex justify-between border-t pt-2 font-semibold">
+                      <dt>Total</dt>
+                      <dd>{{ config().fee }}</dd>
+                    </div>
+                  </dl>
+                </form-section>
               }
-            </form-section>
-            @if (config().fee) {
-              <form-section title="Fees">
-                <dl class="space-y-2 text-sm">
-                  <div class="flex justify-between">
-                    <dt class="text-muted-foreground">Application Fee</dt>
-                    <dd class="font-medium">{{ config().fee }}</dd>
+            } @else if (step().description) {
+              <p class="text-muted-foreground">{{ step().description }}</p>
+            }
+
+            @for (section of sections(); track section.title) {
+              <form-section [title]="section.title" [description]="section.description">
+                @if (section.info; as info) {
+                  <div uiAlert [variant]="infoVariant(info.variant)">
+                    <svg lucide="Info" aria-hidden="true"></svg>
+                    @if (info.title) {
+                      <div uiAlertTitle>{{ info.title }}</div>
+                    }
+                    <div uiAlertDescription>{{ info.body }}</div>
                   </div>
-                  <div class="flex justify-between border-t pt-2 font-semibold">
-                    <dt>Total</dt>
-                    <dd>{{ config().fee }}</dd>
-                  </div>
-                </dl>
+                }
+                <div [class]="columns(section)">
+                  @for (field of fields(section); track field.name) {
+                    <form-field [field]="field" [fileLimits]="fileLimits()" />
+                  }
+                </div>
               </form-section>
             }
-          } @else if (step().description) {
-            <p class="text-muted-foreground">{{ step().description }}</p>
-          }
-
-          @for (section of sections(); track section.title) {
-            <form-section [title]="section.title" [description]="section.description">
-              @if (section.info; as info) {
-                <div uiAlert [variant]="infoVariant(info.variant)">
-                  <svg lucide="Info" aria-hidden="true"></svg>
-                  @if (info.title) {
-                    <div uiAlertTitle>{{ info.title }}</div>
-                  }
-                  <div uiAlertDescription>{{ info.body }}</div>
-                </div>
-              }
-              <div [class]="columns(section)">
-                @for (field of fields(section); track field.name) {
-                  <form-field [field]="field" [fileLimits]="fileLimits()" />
-                }
-              </div>
-            </form-section>
-          }
+          </div>
         </div>
       </div>
 

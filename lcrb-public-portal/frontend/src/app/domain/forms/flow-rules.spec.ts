@@ -83,6 +83,31 @@ describe('conditions', () => {
   });
 });
 
+it('keeps the answer of a field that shows because another field is hidden', () => {
+  const steps = [
+    step([
+      field('kind'),
+      field('b', { visibleWhenEquals: { field: 'kind', value: 'x' } }),
+      field('c', { visibleWhen: (answers) => answers['b'] !== 'yes' }),
+    ]),
+  ];
+  expect(withoutHidden(steps, { kind: 'y', b: 'yes', c: 'text' })).toEqual({
+    kind: 'y',
+    c: 'text',
+  });
+  expect(withoutHidden(steps, { kind: 'x', b: 'yes', c: 'text' })).toEqual({ kind: 'x', b: 'yes' });
+});
+
+it('stops for two conditions that contradict each other', () => {
+  const steps = [
+    step([
+      field('a', { visibleWhen: (answers) => !answers['b'] }),
+      field('b', { visibleWhen: (answers) => !answers['a'] }),
+    ]),
+  ];
+  expect(() => withoutHidden(steps, { a: '1', b: '1' })).not.toThrow();
+});
+
 describe('checks', () => {
   it.each([
     ['text', undefined],
@@ -110,6 +135,10 @@ describe('checks', () => {
   it('checks the format of email and phone fields with no extra rule', () => {
     expect(fieldError(field('a', { type: 'email' }), { a: 'name@' })).toMatch(/valid email/);
     expect(fieldError(field('a', { type: 'tel' }), { a: '123' })).toMatch(/valid phone/);
+  });
+
+  it.each(['----------', '(250) 555-12', '250 555 010'])('refuses the phone number %s', (phone) => {
+    expect(errorOf(phone, { phone: true })).toMatch(/at least 10 digits/);
   });
 
   it.each<[string, FieldValidation, unknown, unknown]>([
@@ -145,6 +174,14 @@ describe('files', () => {
     [[plan('ready')], undefined],
   ])('%j gives %s', (files, error) => {
     expect(fieldError(field('a', { type: 'file', required: true }), { a: files })).toBe(error);
+  });
+
+  it('accepts a file by its extension', () => {
+    const limits = { accept: '.pdf,.PNG', types: 'PDF or PNG', maxMb: 1 };
+    const error = (name: string) => fileError(new File(['x'], name, { type: '' }), limits);
+    expect(error('Plan.PDF')).toBeUndefined();
+    expect(error('plan.png')).toBeUndefined();
+    expect(error('plan.pdf.exe')).toMatch(/not accepted/);
   });
 
   it('refuses a wrong type and a large file', () => {
