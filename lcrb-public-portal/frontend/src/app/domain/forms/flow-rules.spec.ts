@@ -168,6 +168,22 @@ describe('checks', () => {
     expect(errorOf(value, { min: 1 })).toBe('Enter a number.');
   });
 
+  it.each([
+    ['date', 'abc', 'Enter a valid date.'],
+    ['date', '2026-13-45', 'Enter a valid date.'],
+    ['date', '2027-02-30', 'Enter a valid date.'],
+    ['date', '2027-1-5', 'Enter a valid date.'],
+    ['date', '12027-01-05', 'Enter a valid date.'],
+    ['date', '2028-02-29', undefined],
+    ['time', 'abc', 'Enter a valid time.'],
+    ['time', '25:00', 'Enter a valid time.'],
+    ['time', '18:60', 'Enter a valid time.'],
+    ['time', '18:00', undefined],
+    ['time', '18:00:30', undefined],
+  ] as const)('a %s field with the stored value %s gives %s', (type, value, error) => {
+    expect(fieldError(field('a', { type }), { a: value })).toBe(error);
+  });
+
   it('gives the same result each time for a pattern with the g or y option', () => {
     for (const re of [/^\d{3}$/g, /\d{3}/y]) {
       const rules = { pattern: { re, message: 'No' } };

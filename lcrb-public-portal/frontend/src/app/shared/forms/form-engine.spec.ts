@@ -168,6 +168,18 @@ describe('form engine', () => {
     expect(document.querySelector('#field-kind-no')!.getAttribute('aria-checked')).toBe('false');
   });
 
+  it('keeps the step and the answers when the page gives the same form as a new object', async () => {
+    const { get, host, click, type, settle, stepTitle } = await open();
+    await click(undefined, '#field-kind-no');
+    await click('Next');
+    await type('email', 'a@b.ca');
+    host.config.set(structuredClone(LICENCE));
+    host.prefill.set({ email: 'late@b.ca' });
+    await settle();
+    expect(stepTitle()).toBe('Step 2 of 3: Contact');
+    expect((get('#field-email') as HTMLInputElement).value).toBe('a@b.ca');
+  });
+
   it('shows and hides a field and a section when an answer changes', async () => {
     const { get, click } = await open();
     expect(document.querySelectorAll('form-section')).toHaveLength(1);

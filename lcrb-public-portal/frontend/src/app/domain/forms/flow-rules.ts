@@ -25,6 +25,8 @@ const BC_POSTAL = /^[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^[\s\-+()]*(\d[\s\-+()]*){10,}$/;
 
+const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?$/;
+
 const isEmpty = (value: unknown): boolean =>
   value === undefined ||
   value === null ||
@@ -38,6 +40,12 @@ function localDate(daysFromNow = 0): string {
   d.setDate(d.getDate() + daysFromNow);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** A real date as YYYY-MM-DD. UTC here only finds days such as February 30. */
+function isDate(text: string): boolean {
+  const date = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
 }
 
 export const optionsOf = (field: FieldConfig): Option[] =>
@@ -124,6 +132,12 @@ export function fieldError(field: FieldConfig, answers: Answers): string | undef
   }
 
   const text = String(value);
+  if (field.type === 'date' && !isDate(text)) {
+    return 'Enter a valid date.';
+  }
+  if (field.type === 'time' && !TIME.test(text)) {
+    return 'Enter a valid time.';
+  }
   if (rules.minLength !== undefined && text.length < rules.minLength) {
     return `Must be at least ${rules.minLength} characters.`;
   }

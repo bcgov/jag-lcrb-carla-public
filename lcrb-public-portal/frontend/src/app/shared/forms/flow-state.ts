@@ -66,9 +66,11 @@ export class FlowState {
   readonly fileSelected$ = new Subject<{ field: string; files: File[] }>();
   readonly fileRemoved$ = new Subject<{ field: string; id: string }>();
 
+  // A separate signal, so the same form as a new object does not start again and lose the answers.
+  private readonly formId = computed(() => this.config().id);
   // A different form in the same page starts again from the first step.
   private readonly progress = linkedSignal<string, Progress>({
-    source: () => this.config().id,
+    source: this.formId,
     computation: () => START,
   });
   /** What the user entered, with the known answers. A draft has these answers. */
