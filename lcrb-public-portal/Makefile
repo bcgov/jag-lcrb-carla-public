@@ -9,6 +9,7 @@ PUBLIC_BE_COMPOSE ?= docker compose -f $(PUBLIC_BE_DIR)/docker-compose.yml
 
 .PHONY: public-fe-install public-fe-client public-fe-dev public-fe-lint public-fe-test public-fe-e2e public-fe-e2e-sandbox public-fe-dev-up public-fe-up public-fe-down
 .PHONY: public-be-build public-be-format public-be-test public-be-contract public-be-dev public-be-dev-up public-be-up public-be-down
+.PHONY: public-scan
 
 ## public frontend: install dependencies (pnpm 12, pinned by packageManager)
 public-fe-install:
@@ -82,3 +83,7 @@ public-be-up:
 ## public backend: stop its containers
 public-be-down:
 	$(PUBLIC_BE_COMPOSE) --profile dev down
+
+## public portal: show known vulnerabilities in the frontend and backend packages; fails on high or critical
+public-scan:
+	bash build/scan-packages.sh
