@@ -5,7 +5,11 @@ cd "$(dirname "$0")/.."
 failed=0
 
 echo "== Frontend packages"
-(cd frontend && { pnpm audit; pnpm audit --audit-level high >/dev/null; }) || failed=1
+# Moderate and low findings pass. A scan without a report fails.
+if ! report=$(cd frontend && pnpm audit); then
+  grep '^Severity:' <<<"$report" | grep -qvE 'high|critical' || failed=1
+fi
+echo "$report"
 
 echo "== Backend packages"
 # The restore skips its own audit, because it stops with an error before the list shows.

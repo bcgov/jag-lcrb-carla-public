@@ -1,6 +1,6 @@
 // The package scan, run with fake pnpm and dotnet commands.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -22,9 +22,9 @@ function scan(pnpm: string, dotnet: string) {
   return { status, stdout };
 }
 
-// Like the real command: --audit-level limits which findings cause exit code 1.
+// Like the real command: exit code 1 for each finding, also a moderate one.
 const pnpmFinding = (severity: string) =>
-  `echo "${severity} sample-js"; [[ "$*" == *"--audit-level high"* && "${severity}" == moderate ]] && exit 0; exit 1`;
+  `echo "${severity} sample-js"; echo "Severity: 1 low | 2 ${severity}"; exit 1`;
 // Like the real command: exit code 0 with a finding.
 const dotnetFinding = (severity: string) =>
   `[[ "$1" == list ]] && echo "   > Sample.Net   1.0.0   1.0.0   ${severity}   https://github.com/advisories/GHSA-x"; exit 0`;
@@ -59,6 +59,12 @@ describe('package scan', () => {
 
   it.each(['restore', 'list'])('fails when dotnet %s fails', (command) => {
     expect(scan(CLEAN, `[[ "$1" == ${command} ]] && exit 1; exit 0`).status).toBe(1);
+  });
+
+  it('uses one pnpm audit for the report and the result', () => {
+    const calls = path.join(bin, 'calls');
+    scan(`echo x >> ${calls}; ${pnpmFinding('moderate')}`, CLEAN);
+    expect(readFileSync(calls, 'utf8')).toBe('x\n');
   });
 
   it('fails when pnpm cannot reach the registry', () => {
