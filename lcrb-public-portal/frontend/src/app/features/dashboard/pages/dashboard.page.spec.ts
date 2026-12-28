@@ -9,6 +9,7 @@ import { StartHere } from '../components/start-here';
 import { SessionProvider } from '@core/session/session-provider';
 import { NOTICES } from '@data-access/repositories/notifications/mock/notices';
 import { markAllNoticesRead } from '@data-access/repositories/notifications/notices-store';
+import { ReferenceDataRepository } from '@data-access/repositories/reference-data/reference-data.repository';
 import { DashboardPage } from './dashboard.page';
 import { RenewalsBox } from '../components/renewals-box';
 
@@ -24,11 +25,20 @@ async function mount<T>(type: Type<T>): Promise<{ fixture: ComponentFixture<T>; 
   return { fixture, el: fixture.nativeElement as HTMLElement };
 }
 
+let aiAssistant: boolean;
+
 beforeEach(() => {
+  aiAssistant = true;
   localStorage.clear();
   sessionStorage.clear();
   TestBed.configureTestingModule({
-    providers: [provideRouter([{ path: '**', component: Blank }])],
+    providers: [
+      provideRouter([{ path: '**', component: Blank }]),
+      {
+        provide: ReferenceDataRepository,
+        useValue: { featureFlags: () => Promise.resolve({ aiAssistant }) },
+      },
+    ],
   });
 });
 afterEach(() => {
@@ -37,6 +47,14 @@ afterEach(() => {
 });
 
 describe('DashboardPage', () => {
+  it.each([true, false])('AI parts follow the flag (%s), and the reminders stay', async (on) => {
+    aiAssistant = on;
+    const { el } = await mount(DashboardPage);
+    expect(el.querySelector('bc-ai-assistant') !== null).toBe(on);
+    expect(el.textContent?.includes('Rewrite with AI')).toBe(on);
+    expect(el.textContent).toContain('Smart reminders');
+  });
+
   it('renders the hero, quick actions, stats and recent activity with their links', async () => {
     vi.stubGlobal('fetch', vi.fn());
     TestBed.inject(SessionProvider).login({
@@ -207,6 +225,7 @@ describe('SmartReminders', () => {
   it('lists reminders from the items and makes no request on Rewrite with AI', async () => {
     vi.stubGlobal('fetch', vi.fn());
     const fixture = TestBed.createComponent(SmartReminders);
+    fixture.componentRef.setInput('aiEnabled', true);
     fixture.componentRef.setInput('items', [
       {
         kind: 'application',

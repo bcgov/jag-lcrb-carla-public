@@ -54,7 +54,7 @@ ESLint (`pnpm lint`) and the boundary check (`pnpm test:tools`) enforce these ru
 3. A feature can import `core`, `domain`, `data-access` and `shared`.
 4. A feature does not import a different feature.
 5. Only `app.routes.ts` imports a feature.
-6. Outside `data-access`, import data access only through a `*.repository.ts` file.
+6. Outside `data-access`, import data access only through a `*.repository.ts` file. Pages, components, `shared` and the `core` components (`layout`, `shell`, `assistant`) do not import it: they use a store.
 7. Only `data-access` imports mock data.
 8. Only `data-access` and `core/http` import `@angular/common/http`.
 9. Links use `path('key')` from `route-registry.ts`. Do not write a literal route path.
@@ -122,54 +122,32 @@ Data access has three parts. Repositories are the only part that other layers us
 
 ### repositories
 
-**Put here:** one folder per business module. Each folder has:
-
-- `<module>.repository.ts`: the interface and the injection token. Other layers import only this file.
-- `<module>.repository.mock.ts`: the mock implementation.
-- `mock/`: seed data for the mock.
+**Put here:** one folder for each backend module. The folder has `<module>.repository.ts`. Other layers import only this file.
 
 **Rules:**
 
-- Reads are signals. Writes are methods.
-- The token is `providedIn: 'root'`. Its factory creates the mock.
-- To use a real backend, provide a different implementation in `app.config.ts`. Do not change the consumers.
-- Add a member to the interface only when a consumer needs it.
+- A repository is a plain class with `providedIn: 'root'`. It has no interface and no token, because it has one version only.
+- Each method calls the API client, and a mapper changes the answer into a domain type.
+- A repository returns the data. It does not keep it. A store keeps the data in signals.
+- Add a method only when a store or a facade needs it.
 
 Example: `data-access/repositories/licences/licences.repository.ts`
 
 ```ts
-import { InjectionToken, type Signal } from '@angular/core';
-import type { Licence } from '@domain/licences/licence';
-import { MockLicencesRepository } from './licences.repository.mock';
+@Injectable({ providedIn: 'root' })
+export class LicencesRepository {
+  private readonly api = inject(Api);
 
-export interface LicencesRepository {
-  readonly licences: Signal<Licence[]>;
-  load(): Promise<void>;
-}
-
-export const LICENCES_REPOSITORY = new InjectionToken<LicencesRepository>('LicencesRepository', {
-  providedIn: 'root',
-  factory: () => new MockLicencesRepository(),
-});
-```
-
-Example: `data-access/repositories/licences/licences.repository.mock.ts`
-
-```ts
-import { signal } from '@angular/core';
-import type { Licence } from '@domain/licences/licence';
-import type { LicencesRepository } from './licences.repository';
-import { SEED_LICENCES } from './mock/licences';
-
-export class MockLicencesRepository implements LicencesRepository {
-  private readonly data = signal<Licence[]>(SEED_LICENCES);
-  readonly licences = this.data.asReadonly();
-
-  async load(): Promise<void> {}
+  async list(): Promise<Licence[]> {
+    const response = await this.api.invoke(getLicences);
+    return response.items.map(toLicence);
+  }
 }
 ```
 
-The `notifications` repository is a working example in the application today.
+The `reference-data` repository is a working example in the application today.
+
+**Mock repositories:** `notifications` has no endpoint yet, so it still has an interface, a token, a `*.repository.mock.ts` file and a `mock/` folder. Do not copy this pattern. The ticket that adds the endpoint replaces the mock with a plain class.
 
 ### api
 
@@ -177,30 +155,11 @@ The `notifications` repository is a working example in the application today.
 
 **Do not:** edit generated files by hand. Generate them again when the contract changes. A test fails when the client and the contract are different.
 
-**Status:** support files only. The backend does not publish a business API yet.
+**Status:** one call, `v1FeaturesGet`, for the feature flags.
 
-Only repository implementations use the client. A real repository looks like this:
-
-```ts
-export class HttpLicencesRepository implements LicencesRepository {
-  private readonly api = inject(Api);
-  private readonly data = signal<Licence[]>([]);
-  readonly licences = this.data.asReadonly();
-
-  async load(): Promise<void> {
-    const response = await this.api.invoke(getLicences);
-    this.data.set(response.items.map(toLicence));
-  }
-}
-```
+Only repositories use the client.
 
 The interceptor in `core/http` adds the correlation ID, shows the progress bar and shows the error message. A repository does not do this work. A failed call gives an `ApiError` from `domain/models`.
-
-Then provide it in `app.config.ts`:
-
-```ts
-{ provide: LICENCES_REPOSITORY, useClass: HttpLicencesRepository }
-```
 
 ### mappers
 
@@ -208,7 +167,7 @@ Then provide it in `app.config.ts`:
 
 **Why:** API names and formats can change. A mapper keeps that change in one place. The rest of the application uses domain types only.
 
-**Status:** empty until the API client has calls.
+**Status:** one mapper, for the feature flags.
 
 Example: `data-access/mappers/licence.mapper.ts`
 
@@ -232,11 +191,11 @@ Write a unit test for each mapper.
 
 ## core
 
-**Put here:** services and components that the full application uses once. Examples in the application: `session/`, `layout/` (header, footer), `navigation/`, `errors/`, `progress/`, `http/` (the interceptor for API calls).
+**Put here:** services and components that the full application uses once. Examples in the application: `session/`, `layout/` (header, footer), `navigation/`, `errors/`, `progress/`, `http/` (the interceptor for API calls), `feature-flags/`.
 
 **Do not put here:** code for one feature. Put that code in the feature.
 
-**Rule:** a core service is `providedIn: 'root'`. Core can read repositories through their tokens.
+**Rule:** a core service is `providedIn: 'root'`. A core service can call a repository. A core component uses a store.
 
 Example: `core/session/session-provider.ts` holds the signed-in user. Pages and guards read it. The login page writes it, and the HTTP interceptor clears it after a 401.
 
@@ -341,7 +300,7 @@ export const routes: Routes = [
 
 **A page:**
 
-- gets data from a store or a repository
+- gets data from a store
 - reads route parameters
 - sets the page layout
 - gives data to components through inputs
@@ -417,18 +376,12 @@ The dashboard components `stat-card.ts`, `renewals-box.ts` and `activity-item.ts
 **A store:**
 
 - is an `@Injectable` class with signals
-- reads repositories
+- calls repositories and keeps the data
 - exposes read-only signals and computed values
 - has methods for state changes
 - uses domain functions for business rules
 
-**Add a store when:**
-
-- more than one component uses the same state, or
-- the state changes while the page is open, or
-- the page has a lot of derived values.
-
-A simple page that only shows repository data does not need a store. It can read the repository directly.
+**Use a store for each page that shows data.** A page does not call a repository. A lint rule checks this.
 
 **Scope:** provide the store in the page `providers`. Then the state starts and stops with the page. Use `providedIn: 'root'` only when the state must stay after the user leaves the page.
 
@@ -439,14 +392,19 @@ Example: `features/licences/state/licences.store.ts`
 ```ts
 @Injectable()
 export class LicencesStore {
-  private readonly repository = inject(LICENCES_REPOSITORY);
+  private readonly repository = inject(LicencesRepository);
+  private readonly data = signal<Licence[]>([]);
   private readonly selectedId = signal<string | null>(null);
 
-  readonly licences = this.repository.licences;
+  readonly licences = this.data.asReadonly();
   readonly dueCount = computed(
     () => this.licences().filter((l) => isDueForRenewal(l, new Date())).length,
   );
   readonly selected = computed(() => this.licences().find((l) => l.id === this.selectedId()));
+
+  async load(): Promise<void> {
+    this.data.set(await this.repository.list());
+  }
 
   select(id: string): void {
     this.selectedId.set(id);
@@ -464,7 +422,7 @@ export class LicencesStore {
 - the sequence must stop and show an error if one step fails
 - more than one page uses the same workflow
 
-**Do not use a facade** for a single read or a single write. Use the store or the repository.
+**Do not use a facade** for a single read or a single write. Use the store.
 
 **Status:** empty in all features.
 
@@ -473,9 +431,9 @@ Example: `features/licences/facades/licence-renewal.facade.ts`
 ```ts
 @Injectable()
 export class LicenceRenewalFacade {
-  private readonly licences = inject(LICENCES_REPOSITORY);
-  private readonly documents = inject(DOCUMENTS_REPOSITORY);
-  private readonly payments = inject(PAYMENTS_REPOSITORY);
+  private readonly licences = inject(LicencesRepository);
+  private readonly documents = inject(DocumentsRepository);
+  private readonly payments = inject(PaymentsRepository);
 
   readonly step = signal<'idle' | 'uploading' | 'paying' | 'done' | 'failed'>('idle');
 
@@ -485,7 +443,6 @@ export class LicenceRenewalFacade {
       await this.documents.upload(licenceId, files);
       this.step.set('paying');
       await this.payments.payRenewalFee(licenceId);
-      await this.licences.load();
       this.step.set('done');
     } catch {
       this.step.set('failed');
@@ -525,11 +482,11 @@ To add a route, add a key to the registry first. Then use the key. The boundary 
 | API client matches the contract | `tests/api-client.test.ts` | Vitest |
 | User journeys | `e2e/` | Playwright, in a container |
 
-For a store or a facade, provide a fake repository through its token:
+For a store or a facade, provide a fake repository in place of the class:
 
 ```ts
 TestBed.configureTestingModule({
-  providers: [LicencesStore, { provide: LICENCES_REPOSITORY, useValue: fakeRepository }],
+  providers: [LicencesStore, { provide: LicencesRepository, useValue: fakeRepository }],
 });
 ```
 
@@ -552,4 +509,5 @@ TestBed.configureTestingModule({
 
 - The dashboard uses mock licence and application data in the page. Move this data to the licences and applications repositories when they exist.
 - The dashboard page computes its derived values (unread count, reminders). Move them to a store when another component needs them, or when the page gets more state.
+- The dashboard page, the header and the notification bell read the mock notifications directly. They are exceptions of the lint rule until a store reads the real notifications.
 - When you add a page, put each component in its own file in `components/`. Do not define a component in the page file.

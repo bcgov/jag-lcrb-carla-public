@@ -83,6 +83,15 @@ const layers = {
   },
 };
 
+const noHttp = {
+  group: ['@angular/common/http', '@angular/common/http/*'],
+  message: 'only data-access calls HTTP; use a repository',
+};
+const noRepository = {
+  group: ['**/*.repository'],
+  message: 'components do not call a repository; use a store',
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -112,19 +121,23 @@ export default tseslint.config(
       'src/app/core/http/**',
       'src/app/app.config.ts',
     ],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@angular/common/http', '@angular/common/http/*'],
-              message: 'only data-access calls HTTP; use a repository',
-            },
-          ],
-        },
-      ],
-    },
+    rules: { 'no-restricted-imports': ['error', { patterns: [noHttp] }] },
+  },
+  {
+    files: [
+      'src/app/features/*/{pages,components}/**/*.ts',
+      'src/app/core/{layout,shell,assistant}/**/*.ts',
+      'src/app/shared/**/*.ts',
+    ],
+    ignores: [
+      '**/*.spec.ts',
+      // These use the mock notifications. Remove them when a store reads the real ones.
+      'src/app/features/dashboard/pages/dashboard.page.ts',
+      'src/app/core/layout/header.ts',
+      'src/app/core/layout/notification-bell.ts',
+    ],
+    // Replaces the rule above for these files, so it has both patterns.
+    rules: { 'no-restricted-imports': ['error', { patterns: [noHttp, noRepository] }] },
   },
   {
     files: ['**/*.html'],
