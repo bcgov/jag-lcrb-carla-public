@@ -2,6 +2,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ActivityItem } from '../components/activity-item';
 import { AIAssistant } from '../components/ai-assistant';
+import { FeatureFlagsStore } from '@core/feature-flags/feature-flags.store';
 import { BCGovFooter } from '@core/layout/footer';
 import { BCGovHeader } from '@core/layout/header';
 import { PageHero } from '@shared/ui/bc-gov/page-hero';
@@ -126,9 +127,11 @@ const buildReminderItems = (unreadNoticeCount: number): ReminderContextItem[] =>
             </div>
 
             <!-- AI Search Input -->
-            <div class="max-w-2xl mx-auto">
-              <bc-ai-assistant variant="inline" placeholder="Enter a prompt here" />
-            </div>
+            @if (flags.isOn('aiAssistant')) {
+              <div class="max-w-2xl mx-auto">
+                <bc-ai-assistant variant="inline" placeholder="Enter a prompt here" />
+              </div>
+            }
 
             <!-- Renewals Status Box -->
             <div class="max-w-2xl mx-auto mt-6">
@@ -137,7 +140,7 @@ const buildReminderItems = (unreadNoticeCount: number): ReminderContextItem[] =>
 
             <!-- AI-generated proactive reminders -->
             <div class="max-w-2xl mx-auto mt-6">
-              <smart-reminders [items]="reminderItems()" />
+              <smart-reminders [items]="reminderItems()" [aiEnabled]="flags.isOn('aiAssistant')" />
             </div>
           </div>
 
@@ -204,6 +207,7 @@ const buildReminderItems = (unreadNoticeCount: number): ReminderContextItem[] =>
 export class DashboardPage {
   protected readonly path = path;
   protected readonly licences = mockLicences;
+  protected readonly flags = inject(FeatureFlagsStore);
   private readonly notificationsRepository = inject(NOTIFICATIONS_REPOSITORY);
   // Unread count comes from the shared notices data so it matches the notices page.
   protected readonly unreadNoticeCount = computed(

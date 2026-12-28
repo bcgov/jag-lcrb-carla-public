@@ -74,7 +74,7 @@ The backend stops at start-up when a setting is wrong. See [Common issues](#comm
 | `MANAGEMENT_PORT` | Not set (8081 in the image) | Port of the internal endpoints, such as the cache clear. The image listens on 8080 and 8081 (`ASPNETCORE_HTTP_PORTS`). No Service, route or proxy uses 8081. Not set: the internal endpoints are not mapped |
 | `Dataverse__CacheMinutes`, `Dataverse__MaxRetries`, `Dataverse__RetryDelaySeconds` | 60, 3, 2 | Reference data cache time, and the retry limits of the Dataverse client for throttled calls. Defaults in `appsettings.json`. The backend does not start when a value is out of range |
 | `SPLUNK_COLLECTOR_URL`, `SPLUNK_TOKEN`, `SPLUNK_CHANNEL` | Not set | Splunk HTTP Event Collector. The sink is on when the URL and the token are both set. The backend stops when only one of them is set. Set in OpenShift from the deployment secret |
-| `FeatureManagement__AiAssistant` | `false`, in `appsettings.json` | Feature flag: `true` or `false`. The backend stops for any other text. See [Feature flags](#feature-flags) |
+| `FeatureManagement__AiAssistant` | `false` in `appsettings.json`, `true` in `appsettings.Development.json` (local runs and the dev tier) | Feature flag: `true` or `false`. The backend stops for any other text. See [Feature flags](#feature-flags) |
 
 `make public-be-dev` takes Development and port 5200 from `src/Portal.Host/Properties/launchSettings.json`.
 

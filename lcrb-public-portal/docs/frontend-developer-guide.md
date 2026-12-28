@@ -12,6 +12,8 @@
 - [Base path](#base-path)
 - [Security headers and the CSP](#security-headers-and-the-csp)
 - [Update the API client](#update-the-api-client)
+- [Connect a backend module](#connect-a-backend-module)
+- [Feature flags](#feature-flags)
 - [API errors](#api-errors)
 - [Shared components and accessibility](#shared-components-and-accessibility)
 - [Form engine](#form-engine)
@@ -36,7 +38,8 @@ Update this section as features are built or mocks are replaced.
 | Dashboard | Built; stats, activity and renewals are page data. Its presentational parts are in `features/dashboard/components/` |
 | Notifications | Mock repository backed by localStorage (header bell and dashboard) |
 | AI prompt box, assistant button, header search, drafts panel, smart reminders | Render but do nothing yet |
-| API client | Generated from the contract. It has one call, `v1FeaturesGet`. No page uses it yet |
+| API client | Generated from the contract. It has one call, `v1FeaturesGet` |
+| Feature flags | Read from the backend at start-up. The flag `aiAssistant` shows or hides the assistant button, the AI prompt box and "Rewrite with AI" |
 | Form engine | Built. No page uses it yet. The file field does not upload; the page must do it |
 | Other features | Folder and empty `<feature>.routes.ts` only; their URLs land on Not Found |
 
@@ -92,9 +95,9 @@ Run from `lcrb-public-portal/`, where the `Makefile` is.
 
 ## Layout
 
-- `src/app/core`: shell services and layout (session, header, footer, navigation, errors, overlay, progress) and the HTTP interceptor (`http/`).
+- `src/app/core`: shell services and layout (session, header, footer, navigation, errors, overlay, progress, feature flags) and the HTTP interceptor (`http/`).
 - `src/app/domain`: pure types and rules, no Angular and no browser globals.
-- `src/app/data-access`: repositories; mocks live under `repositories/<module>/mock/`. `api/` is generated: do not edit it.
+- `src/app/data-access`: repositories and mappers; mocks live under `repositories/<module>/mock/`. `api/` is generated: do not edit it.
 - `src/app/shared`: UI primitives, BC Gov components and utilities.
 - `src/app/features/<feature>`: `pages`, `components`, `state`, `facades` and `<feature>.routes.ts`.
 - `src/app/route-registry.ts`: stable route keys; links use `path('key')`.
@@ -203,13 +206,14 @@ If you forget to generate the client, the test `is equal to the client that the 
 
 ### Use the client
 
-Only a repository calls the client. Pages, components and stores use the repository. Lint blocks `@angular/common/http` in all other layers.
+Only a repository calls the client. Stores call the repository, and pages use the store. Lint blocks `@angular/common/http` in all other layers.
 
 ```ts
 import { Api } from '@data-access/api/api';
 import { getLicence } from '@data-access/api/functions';
 
-export class HttpLicencesRepository implements LicencesRepository {
+@Injectable({ providedIn: 'root' })
+export class LicencesRepository {
   private readonly api = inject(Api);
 
   async find(id: string): Promise<Licence> {
@@ -227,6 +231,60 @@ export class HttpLicencesRepository implements LicencesRepository {
 - It shows the error message. See [API errors](#api-errors).
 
 The browser sends the session cookie, because `/api/` is on the same address as the page. Nothing sends a failed request again. Do not add a retry to a save, because it can create a duplicate record.
+
+## Connect a backend module
+
+Each backend module has one repository. Make it in the ticket that adds the first endpoint of the module. A later ticket adds methods to the same class.
+
+1. Generate the client. See [Update the API client](#update-the-api-client).
+2. Add the type to `domain/`. Use our own names, and not the names of the contract.
+3. Add a mapper to `data-access/mappers/`. It changes the contract type into the domain type.
+4. Add the class to `data-access/repositories/<module>/<module>.repository.ts`, or add a method if the class exists. Use a plain class with `providedIn: 'root'`.
+5. Add a store that calls the repository and keeps the data in signals. Put it in `features/<feature>/state/`. If all features use the data, put it in `core/`.
+6. Use the store in the page. Lint stops a page or a component that calls a repository.
+7. Test the mapper and the repository with `provideHttpClientTesting()`. Test the store and the page with a fake repository: `{ provide: LicencesRepository, useValue: fake }`.
+8. If the module has a mock, remove it. Also remove its files from the exceptions of the lint rule in `eslint.config.js`. When no mock is left, delete `mock-storage/`.
+
+The feature flags are the example. Read these files in this order:
+
+| Layer | File in `src/app/` |
+|---|---|
+| Domain type | `domain/models/feature-flags.ts` |
+| Mapper | `data-access/mappers/feature-flags.mapper.ts` |
+| Repository | `data-access/repositories/reference-data/reference-data.repository.ts` |
+| Store | `core/feature-flags/feature-flags.store.ts` |
+
+## Feature flags
+
+The backend sets the flags. The app reads them one time, when it starts. To add a flag, see "Feature flags" in the [backend developer guide](./backend-developer-guide.md#feature-flags). Then add the field to `FeatureFlags` and to `toFeatureFlags`.
+
+On a route, use `canMatch`. When the flag is off, the user sees Not Found and the page does not load:
+
+```ts
+{
+  path: routePath('some.page'),
+  canMatch: [requireFeature('aiAssistant')],
+  loadComponent: () => import('./pages/some.page').then((m) => m.SomePage),
+}
+```
+
+In a page, use the store. Give the value to a presentational component as an input:
+
+```ts
+protected readonly flags = inject(FeatureFlagsStore);
+```
+
+```html
+@if (flags.isOn('aiAssistant')) {
+  <bc-ai-assistant />
+}
+```
+
+- The app does not wait for the flags. A flag is off until the answer arrives. Only a route with `requireFeature` waits.
+- If the call fails, all flags stay off and the error message shows. A reload tries again.
+- An open tab does not see a change of a flag until a reload.
+- A flag only hides a feature. The backend must also refuse the calls, with `RequireFeature`.
+- The flags are on or off for all users. For one role, use a permission.
 
 ## API errors
 
@@ -402,5 +460,6 @@ To see the sample form, start the component page as in [Tests](#tests), and open
 - **Dev container does not pick up a new dependency:** run `make public-fe-down`, then `docker volume rm lcrb-public-portal-frontend_dev-node-modules`, then `make public-fe-dev-up`.
 - **A test says that the API client is out of date:** run `make public-fe-client`. See [Update the API client](#update-the-api-client).
 - **`pnpm lint` reports `no-restricted-imports` for `@angular/common/http`:** move the call to a repository.
+- **`pnpm lint` reports `components do not call a repository; use a store`:** move the call to a store. See [Connect a backend module](#connect-a-backend-module). Do not add an exception.
 - **`pnpm lint` reports `boundaries/dependencies`:** the import crosses a layer; move the code or import through the module's `*.repository.ts`.
 - **A new boundary violation fails `pnpm test:tools`:** fix the import. Only add an entry to `tools/boundaries-allowlist.json` when the reason has been agreed in review.

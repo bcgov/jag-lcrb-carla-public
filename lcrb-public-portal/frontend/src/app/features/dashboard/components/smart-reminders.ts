@@ -129,14 +129,14 @@ function buildDeterministicNudges(items: ReminderContextItem[], today: string): 
         <div class="flex items-center gap-1.5">
           <svg lucide="Sparkles" class="h-4 w-4 text-primary" aria-hidden="true"></svg>
           <span class="text-sm font-semibold text-primary">Smart reminders</span>
-          @if (refined()) {
+          @if (aiEnabled() && refined()) {
             <span
               class="rounded-full bg-primary/10 px-2 py-0.5 text-[0.625rem] font-medium uppercase tracking-wide text-primary"
             >
               AI
             </span>
           }
-          @if (!refined()) {
+          @if (aiEnabled() && !refined()) {
             <button
               type="button"
               (click)="refine()"
@@ -191,6 +191,7 @@ function buildDeterministicNudges(items: ReminderContextItem[], today: string): 
 })
 export class SmartReminders {
   readonly items = input.required<ReminderContextItem[]>();
+  readonly aiEnabled = input(false);
 
   protected readonly priorityStyles = PRIORITY_STYLES;
   private readonly today = new Date().toISOString().slice(0, 10);

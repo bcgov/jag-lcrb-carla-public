@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Portal.Platform.Features;
 
@@ -11,7 +12,12 @@ public class FeatureEndpointTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Every_flag_has_a_field_and_is_off_by_default()
     {
-        var flags = await Get(factory.CreateClient());
+        // Development has its own values, so use an environment with no settings file.
+        var client = factory
+            .WithWebHostBuilder(host => host.UseEnvironment("Production"))
+            .CreateClient();
+
+        var flags = await Get(client);
 
         Assert.Equal(
             FeatureFlags.All.Select(JsonNamingPolicy.CamelCase.ConvertName).Order(),
@@ -19,6 +25,10 @@ public class FeatureEndpointTests(WebApplicationFactory<Program> factory)
         );
         Assert.All(flags.Values, Assert.False);
     }
+
+    [Fact]
+    public async Task Development_has_the_assistant_on() =>
+        Assert.True((await Get(factory.CreateClient()))["aiAssistant"]);
 
     [Theory]
     [InlineData("true", true)]
