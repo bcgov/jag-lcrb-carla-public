@@ -17,6 +17,7 @@
 - [API errors](#api-errors)
 - [Shared components and accessibility](#shared-components-and-accessibility)
 - [Form engine](#form-engine)
+- [Scan the packages for vulnerabilities](#scan-the-packages-for-vulnerabilities)
 - [Adding a feature](#adding-a-feature)
 - [Common issues](#common-issues)
 
@@ -92,6 +93,7 @@ Run from `lcrb-public-portal/`, where the `Makefile` is.
 | `make public-fe-e2e` | Playwright smoke tests (`e2e/`) in a container against the nginx container and the backend |
 | `make public-fe-e2e-sandbox` | Rebuild the nginx image with base href `/lcrb-sandbox/` and run the same smoke tests at `http://web:8080/lcrb-sandbox/`, as behind the gov proxy. Run `make public-fe-up` after it to get the `/` build back |
 | `make public-fe-down` | Stop the containers, including the dev container |
+| `make public-scan` | Show the known vulnerabilities in the frontend and backend packages. See [Scan the packages for vulnerabilities](#scan-the-packages-for-vulnerabilities) |
 
 ## Layout
 
@@ -441,6 +443,30 @@ Do not use these names for other data.
 | `askAssistant` | Open the assistant with the question |
 
 To see the sample form, start the component page as in [Tests](#tests), and open http://localhost:4230/#form.
+
+## Scan the packages for vulnerabilities
+
+`make public-scan` scans the frontend and the backend packages, with the development and the indirect packages. It uses `pnpm audit` and `dotnet list package`. It needs Node 24, pnpm, the .NET SDK and a network connection.
+
+Run it before each release, and when a package changes. CI does not run it.
+
+| Result | Meaning |
+|---|---|
+| `OK`, exit code 0 | No high or critical vulnerability. The output can show moderate and low ones |
+| `FAILED`, exit code not 0 | There is a high or critical vulnerability, or a scan did not run. Read the output |
+
+To correct a frontend finding:
+
+1. Run `pnpm why <package>` in `frontend/`. It shows which package brings it.
+2. If a new version is in the permitted range, run `pnpm update <package>`.
+3. If a direct package pins the old version, upgrade the direct package with `pnpm add -D --save-exact <package>@<version>`. Without `-D`, pnpm moves a development package to `dependencies`.
+4. Do not edit `pnpm-lock.yaml` by hand.
+5. Run `pnpm peers check`. Make sure that there is no new warning.
+6. Run `make public-fe-test`, `make public-fe-e2e` and `make public-fe-e2e-sandbox`.
+
+After an upgrade of `@angular/build`, compare the `main-*.js` name in the build output with the name on the deployed site. If the name is the same but the size is different, change a line of code in `src/main.ts`, so that the name changes. Browsers keep this file for one year, and an old file gives a blank page.
+
+To correct a backend finding, pin a corrected version in `backend/Directory.Packages.props`. Then run `make public-be-test`.
 
 ## Adding a feature
 

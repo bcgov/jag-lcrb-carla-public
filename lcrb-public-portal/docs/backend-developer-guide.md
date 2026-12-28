@@ -94,6 +94,7 @@ Run from `lcrb-public-portal/`, where the `Makefile` is.
 | `make public-be-dev-up` | Starts the live-reload container on http://localhost:8210 (`PUBLIC_BE_DEV_PORT`): `dotnet watch` with polling, the source bind-mounted, build output and NuGet packages in volumes; waits until healthy |
 | `make public-be-up` | Builds and starts the release-image container on http://localhost:8200 (`PUBLIC_BE_PORT`), in Development; waits until healthy |
 | `make public-be-down` | Stops both containers |
+| `make public-scan` | Shows the known vulnerabilities in the backend and frontend packages. Fails on a high or critical one. Run it before each release and when a package changes. See [Scan the packages for vulnerabilities](./frontend-developer-guide.md#scan-the-packages-for-vulnerabilities) |
 
 ## Health endpoints
 
