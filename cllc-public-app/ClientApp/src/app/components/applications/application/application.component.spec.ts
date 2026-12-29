@@ -172,6 +172,110 @@ describe('ApplicationComponent', () => {
     expect(component.autocompleteLocalGovernmemts).toEqual([]);
   }));
 
+  const flushPostal = (status: number, policeOptions = [], localOptions = []) => {
+    const http = TestBed.inject(HttpTestingController);
+    component.application.applicationType.lGandPoliceSelectors = FormControlState.Show;
+    component.LGApprovalsFeatureIsOn = true;
+    component.dataLoaded = true;
+    component.form.get('establishmentAddressPostalCode').setValue('V0R2J0');
+    tick(300);
+    const request = http.expectOne('api/Jurisdiction/postal-code?postalCode=V0R2J0');
+    if (status === 200) {
+      request.flush({ policeJurisdictionOptions: policeOptions, localGovernmentOptions: localOptions });
+    } else {
+      request.flush('timeout', { status, statusText: 'Gateway Timeout' });
+    }
+    return http;
+  };
+  const policeUrl = 'api/policejurisdictions/autocomplete?name=';
+  const localUrl = 'api/localgovernments/autocomplete?name=';
+  const jurisdictionErrors = () => {
+    component.isValid();
+    return component.validationMessages.filter((message) => /available/.test(message));
+  };
+
+  [200, 504].forEach((status) => {
+    it(`searches by typed name after a postal lookup returns ${status} without options`, fakeAsync(() => {
+      matSnackBarStub.open = jasmine.createSpy('open');
+      const http = flushPostal(status);
+      const police = component.form.get('policeJurisdiction');
+      const localGovernment = component.form.get('indigenousNation');
+      tick(300);
+      http.expectNone((pending) => pending.url.includes('autocomplete'));
+      expect(police.enabled).toBeTrue();
+
+      police.setValue('v');
+      tick(300);
+      http.expectNone((pending) => pending.url.includes('autocomplete'));
+
+      police.setValue('vic');
+      tick(300);
+      const stale = http.expectOne(policeUrl + 'vic');
+      police.setValue('A & B');
+      expect(stale.cancelled).toBeTrue();
+      tick(300);
+      http.expectOne(policeUrl + 'A%20%26%20B').flush([{ id: '1', name: 'A & B' }]);
+      expect(component.autocompletePoliceDurisdictions).toEqual([{ id: '1', name: 'A & B' }]);
+      expect(jurisdictionErrors().length).toBe(2);
+
+      police.setValue({ id: '1', name: 'A & B' });
+      localGovernment.setValue('dist');
+      tick(300);
+      http.expectOne(localUrl + 'dist').flush([{ id: '2', name: 'District', websiteUrl: null }]);
+      localGovernment.setValue(component.autocompleteLocalGovernmemts[0]);
+      tick(300);
+      http.expectNone((pending) => pending.url.includes('autocomplete'));
+      expect(jurisdictionErrors()).toEqual([]);
+    }));
+  });
+
+  it('falls back only for the dropdown without postal results and recovers from a failed search', fakeAsync(() => {
+    const http = flushPostal(200, [{ id: '1', name: 'Police A' }]);
+    const police = component.form.get('policeJurisdiction');
+    const localGovernment = component.form.get('indigenousNation');
+    police.setValue('police');
+    localGovernment.setValue('dist');
+    tick(300);
+    http.expectNone((pending) => pending.url.startsWith(policeUrl));
+    expect(component.autocompletePoliceDurisdictions).toEqual([{ id: '1', name: 'Police A' }]);
+    http.expectOne(localUrl + 'dist').flush('timeout', { status: 504, statusText: 'Gateway Timeout' });
+    expect(component.localGovernmentSearchMessage).toContain('Search failed');
+    expect(component.INRequestInProgress).toBeFalse();
+
+    localGovernment.setValue('distr');
+    tick(300);
+    http.expectOne(localUrl + 'distr').flush([]);
+    expect(component.localGovernmentSearchMessage).toContain('No matches');
+    police.setValue({ id: '1', name: 'Police A' });
+    expect(jurisdictionErrors()).toEqual(['Please select an available local government or Indigenous Nation.']);
+  }));
+
+  it('keeps saved selections after a 504 and drops fallback searches when the postal code changes', fakeAsync(() => {
+    matSnackBarStub.open = jasmine.createSpy('open');
+    const police = component.form.get('policeJurisdiction');
+    const localGovernment = component.form.get('indigenousNation');
+    police.setValue({ id: '1', name: 'Saved police' });
+    localGovernment.setValue({ id: '2', name: 'Saved district' });
+    const http = flushPostal(504);
+    expect(jurisdictionErrors()).toEqual([]);
+
+    police.setValue('vic');
+    tick(300);
+    const stale = http.expectOne(policeUrl + 'vic');
+    component.form.get('establishmentAddressPostalCode').setValue('V8V1X4');
+    expect(stale.cancelled).toBeTrue();
+    expect(police.value).toBe('');
+    expect(localGovernment.value).toBe('');
+    tick(300);
+    http.expectOne('api/Jurisdiction/postal-code?postalCode=V8V1X4').flush({
+      policeJurisdictionOptions: [{ id: '3', name: 'Police C' }],
+      localGovernmentOptions: [{ id: '4', name: 'District D', websiteUrl: null }]
+    });
+    police.setValue('police');
+    tick(300);
+    http.expectNone((pending) => pending.url.includes('autocomplete'));
+  }));
+
   it('does not enable police selection on a read-only application', fakeAsync(() => {
     const http = TestBed.inject(HttpTestingController);
     component.application.applicationType.lGandPoliceSelectors = FormControlState.Show;
