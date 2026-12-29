@@ -17,7 +17,7 @@ export class LocalGovernmentDataService extends DataService {
 
   getAutocomplete(search: string): Observable<LocalGovernmentOption[]> {
     return this.http
-      .get<LocalGovernmentOption[]>(this.apiPath + `autocomplete?name=${search}`, { headers: this.headers })
+      .get<LocalGovernmentOption[]>(this.apiPath + `autocomplete?name=${encodeURIComponent(search)}`, { headers: this.headers })
       .pipe(catchError(this.handleError));
   }
 }

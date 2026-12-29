@@ -1,6 +1,6 @@
 import { KeyValue } from '@angular/common';
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
 import { MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -30,11 +30,16 @@ import { EstablishmentWatchWordsService } from '@services/establishment-watch-wo
 import { FeatureFlagService } from '@services/feature-flag.service';
 import { LocalGovernmentDataService } from '@services/local-government-data.service';
 import { PaymentDataService } from '@services/payment-data.service';
-import { LocalGovernmentOption, PoliceJurisdictionDataService, PoliceJurisdictionOption } from '@services/police-jurisdiction-data.service';
+import {
+  LocalGovernmentOption,
+  PoliceJurisdictionDataService,
+  PoliceJurisdictionOption,
+  PostalCodeJurisdictions
+} from '@services/police-jurisdiction-data.service';
 import { TiedHouseConnectionsDataService } from '@services/tied-house-connections-data.service';
 import { FileUploaderComponent } from '@shared/components/file-uploader/file-uploader.component';
 import { ApplicationHTMLContent, CanadaPostalRegex, FormBase } from '@shared/form-base';
-import { defer, EMPTY, forkJoin, Observable, of, Subject, Subscription, timer } from 'rxjs';
+import { defer, EMPTY, forkJoin, merge, Observable, of, Subject, Subscription, timer } from 'rxjs';
 import {
   catchError,
   debounceTime,
@@ -44,6 +49,7 @@ import {
   finalize,
   map,
   mergeMap,
+  startWith,
   switchMap,
   takeWhile,
   tap
@@ -214,6 +220,10 @@ export class ApplicationComponent extends FormBase implements OnInit {
   private postalCodePoliceJurisdictions: PoliceJurisdictionOption[] = [];
   private jurisdictionLookupPostalCode: string;
   private jurisdictionLookupFailed = false;
+  private localGovernmentTextSearch = false;
+  private policeJurisdictionTextSearch = false;
+  localGovernmentSearchMessage = '';
+  policeJurisdictionSearchMessage = '';
   LGApprovalsFeatureIsOn: boolean;
   disableSubmitForLGINApproval: boolean;
   disableIncomplete: boolean;
@@ -546,6 +556,10 @@ export class ApplicationComponent extends FormBase implements OnInit {
           this.autocompletePoliceDurisdictions = [];
           this.postalCodeLocalGovernments = [];
           this.autocompleteLocalGovernmemts = [];
+          this.localGovernmentTextSearch = false;
+          this.policeJurisdictionTextSearch = false;
+          this.localGovernmentSearchMessage = '';
+          this.policeJurisdictionSearchMessage = '';
           this.policeJurisdictionReqInProgress = false;
           this.INRequestInProgress = false;
           const readOnly = this.form.disabled || this.application.isPaid ||
@@ -573,33 +587,42 @@ export class ApplicationComponent extends FormBase implements OnInit {
           this.INRequestInProgress = true;
           return timer(300).pipe(
             switchMap(() => this.policeJurisdictionDataService.getByPostalCode(postalCode)),
-            switchMap((result) => forkJoin({
-              policeJurisdictionOptions: result.policeJurisdictionOptions.length > 0
-                ? of(result.policeJurisdictionOptions)
-                : this.policeJurisdictionDataService.getAutocomplete(''),
-              localGovernmentOptions: result.localGovernmentOptions.length > 0
-                ? of(result.localGovernmentOptions)
-                : this.localGovDataService.getAutocomplete('')
-            })),
-            tap((result) => {
-              this.postalCodePoliceJurisdictions = result.policeJurisdictionOptions;
-              this.postalCodeLocalGovernments = result.localGovernmentOptions;
-              const policeSearch = typeof policeControl.value === 'string' ? policeControl.value.toLowerCase() : '';
-              const localSearch = typeof localGovernmentControl.value === 'string'
-                ? localGovernmentControl.value.toLowerCase() : '';
-              this.autocompletePoliceDurisdictions = result.policeJurisdictionOptions
-                .filter((option) => option.name.toLowerCase().includes(policeSearch));
-              this.autocompleteLocalGovernmemts = result.localGovernmentOptions
-                .filter((option) => option.name.toLowerCase().includes(localSearch));
-              // Preserve saved selections when loading options; postal-code edits clear them above.
-            }),
             catchError(() => {
-              this.snackBar.open('Unable to load jurisdictions. Please re-enter the postal code to retry.', 'Fail', {
+              this.snackBar.open('Unable to load jurisdictions for this postal code. Search by name instead.', 'Fail', {
                 duration: 3500, panelClass: ['red-snackbar']
               });
               this.jurisdictionLookupFailed = true;
-              return EMPTY;
+              return of({ policeJurisdictionOptions: [], localGovernmentOptions: [] } as PostalCodeJurisdictions);
             }),
+            tap((result) => {
+              this.policeJurisdictionReqInProgress = false;
+              this.INRequestInProgress = false;
+              this.postalCodePoliceJurisdictions = result.policeJurisdictionOptions;
+              this.postalCodeLocalGovernments = result.localGovernmentOptions;
+              this.policeJurisdictionTextSearch = result.policeJurisdictionOptions.length === 0;
+              this.localGovernmentTextSearch = result.localGovernmentOptions.length === 0;
+              // Preserve saved selections when loading options; postal-code edits clear them above.
+              this.filterPoliceJurisdictions(policeControl.value);
+              this.filterLocalGovernments(localGovernmentControl.value);
+            }),
+            switchMap(() => merge(
+              this.policeJurisdictionTextSearch
+                ? this.searchJurisdictionsByName<PoliceJurisdictionOption>(
+                  policeControl,
+                  (name) => this.policeJurisdictionDataService.getAutocomplete(name),
+                  (options) => this.autocompletePoliceDurisdictions = options,
+                  (loading) => this.policeJurisdictionReqInProgress = loading,
+                  (message) => this.policeJurisdictionSearchMessage = message)
+                : EMPTY,
+              this.localGovernmentTextSearch
+                ? this.searchJurisdictionsByName<LocalGovernmentOption>(
+                  localGovernmentControl,
+                  (name) => this.localGovDataService.getAutocomplete(name),
+                  (options) => this.autocompleteLocalGovernmemts = options,
+                  (loading) => this.INRequestInProgress = loading,
+                  (message) => this.localGovernmentSearchMessage = message)
+                : EMPTY
+            )),
             finalize(() => {
               this.policeJurisdictionReqInProgress = false;
               this.INRequestInProgress = false;
@@ -610,16 +633,16 @@ export class ApplicationComponent extends FormBase implements OnInit {
     );
     this.subscriptionList.push(
       policeControl.valueChanges.subscribe((value: string | PoliceJurisdictionOption) => {
-        const search = typeof value === 'string' ? value.toLowerCase() : '';
-        this.autocompletePoliceDurisdictions = this.postalCodePoliceJurisdictions
-          .filter((option) => option.name.toLowerCase().includes(search));
+        if (!this.policeJurisdictionTextSearch) {
+          this.filterPoliceJurisdictions(value);
+        }
       })
     );
     this.subscriptionList.push(
       localGovernmentControl.valueChanges.subscribe((value: string | LocalGovernmentOption) => {
-        const search = typeof value === 'string' ? value.toLowerCase() : '';
-        this.autocompleteLocalGovernmemts = this.postalCodeLocalGovernments
-          .filter((option) => option.name.toLowerCase().includes(search));
+        if (!this.localGovernmentTextSearch) {
+          this.filterLocalGovernments(value);
+        }
       })
     );
 
@@ -981,6 +1004,61 @@ export class ApplicationComponent extends FormBase implements OnInit {
 
   autocompleteDisplay(item: any) {
     return item && item.name;
+  }
+
+  private filterPoliceJurisdictions(value: string | PoliceJurisdictionOption) {
+    const search = typeof value === 'string' ? value.toLowerCase() : '';
+    this.autocompletePoliceDurisdictions = this.postalCodePoliceJurisdictions
+      .filter((option) => option.name.toLowerCase().includes(search));
+  }
+
+  private filterLocalGovernments(value: string | LocalGovernmentOption) {
+    const search = typeof value === 'string' ? value.toLowerCase() : '';
+    this.autocompleteLocalGovernmemts = this.postalCodeLocalGovernments
+      .filter((option) => option.name.toLowerCase().includes(search));
+  }
+
+  /** Fallback used when the postal code lookup gives no options for a dropdown. */
+  private searchJurisdictionsByName<T>(
+    control: AbstractControl,
+    search: (name: string) => Observable<T[]>,
+    setOptions: (options: T[]) => void,
+    setLoading: (loading: boolean) => void,
+    setMessage: (message: string) => void
+  ): Observable<T[]> {
+    return control.valueChanges.pipe(
+      startWith(control.value),
+      // Selected records are objects, so only typed text is searched.
+      map((value) => typeof value === 'string' ? value.trim() : null),
+      distinctUntilChanged(),
+      switchMap((name) => {
+        setOptions([]);
+        setMessage(name === null ? '' : 'No postal code suggestions. Type at least 2 characters to search by name.');
+        if (name === null || name.length < 2) {
+          return EMPTY;
+        }
+        setMessage('');
+        return timer(300).pipe(
+          tap(() => setLoading(true)),
+          switchMap(() => search(name)),
+          tap((options) => {
+            setOptions(options);
+            setMessage(options.length ? '' : 'No matches found. Try a different name.');
+          }),
+          catchError(() => {
+            setMessage('Search failed. Change the search text to try again.');
+            return EMPTY;
+          }),
+          finalize(() => setLoading(false))
+        );
+      })
+    );
+  }
+
+  private isAvailableJurisdiction(controlName: string, textSearch: boolean, postalOptions: { id: string }[]): boolean {
+    const id = this.form.get(controlName).value?.id;
+    // In text search mode only saved records and picked search results are objects with an id.
+    return textSearch ? !!id : postalOptions.some((option) => option.id === id);
   }
 
   private hideFormControlByType() {
@@ -2265,14 +2343,15 @@ export class ApplicationComponent extends FormBase implements OnInit {
       if (this.policeJurisdictionReqInProgress) {
         valid = false;
         this.validationMessages.push('Please wait for the police jurisdictions to finish loading.');
-      } else if (!this.postalCodePoliceJurisdictions.some(
-        (option) => option.id === this.form.get('policeJurisdiction').value?.id
+      } else if (!this.isAvailableJurisdiction(
+        'policeJurisdiction', this.policeJurisdictionTextSearch, this.postalCodePoliceJurisdictions
       )) {
         valid = false;
         this.validationMessages.push('Please select an available police jurisdiction.');
       }
-      if (!this.INRequestInProgress && !this.postalCodeLocalGovernments.some(
-        (option) => option.id === this.form.get('indigenousNation').value?.id
+      // A pending name search must not hide a missing selection.
+      if ((!this.INRequestInProgress || this.localGovernmentTextSearch) && !this.isAvailableJurisdiction(
+        'indigenousNation', this.localGovernmentTextSearch, this.postalCodeLocalGovernments
       )) {
         valid = false;
         this.validationMessages.push('Please select an available local government or Indigenous Nation.');

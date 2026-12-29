@@ -32,7 +32,7 @@ export class PoliceJurisdictionDataService extends DataService {
 
   getAutocomplete(search: string): Observable<PoliceJurisdictionOption[]> {
     return this.http
-      .get<PoliceJurisdictionOption[]>(this.apiPath + `autocomplete?name=${search}`, { headers: this.headers })
+      .get<PoliceJurisdictionOption[]>(this.apiPath + `autocomplete?name=${encodeURIComponent(search)}`, { headers: this.headers })
       .pipe(catchError(this.handleError));
   }
 
