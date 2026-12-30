@@ -10,15 +10,12 @@ using Microsoft.Extensions.Options;
 
 namespace Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Services;
 
-public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposable
+public sealed class AzureBlobStorageService : IAzureBlobStorageService
 {
     private readonly BlobContainerClient _container;
     private readonly ILogger<AzureBlobStorageService> _logger;
-    private readonly bool _ensureContainerExists;
     private readonly int _maxSegmentLength;
     private readonly int _maxTotalLength;
-    private readonly SemaphoreSlim _initializationLock = new(1, 1);
-    private bool _initialized;
 
     public AzureBlobStorageService(BlobServiceClient client, IOptions<AzureBlobStorageOptions> options,
         ILogger<AzureBlobStorageService> logger)
@@ -33,36 +30,9 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
             throw new OptionsValidationException(AzureBlobStorageOptions.SectionName, typeof(AzureBlobStorageOptions), validation.Failures);
         }
         _container = client.GetBlobContainerClient(settings.ContainerName);
-        _ensureContainerExists = settings.EnsureContainerExists;
         _maxSegmentLength = settings.MaxSegmentLength;
         _maxTotalLength = settings.MaxTotalLength;
         _logger = logger;
-    }
-
-    public async Task EnsureContainerExistsAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!_ensureContainerExists)
-        {
-            return;
-        }
-        await _initializationLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            if (!_initialized)
-            {
-                await ExecuteAsync(nameof(EnsureContainerExistsAsync), async () =>
-                {
-                    await _container.CreateIfNotExistsAsync(PublicAccessType.None, cancellationToken: cancellationToken).ConfigureAwait(false);
-                    return true;
-                }).ConfigureAwait(false);
-                _initialized = true;
-            }
-        }
-        finally
-        {
-            _initializationLock.Release();
-        }
     }
 
     public Task<bool> FolderExistsAsync(string entityName, string folderName, CancellationToken cancellationToken = default)
@@ -80,7 +50,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         var prefix = FolderKey(entityName, folderName) + "/";
         return ExecuteAsync(nameof(DeleteFolderAsync), async () =>
         {
-            await EnsureContainerExistsAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             await foreach (var blob in _container.GetBlobsAsync(BlobTraits.None, BlobStates.None, prefix, cancellationToken).ConfigureAwait(false))
             {
                 await DeleteBlobAsync(blob.Name, cancellationToken).ConfigureAwait(false);
@@ -239,7 +209,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         var key = ParseFileKey(serverRelativeUrl);
         return ExecuteAsync(nameof(DownloadFileAsync), async () =>
         {
-            await EnsureContainerExistsAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             var result = await _container.GetBlobClient(key).DownloadContentAsync(cancellationToken).ConfigureAwait(false);
             return result.Value.Content.ToArray();
         });
@@ -250,7 +220,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         var key = ParseFileKey(serverRelativeUrl);
         return ExecuteAsync(nameof(DeleteFileAsync), async () =>
         {
-            await EnsureContainerExistsAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             await DeleteBlobAsync(key, cancellationToken).ConfigureAwait(false);
             return true;
         });
@@ -264,7 +234,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         var key = ParseFileKey(serverRelativeUrl);
         return ExecuteAsync(nameof(FileExistsAsync), async () =>
         {
-            await EnsureContainerExistsAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 await _container.GetBlobClient(key).GetPropertiesAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -349,7 +319,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
         ValidateKey(key);
         return ExecuteAsync(nameof(CreateFolderAsync), async () =>
         {
-            await EnsureContainerExistsAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             var marker = _container.GetBlobClient(key + "/" + BlobPathSanitizer.FolderMarker);
             try
             {
@@ -373,7 +343,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
     private Task<bool> FolderExistsByKeyAsync(string key, CancellationToken cancellationToken)
         => ExecuteAsync(nameof(FolderExistsAsync), async () =>
         {
-            await EnsureContainerExistsAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             await foreach (var page in _container.GetBlobsAsync(BlobTraits.None, BlobStates.None, key + "/", cancellationToken)
                 .AsPages(pageSizeHint: 1).ConfigureAwait(false))
             {
@@ -388,7 +358,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
     private Task<IReadOnlyList<BlobFileDetails>> GetFilesByKeyAsync(string key, string? documentType, CancellationToken cancellationToken)
         => ExecuteAsync<IReadOnlyList<BlobFileDetails>>(nameof(GetFileDetailsListInFolderAsync), async () =>
         {
-            await EnsureContainerExistsAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
 
             var files = new List<BlobFileDetails>();
             await foreach (var item in _container.GetBlobsByHierarchyAsync(BlobTraits.None, BlobStates.None, "/", key + "/",
@@ -430,7 +400,7 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
     private Task<IReadOnlyList<BlobFolderItem>> GetChildFoldersAsync(string key, CancellationToken cancellationToken)
         => ExecuteAsync<IReadOnlyList<BlobFolderItem>>(nameof(FindFoldersAsync), async () =>
         {
-            await EnsureContainerExistsAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             var folders = new List<BlobFolderItem>();
             await foreach (var item in _container.GetBlobsByHierarchyAsync(BlobTraits.None, BlobStates.None, "/", key + "/",
                 cancellationToken).ConfigureAwait(false))
@@ -517,6 +487,4 @@ public sealed class AzureBlobStorageService : IAzureBlobStorageService, IDisposa
             TimeCreated = created,
             TimeLastModified = modified
         };
-
-    public void Dispose() => _initializationLock.Dispose();
 }

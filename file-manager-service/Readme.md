@@ -57,10 +57,9 @@ If you only exercise the Azure-backed methods, SharePoint settings are not neede
 
 ## 4. Create the blob container
 
-The service expects the container named in `AzureBlobStorage:ContainerName` (`documents`) to exist. Either:
+The service requires the container named in `AzureBlobStorage:ContainerName` (`documents`) to exist; it does not create containers. Provision it before running the service. For Azurite, open Storage Explorer, expand `Emulator & Attached` > `Storage Accounts` > `(Emulator - Default Ports) (Key)` > `Blob Containers`, right-click and choose "Create Blob Container", and name it `documents`.
 
-- Create it manually: open Storage Explorer, expand `Emulator & Attached` > `Storage Accounts` > `(Emulator - Default Ports) (Key)` > `Blob Containers`, right-click and choose "Create Blob Container", and name it `documents`; or
-- Let the service create it: add `"AzureBlobStorage": { "EnsureContainerExists": true }` to your user secrets. This is `false` by default and should stay that way outside local development.
+The former `AzureBlobStorage:EnsureContainerExists` setting no longer enables automatic creation and can be removed from existing configuration.
 
 ## 5. Run the service
 

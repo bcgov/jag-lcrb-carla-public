@@ -32,8 +32,7 @@ public class AzureBlobStorageOptionsTests
             ["AzureBlobStorage:ConnectionString"] = "UseDevelopmentStorage=true",
             ["AzureBlobStorage:ServiceUri"] = "https://unused.invalid/",
             ["AzureBlobStorage:ContainerName"] = "test-documents",
-            ["AzureBlobStorage:MaxRetries"] = "2",
-            ["AzureBlobStorage:EnsureContainerExists"] = "true"
+            ["AzureBlobStorage:MaxRetries"] = "2"
         }).Build();
         var services = new ServiceCollection();
         services.AddSingleton<ILogger<AzureBlobStorageService>>(NullLogger<AzureBlobStorageService>.Instance);
@@ -42,7 +41,6 @@ public class AzureBlobStorageOptionsTests
         var options = provider.GetRequiredService<IOptions<AzureBlobStorageOptions>>().Value;
         Assert.Equal("test-documents", options.ContainerName);
         Assert.Equal(2, options.MaxRetries);
-        Assert.True(options.EnsureContainerExists);
         var client = provider.GetRequiredService<BlobServiceClient>();
         Assert.True(client.Uri.IsLoopback);
         Assert.Same(client, provider.GetRequiredService<BlobServiceClient>());
