@@ -30,6 +30,7 @@ namespace Gov.Lclb.Cllb.Services.FileManager
         public void ConfigureServices(IServiceCollection services)
         {
             services.AddAzureBlobStorage(Configuration);
+            services.AddHostedService<BlobStorageStartupService>();
             services.AddTransient<Func<ISharePointFileManager>>(provider =>
                 () => SharePointFileManager.Create(Configuration, provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>())
             );

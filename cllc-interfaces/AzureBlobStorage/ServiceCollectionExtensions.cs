@@ -27,21 +27,56 @@ public static class ServiceCollectionExtensions
                 {
                     options.ContainerName = containerName;
                 }
+                else
+                {
+                    options.ContainerName = GetSetting(configuration, "ContainerName", "AZURE_BLOB_CONTAINER_NAME");
+                }
+
+                options.ServiceUri = GetSetting(configuration, "ServiceUri", "AZURE_BLOB_SERVICE_URI");
+                options.TenantId = GetSetting(configuration, "TenantId", "AZURE_BLOB_TENANT_ID");
+                options.ClientId = GetSetting(configuration, "ClientId", "AZURE_BLOB_CLIENT_ID");
+                options.ClientSecret = GetSetting(configuration, "ClientSecret", "AZURE_BLOB_SECRET_VALUE");
             });
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AzureBlobStorageOptions>, AzureBlobStorageOptionsValidator>());
-        // Validate on first resolution, not host startup: SharePoint remains the active backend.
         services.TryAddSingleton<BlobServiceClient>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<AzureBlobStorageOptions>>().Value;
             var clientOptions = new BlobClientOptions();
             clientOptions.Retry.Mode = RetryMode.Exponential;
             clientOptions.Retry.MaxRetries = options.MaxRetries;
-            return !string.IsNullOrWhiteSpace(options.ConnectionString)
-                ? new BlobServiceClient(options.ConnectionString, clientOptions)
-                : new BlobServiceClient(new Uri(options.ServiceUri!), new DefaultAzureCredential(), clientOptions);
+
+            if (!string.IsNullOrWhiteSpace(options.ConnectionString))
+            {
+                return new BlobServiceClient(options.ConnectionString, clientOptions);
+            }
+
+            TokenCredential credential = !string.IsNullOrWhiteSpace(options.ClientSecret)
+                ? new ClientSecretCredential(options.TenantId!, options.ClientId!, options.ClientSecret)
+                : new DefaultAzureCredential();
+            return new BlobServiceClient(new Uri(options.ServiceUri!), credential, clientOptions);
         });
         services.TryAddSingleton<IAzureBlobStorageService, AzureBlobStorageService>();
 
         return services;
+    }
+
+    private static string? GetSetting(IConfiguration configuration, string name, string alias)
+    {
+        var sectionKey = $"{AzureBlobStorageOptions.SectionName}:{name}";
+        if (configuration is IConfigurationRoot root)
+        {
+            // Resolve aliases per provider, so environment variables can override appsettings regardless of spelling.
+            foreach (var provider in root.Providers.Reverse())
+            {
+                if (provider.TryGet(alias, out var value) && !string.IsNullOrWhiteSpace(value))
+                    return value;
+                if (provider.TryGet(sectionKey, out value))
+                    return value;
+            }
+            return null;
+        }
+
+        var aliasValue = configuration[alias];
+        return !string.IsNullOrWhiteSpace(aliasValue) ? aliasValue : configuration[sectionKey];
     }
 }

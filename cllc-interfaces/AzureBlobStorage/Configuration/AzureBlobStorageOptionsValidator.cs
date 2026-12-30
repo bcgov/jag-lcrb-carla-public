@@ -16,10 +16,17 @@ public sealed class AzureBlobStorageOptionsValidator : IValidateOptions<AzureBlo
         }
         if (string.IsNullOrWhiteSpace(options.ConnectionString)
             && (!Uri.TryCreate(options.ServiceUri, UriKind.Absolute, out var uri)
-                || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.Query)
+                || uri.Scheme != Uri.UriSchemeHttps || uri.AbsolutePath != "/" || !string.IsNullOrEmpty(uri.Query)
                 || !string.IsNullOrEmpty(uri.Fragment) || !string.IsNullOrEmpty(uri.UserInfo)))
         {
-            errors.Add("AzureBlobStorage requires a ConnectionString or an HTTPS ServiceUri without credentials, query or fragment.");
+            errors.Add("AzureBlobStorage requires a ConnectionString or an HTTPS account ServiceUri without a path, credentials, query or fragment.");
+        }
+        var hasTenantId = !string.IsNullOrWhiteSpace(options.TenantId);
+        var hasClientId = !string.IsNullOrWhiteSpace(options.ClientId);
+        var hasClientSecret = !string.IsNullOrWhiteSpace(options.ClientSecret);
+        if ((hasTenantId || hasClientId || hasClientSecret) && !(hasTenantId && hasClientId && hasClientSecret))
+        {
+            errors.Add("AzureBlobStorage requires TenantId, ClientId and ClientSecret together for client secret authentication.");
         }
         if (options.MaxRetries < 0)
         {
