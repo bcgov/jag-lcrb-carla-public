@@ -20,6 +20,29 @@ Important: The HTTP API only exists as a wrapper around the gRPC API, which is t
 
 Azure Blob Storage is being introduced as the replacement for SharePoint. Locally, use the [Azurite](https://learn.microsoft.com/azure/storage/common/storage-use-azurite) emulator instead of a real storage account.
 
+## Configuration and authentication
+
+The .NET host loads `appsettings.json` and `appsettings.<Environment>.json`; `Program.cs` also adds user secrets and environment variables. Environment variables override the same settings from those files. In environment variable names, use `__` in place of `:` for nested settings, for example:
+
+| Setting | Environment variable |
+| --- | --- |
+| `AzureBlobStorage:ServiceUri` | `AzureBlobStorage__ServiceUri` |
+| `AzureBlobStorage:ContainerName` | `AzureBlobStorage__ContainerName` |
+| `AzureBlobStorage:ConnectionString` | `AzureBlobStorage__ConnectionString` |
+| `AzureBlobStorage:TenantId` | `AzureBlobStorage__TenantId` |
+| `AzureBlobStorage:ClientId` | `AzureBlobStorage__ClientId` |
+| `AzureBlobStorage:ClientSecret` | `AzureBlobStorage__ClientSecret` |
+| `AzureBlobStorage:MaxRetries` | `AzureBlobStorage__MaxRetries` |
+| `AzureBlobStorage:EnsureContainerExists` | `AzureBlobStorage__EnsureContainerExists` |
+| `AzureBlobStorage:MaxSegmentLength` | `AzureBlobStorage__MaxSegmentLength` |
+| `AzureBlobStorage:MaxTotalLength` | `AzureBlobStorage__MaxTotalLength` |
+
+For compatibility, the flat settings `AZURE_BLOB_SERVICE_URI`, `AZURE_BLOB_CONTAINER_NAME`, `AZURE_BLOB_TENANT_ID`, `AZURE_BLOB_CLIENT_ID`, and `AZURE_BLOB_SECRET_VALUE` are also supported. Higher-priority configuration sources win between flat and nested names; when both are in the same source, a nonempty flat value wins. The existing `BLOB_CONTAINER_NAME` override takes precedence over both container settings.
+
+For a real storage account, set the HTTPS **account** endpoint as `ServiceUri` and the container separately. Provide all three of `TenantId`, `ClientId`, and `ClientSecret` to use a service principal. Inject the client secret securely through the runtime environment or a secret manager; do not commit it to appsettings. Grant the principal only the required Azure Blob data access. If no client credentials are supplied, the client uses `DefaultAzureCredential` (prefer managed identity where available). A nonempty connection string takes precedence over either identity mode; clear an inherited connection string when switching to service principal authentication. Partial client credentials fail validation.
+
+At startup the service validates its storage configuration and checks the configured container before accepting requests. Startup fails and logs an error if configuration is invalid, the container is missing, or storage is inaccessible. The connection check has a 30-second timeout. When `EnsureContainerExists` is `true`, the service creates the container if needed; otherwise it only checks for an existing container. The configured identity must have permission for the chosen operation.
+
 ## 1. Prerequisites
 
 - .NET SDK (see `global.json`)
@@ -41,7 +64,15 @@ docker run --name Azurite -p 127.0.0.1:10000:10000 -v azurite-data:/data mcr.mic
 
 ## 3. Configure user secrets
 
-`Program.cs` loads user secrets, and `appsettings.Development.json` already points at the emulator (`"ConnectionString": "UseDevelopmentStorage=true"`, container `documents`), so no Azure settings are needed in secrets.
+For Azurite, set these environment variables in the same PowerShell session used to launch the service:
+
+```powershell
+$env:AzureBlobStorage__ConnectionString = "UseDevelopmentStorage=true"
+$env:AzureBlobStorage__ContainerName = "documents"
+$env:AzureBlobStorage__EnsureContainerExists = "true"
+```
+
+This selects the local emulator and creates the container at startup if needed. The shorthand uses Azurite's built-in development account and must not be used for real storage. Remove any inherited `BLOB_CONTAINER_NAME` override, and leave the client credential settings unset (including user secrets or other configuration sources); otherwise they may override the container or fail validation. `EnsureContainerExists` should remain `false` outside local development unless container creation is intended.
 
 Create `%APPDATA%\Microsoft\UserSecrets\fe2fd249-51a1-4055-93ed-3f64fd3176a7\secrets.json` (the id is the `UserSecretsId` in `file-manager-service.csproj`), or right-click the project in VS / VS Code and choose "Manage User Secrets". At minimum the JWT settings are required, because the gRPC methods require a token (see step 6):
 
@@ -57,10 +88,7 @@ If you only exercise the Azure-backed methods, SharePoint settings are not neede
 
 ## 4. Create the blob container
 
-The service expects the container named in `AzureBlobStorage:ContainerName` (`documents`) to exist. Either:
-
-- Create it manually: open Storage Explorer, expand `Emulator & Attached` > `Storage Accounts` > `(Emulator - Default Ports) (Key)` > `Blob Containers`, right-click and choose "Create Blob Container", and name it `documents`; or
-- Let the service create it: add `"AzureBlobStorage": { "EnsureContainerExists": true }` to your user secrets. This is `false` by default and should stay that way outside local development.
+The environment variables above let the service create the `documents` container when it starts. Alternatively, set `AzureBlobStorage__EnsureContainerExists` to `false` and create the container manually: open Storage Explorer, expand `Emulator & Attached` > `Storage Accounts` > `(Emulator - Default Ports) (Key)` > `Blob Containers`, right-click and choose "Create Blob Container", and name it `documents`.
 
 ## 5. Run the service
 
