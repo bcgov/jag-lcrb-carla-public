@@ -63,14 +63,25 @@ public class BlobPathSanitizerTests
     {
         Assert.Throws<ArgumentException>(() => BlobPathSanitizer.FixFileName("name.pdf", 4));
         Assert.Throws<ArgumentException>(() => BlobPathSanitizer.BuildFolderNameFromSegment("Name", Guid.Empty.ToString(), 33));
-        Assert.Throws<ArgumentException>(() => BlobPathSanitizer.GetFolderKey("account", new string('a', 129)));
     }
 
     [Fact]
-    public void ReservedLegacyPrefixAndTruncatedMarkerCannotBeCreated()
+    public void ReservedTruncatedMarkerCannotBeCreated()
     {
-        Assert.Throws<ArgumentException>(() => BlobPathSanitizer.GetFolderKey("sites", "Folder"));
         Assert.Throws<ArgumentException>(() => BlobPathSanitizer.ValidateKeyLength("account/.folder", 128, 260));
+    }
+
+    [Fact]
+    public void LegacySitesPrefixIsNotAReservedBlobKey()
+    {
+        Assert.Equal("sites/legacy/account/folder", BlobPathSanitizer.GetFolderKey("sites", "legacy/account/folder"));
+    }
+
+    [Fact]
+    public void FolderKeyEnforcesAzureBlobPathLengthLimits()
+    {
+        var folder = new string('a', 129);
+        Assert.Throws<ArgumentException>(() => BlobPathSanitizer.GetFolderKey("account", folder));
     }
 
     [Fact]

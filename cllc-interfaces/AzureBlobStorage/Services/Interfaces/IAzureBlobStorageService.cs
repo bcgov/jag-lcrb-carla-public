@@ -4,7 +4,6 @@ namespace Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Services.Interfaces;
 
 public interface IAzureBlobStorageService
 {
-    Task EnsureContainerExistsAsync(CancellationToken cancellationToken = default);
     Task<bool> FolderExistsAsync(string entityName, string folderName, CancellationToken cancellationToken = default);
     Task<BlobFolderItem> CreateFolderAsync(string entityName, string folderName, CancellationToken cancellationToken = default);
     Task<BlobFolderItem> CreateFolderByRelativeUrlAsync(string relativeUrl, CancellationToken cancellationToken = default);

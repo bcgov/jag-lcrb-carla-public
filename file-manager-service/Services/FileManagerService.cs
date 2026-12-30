@@ -1,8 +1,8 @@
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
-using Gov.Lclb.Cllb.Interfaces;
 using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Models;
 using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage.Services.Interfaces;
+using Gov.Lclb.Cllb.Services.FileManager.Utils;
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
@@ -26,18 +26,15 @@ public partial class FileManagerService : FileManager.FileManagerBase
 {
     private readonly IConfiguration _configuration;
     private readonly ILogger<FileManagerService> _logger;
-    private readonly Func<ISharePointFileManager> _sharePointFileManagerFactory;
     private readonly IAzureBlobStorageService _fileStorageService;
 
     public FileManagerService(
         IConfiguration configuration,
         ILoggerFactory loggerFactory,
-        Func<ISharePointFileManager> sharePointFileManagerFactory,
         IAzureBlobStorageService fileStorageService
     )
     {
         _configuration = configuration;
-        _sharePointFileManagerFactory = sharePointFileManagerFactory;
         _fileStorageService = fileStorageService;
         _logger = loggerFactory.CreateLogger<FileManagerService>();
         _logger.LogDebug(
@@ -57,7 +54,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
 
         var logFolder = request.FolderName;
 
-        var urlTitle = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
+        var urlTitle = DynamicsConstants.GetDocumentTemplateUrlPart(request.EntityName);
         _logger.LogDebug(
             "[FileManagerService] CreateFolder - ListTitle: {ListTitle}, UrlTitle: {UrlTitle}",
             request.FolderName,
@@ -136,7 +133,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         try
         {
             var exists = await _fileStorageService.FileExistsInFolderAsync(
-                SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName),
+                DynamicsConstants.GetDocumentTemplateUrlPart(request.EntityName),
                 request.FolderName,
                 request.DocumentType,
                 request.ServerRelativeUrl,
@@ -270,7 +267,7 @@ public partial class FileManagerService : FileManager.FileManagerBase
         var logUrl = request.ServerRelativeUrl;
 
 
-        _logger.LogDebug("[FileManagerService] DeleteFile - Calling SharePoint delete");
+        _logger.LogDebug("[FileManagerService] DeleteFile - Calling storage service delete");
         try
         {
             var success = _fileStorageService.DeleteFileAsync(request.ServerRelativeUrl).GetAwaiter().GetResult();
@@ -551,26 +548,14 @@ public partial class FileManagerService : FileManager.FileManagerBase
         );
         var result = new TruncatedFilenameReply();
 
-        if (_configuration["DISABLE_SHAREPOINT_INTEGRATION"] == "true")
-        {
-            _logger.LogDebug("[FileManagerService] GetTruncatedFilename - SharePoint integration disabled");
-            result.ResultStatus = ResultStatus.Success;
-            result.FileName = request.FileName;
-            return Task.FromResult(result);
-        }
-
         var logFileName = request.FileName;
         var logFolderName = request.FolderName;
 
         try
         {
-            var _sharePointFileManager = _sharePointFileManagerFactory();
-
-            // Ask SharePoint whether this filename would be truncated upon upload
-            var urlTitle = SharePointConstants.GetDocumentTemplateUrlPart(request.EntityName);
-            var maybeTruncated = _sharePointFileManager.GetTruncatedFileName(
+            var maybeTruncated = _fileStorageService.GetTruncatedFileName(
                 request.FileName,
-                urlTitle,
+                request.EntityName,
                 request.FolderName
             );
             result.FileName = maybeTruncated;
@@ -581,19 +566,12 @@ public partial class FileManagerService : FileManager.FileManagerBase
                 logFileName
             );
         }
-        catch (SharePointRestException ex)
+        catch (Exception ex)
         {
             result.ResultStatus = ResultStatus.Fail;
             result.ErrorDetail =
                 $"[FileManagerService] GetTruncatedFilename - ERROR in getting truncated filename {logFileName} for folder {logFolderName}";
-            _logger.LogError(
-                ex,
-                "{ErrorDetail} - Status: {StatusCode}, Request: {RequestUri}, Response: {Response}",
-                result.ErrorDetail,
-                ex.Response?.StatusCode,
-                ex.Request?.RequestUri,
-                ex.Response?.Content
-            );
+            _logger.LogError(ex, "{ErrorDetail}", result.ErrorDetail);
         }
 
         _logger.LogDebug(

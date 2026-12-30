@@ -86,13 +86,10 @@ public static class BlobPathSanitizer
         {
             ValidateSegment(segment);
         }
-        if (segments[0].Equals("sites", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ArgumentException("The 'sites' prefix is reserved for legacy SharePoint URLs.", nameof(key));
-        }
+
         if (key.Length + 1 > maxTotalLength || segments.Any(s => s.Length > maxSegmentLength))
         {
-            throw new ArgumentException("The path exceeds the configured SharePoint-compatible length limits.", nameof(key));
+            throw new ArgumentException("The path exceeds the configured Azure Blob Storage length limits.", nameof(key));
         }
     }
 

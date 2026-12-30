@@ -19,28 +19,48 @@ public partial class AzureBlobStorageServiceTests
     private const string GuidSuffix = "1234567890ABCDEF1234567890ABCDEF";
 
     [Fact]
-    public async Task ContainerCreationIsOptInAndRunsOnce()
+    public async Task OperationsUseExistingContainerWithoutCreatingIt()
     {
-        using var disabled = new StorageFixture();
-        await disabled.Service.EnsureContainerExistsAsync();
-        disabled.Container.Verify(c => c.CreateIfNotExistsAsync(It.IsAny<PublicAccessType>(), It.IsAny<IDictionary<string, string>>(),
+        using var fixture = new StorageFixture();
+        var data = new byte[] { 1, 2 };
+
+        await fixture.Service.CreateFolderAsync("account", "Folder");
+        var name = await fixture.Service.UploadFileAsync("account", "Folder", "file.txt", data, "text/plain");
+        Assert.True(await fixture.Service.FileExistsAsync("/account/Folder/" + name));
+        Assert.Equal(data, await fixture.Service.DownloadFileAsync("/account/Folder/" + name));
+        Assert.Single(await fixture.Service.GetFileDetailsListInFolderAsync("account", "Folder"));
+        Assert.Single(await fixture.Service.FindFoldersAsync("account"));
+        Assert.True(await fixture.Service.DeleteFileAsync("/account/Folder/" + name));
+        Assert.True(await fixture.Service.DeleteFolderAsync("account", "Folder"));
+        Assert.Empty(fixture.Data);
+
+        fixture.Container.Verify(c => c.CreateIfNotExistsAsync(It.IsAny<PublicAccessType>(), It.IsAny<IDictionary<string, string>>(),
             It.IsAny<BlobContainerEncryptionScopeOptions>(), It.IsAny<CancellationToken>()), Times.Never);
-        using var enabled = new StorageFixture(ensureContainer: true);
-        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => enabled.Service.EnsureContainerExistsAsync()));
-        enabled.Container.Verify(c => c.CreateIfNotExistsAsync(PublicAccessType.None, null, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task FailedInitializationCanBeRetried()
+    public async Task MissingContainerIsReportedByFolderAndUploadOperations()
     {
-        using var fixture = new StorageFixture(ensureContainer: true);
-        fixture.Container.SetupSequence(c => c.CreateIfNotExistsAsync(PublicAccessType.None, null, null, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(StorageError(503, "ServerBusy"))
-            .ReturnsAsync(Response.FromValue<BlobContainerInfo>(null!, Mock.Of<Response>()));
-        var error = await Assert.ThrowsAsync<AzureBlobStorageException>(() => fixture.Service.EnsureContainerExistsAsync());
-        Assert.Equal(503, error.Status);
-        await fixture.Service.EnsureContainerExistsAsync();
-        fixture.Container.Verify(c => c.CreateIfNotExistsAsync(PublicAccessType.None, null, null, It.IsAny<CancellationToken>()), Times.Exactly(2));
+        using var fixture = new StorageFixture();
+        fixture.Container.Setup(c => c.GetBlobsAsync(It.IsAny<BlobTraits>(), It.IsAny<BlobStates>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Throws(StorageError(404, "ContainerNotFound"));
+        fixture.Container.Setup(c => c.GetBlobsByHierarchyAsync(It.IsAny<BlobTraits>(), It.IsAny<BlobStates>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Throws(StorageError(404, "ContainerNotFound"));
+        fixture.Blob("account/Folder/.folder")
+            .Setup(b => b.UploadAsync(It.IsAny<Stream>(), It.IsAny<BlobUploadOptions>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(StorageError(404, "ContainerNotFound"));
+
+        var folderExists = await Assert.ThrowsAsync<AzureBlobStorageException>(() => fixture.Service.FolderExistsAsync("account", "Folder"));
+        var listing = await Assert.ThrowsAsync<AzureBlobStorageException>(() => fixture.Service.GetFileDetailsListInFolderAsync("account", "Folder"));
+        var deletion = await Assert.ThrowsAsync<AzureBlobStorageException>(() => fixture.Service.DeleteFolderAsync("account", "Folder"));
+        var upload = await Assert.ThrowsAsync<AzureBlobStorageException>(() => fixture.Service.UploadFileAsync("account", "Folder", "file.txt", new byte[] { 1 }, "text/plain"));
+
+        foreach (var error in new[] { folderExists, listing, deletion, upload })
+        {
+            Assert.Equal(404, error.Status);
+            Assert.Equal("ContainerNotFound", error.ErrorCode);
+        }
+        Assert.Empty(fixture.Data);
     }
 
     [Fact]
@@ -298,7 +318,41 @@ public partial class AzureBlobStorageServiceTests
         source.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.UploadFileAsync("account", "Folder", "file.txt",
             new byte[] { 1 }, "text/plain", source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.CreateFolderAsync("account", "Folder", source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.DeleteFolderAsync("account", "Folder", source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.FolderExistsAsync("account", "Folder", source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.FindFoldersAsync("account", cancellationToken: source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.GetFileDetailsListInFolderAsync("account", "Folder", cancellationToken: source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.DownloadFileAsync("/account/Folder/file.txt", source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.FileExistsAsync("/account/Folder/file.txt", source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.Service.DeleteFileAsync("/account/Folder/file.txt", source.Token));
         Assert.Empty(fixture.Data);
+        fixture.Container.Verify(c => c.GetBlobClient(It.IsAny<string>()), Times.Never);
+        fixture.Container.Verify(c => c.GetBlobsAsync(It.IsAny<BlobTraits>(), It.IsAny<BlobStates>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        fixture.Container.Verify(c => c.GetBlobsByHierarchyAsync(It.IsAny<BlobTraits>(), It.IsAny<BlobStates>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task StorageOperationsForwardCancellationToken()
+    {
+        using var fixture = new StorageFixture();
+        using var source = new CancellationTokenSource();
+        var token = source.Token;
+        await fixture.Service.UploadFileAsync("account", "Folder", "file.txt", new byte[] { 1 }, "text/plain", token);
+        await fixture.Service.FileExistsAsync("/account/Folder/file.txt", token);
+        await fixture.Service.DownloadFileAsync("/account/Folder/file.txt", token);
+        await fixture.Service.FolderExistsAsync("account", "Folder", token);
+        await fixture.Service.GetFileDetailsListInFolderAsync("account", "Folder", cancellationToken: token);
+        await fixture.Service.DeleteFileAsync("/account/Folder/file.txt", token);
+
+        fixture.Blob("account/Folder/.folder").Verify(b => b.UploadAsync(It.IsAny<Stream>(), It.IsAny<BlobUploadOptions>(), token), Times.Once);
+        var file = fixture.Blob("account/Folder/file.txt");
+        file.Verify(b => b.UploadAsync(It.IsAny<Stream>(), It.IsAny<BlobUploadOptions>(), token), Times.Once);
+        file.Verify(b => b.GetPropertiesAsync(It.IsAny<BlobRequestConditions>(), token), Times.Exactly(2));
+        file.Verify(b => b.DownloadContentAsync(token), Times.Once);
+        file.Verify(b => b.DeleteAsync(It.IsAny<DeleteSnapshotsOption>(), It.IsAny<BlobRequestConditions>(), token), Times.Once);
+        fixture.Container.Verify(c => c.GetBlobsAsync(BlobTraits.None, BlobStates.None, "account/Folder/", token), Times.Once);
+        fixture.Container.Verify(c => c.GetBlobsByHierarchyAsync(BlobTraits.None, BlobStates.None, "/", "account/Folder/", token), Times.Once);
     }
 
     private static RequestFailedException StorageError(int status, string code) => new(status, "Storage request failed", code, null);
@@ -314,15 +368,12 @@ public partial class AzureBlobStorageServiceTests
         public Mock<BlobContainerClient> Container { get; } = new();
         public AzureBlobStorageService Service { get; }
 
-        public StorageFixture(bool ensureContainer = false)
+        public StorageFixture()
         {
             var containerName = "documents-test";
             var client = new Mock<BlobServiceClient>();
             client.Setup(c => c.GetBlobContainerClient(containerName)).Returns(Container.Object);
             Container.Setup(c => c.GetBlobClient(It.IsAny<string>())).Returns((string name) => Blob(name).Object);
-            Container.Setup(c => c.CreateIfNotExistsAsync(It.IsAny<PublicAccessType>(), It.IsAny<IDictionary<string, string>>(),
-                It.IsAny<BlobContainerEncryptionScopeOptions>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Response.FromValue<BlobContainerInfo>(null!, Mock.Of<Response>()));
             Container.Setup(c => c.GetBlobsAsync(It.IsAny<BlobTraits>(), It.IsAny<BlobStates>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .Returns((BlobTraits traits, BlobStates states, string prefix, CancellationToken token) =>
                 {
@@ -347,7 +398,7 @@ public partial class AzureBlobStorageServiceTests
             Service = new AzureBlobStorageService(client.Object, Options.Create(new AzureBlobStorageOptions
             {
                 ContainerName = containerName,
-                ConnectionString = "UseDevelopmentStorage=true", EnsureContainerExists = ensureContainer
+                ConnectionString = "UseDevelopmentStorage=true"
             }), NullLogger<AzureBlobStorageService>.Instance);
         }
 
@@ -410,6 +461,8 @@ public partial class AzureBlobStorageServiceTests
             => AsyncPageable<T>.FromPages(items.Chunk(2).Select((chunk, index) =>
                 Page<T>.FromValues(chunk, (index + 1) * 2 < items.Length ? "next" : null, Mock.Of<Response>())));
 
-        public void Dispose() => Service.Dispose();
+        public void Dispose() => Container.Verify(c => c.CreateIfNotExistsAsync(
+            It.IsAny<PublicAccessType>(), It.IsAny<IDictionary<string, string>>(),
+            It.IsAny<BlobContainerEncryptionScopeOptions>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

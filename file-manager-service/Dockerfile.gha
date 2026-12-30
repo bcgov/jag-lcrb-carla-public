@@ -7,7 +7,6 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 COPY ["file-manager-service/file-manager-service.csproj", "file-manager-service/"]
-COPY ["cllc-interfaces/SharePoint/SharePoint.csproj", "cllc-interfaces/SharePoint/"]
 COPY ["cllc-interfaces/AzureBlobStorage/AzureBlobStorage.csproj", "cllc-interfaces/AzureBlobStorage/"]
 
 RUN dotnet restore "file-manager-service/file-manager-service.csproj"

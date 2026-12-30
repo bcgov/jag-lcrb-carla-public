@@ -29,7 +29,7 @@ public static class ServiceCollectionExtensions
                 }
             });
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AzureBlobStorageOptions>, AzureBlobStorageOptionsValidator>());
-        // Validate on first resolution, not host startup: SharePoint remains the active backend.
+
         services.TryAddSingleton<BlobServiceClient>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<AzureBlobStorageOptions>>().Value;

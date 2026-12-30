@@ -7,7 +7,6 @@ public sealed class AzureBlobStorageOptions
     public string? ContainerName { get; set; }
     public string? ServiceUri { get; set; }
     public string? ConnectionString { get; set; }
-    public bool EnsureContainerExists { get; set; }
     public int MaxRetries { get; set; } = 3;
     public int MaxSegmentLength { get; set; } = 128;
     public int MaxTotalLength { get; set; } = 260;
