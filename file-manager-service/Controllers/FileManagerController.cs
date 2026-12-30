@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Gov.Lclb.Cllb.Services.FileManager.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -142,16 +143,6 @@ public class FileManagerController : ControllerBase
         );
     }
 
-    // DTO for JSON deserialization
-    public class UploadFileDto
-    {
-        public string EntityName { get; set; }
-        public string FolderName { get; set; }
-        public string FileName { get; set; }
-        public string ContentType { get; set; }
-        public string Data { get; set; } // base64 string
-    }
-
     [HttpPost("truncated-filename")]
     public async Task<IActionResult> GetTruncatedFilename([FromBody] TruncatedFilenameRequest request)
     {
@@ -216,20 +207,6 @@ public class FileManagerController : ControllerBase
         );
     }
 
-    // DTO for JSON deserialization
-    public class EnsureFolderPathDto
-    {
-        public string EntityName { get; set; }
-        public List<FolderSegmentDto> FolderPath { get; set; }
-    }
-
-    public class FolderSegmentDto
-    {
-        public string FolderNameSegment { get; set; }
-        public string FolderGuidSegment { get; set; }
-        public string FolderName { get; set; }
-    }
-
     [HttpPost("upload-file-with-folder-path")]
     public async Task<IActionResult> UploadFileWithFolderPath([FromBody] UploadFileWithFolderPathDto dto)
     {
@@ -286,13 +263,4 @@ public class FileManagerController : ControllerBase
         );
     }
 
-    // DTO for JSON deserialization
-    public class UploadFileWithFolderPathDto
-    {
-        public string EntityName { get; set; }
-        public List<FolderSegmentDto> FolderPath { get; set; }
-        public string FileName { get; set; }
-        public string ContentType { get; set; }
-        public string Data { get; set; } // base64 string
-    }
 }

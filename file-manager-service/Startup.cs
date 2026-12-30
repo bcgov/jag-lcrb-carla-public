@@ -1,4 +1,3 @@
-using Gov.Lclb.Cllb.Interfaces;
 using Gov.Lclb.Cllb.Interfaces.AzureBlobStorage;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -11,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
-using System;
 using System.Text;
 
 namespace Gov.Lclb.Cllb.Services.FileManager
@@ -30,9 +28,6 @@ namespace Gov.Lclb.Cllb.Services.FileManager
         public void ConfigureServices(IServiceCollection services)
         {
             services.AddAzureBlobStorage(Configuration);
-            services.AddTransient<Func<ISharePointFileManager>>(provider =>
-                () => SharePointFileManager.Create(Configuration, provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>())
-            );
 
             if (!string.IsNullOrEmpty(Configuration["JWT_TOKEN_KEY"]))
                 // Configure JWT authentication
